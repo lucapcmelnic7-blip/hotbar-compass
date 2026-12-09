@@ -37,6 +37,6 @@ public final class Notify {
 	public static void ping() {
 		if (!DeflinkConfig.get().toasts) return;
 		MinecraftClient.getInstance().getSoundManager()
-				.play(PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_BELL, 1.8f, 0.5f));
+				.play(PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.8f, 0.5f));
 	}
 }

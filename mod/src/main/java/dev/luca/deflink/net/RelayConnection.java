@@ -139,13 +139,24 @@ public final class RelayConnection {
 		return o;
 	}
 
+	private com.mojang.authlib.minecraft.MinecraftSessionService sessionService;
+
+	/** Mojang's session service, the same one the game uses when joining a server. */
+	private synchronized com.mojang.authlib.minecraft.MinecraftSessionService sessionService() {
+		if (sessionService == null) {
+			sessionService = new com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService(java.net.Proxy.NO_PROXY)
+					.createMinecraftSessionService();
+		}
+		return sessionService;
+	}
+
 	private void login(WebSocket ws, int gen, String serverId) {
 		// Prove we own this Minecraft account: the same handshake a real server uses.
 		worker.execute(() -> {
 			MinecraftClient mc = MinecraftClient.getInstance();
 			Session session = mc.getSession();
 			try {
-				mc.getSessionService().joinServer(session.getUuidOrNull(), session.getAccessToken(), serverId);
+				sessionService().joinServer(session.getUuidOrNull(), session.getAccessToken(), serverId);
 			} catch (Exception e) {
 				// Offline/dev accounts can't do this. A real relay will refuse us; a test relay won't care.
 				DeflinkClient.LOGGER.info("Session check failed ({}), trying anyway", e.getMessage());
