@@ -1,0 +1,24 @@
+{
+	"schemaVersion": 1,
+	"id": "deflink",
+	"version": "${version}",
+	"name": "Deflink",
+	"description": "Chat, play chess and call with your friends across any server. Open with J.",
+	"authors": [
+		"Luca"
+	],
+	"license": "MIT",
+	"icon": "assets/deflink/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"dev.luca.deflink.DeflinkClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}

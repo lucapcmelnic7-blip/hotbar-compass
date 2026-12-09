@@ -1,0 +1,20 @@
+[Unit]
+Description=Deflink relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/deflink-relay
+ExecStart=/usr/bin/node --no-warnings src/server.js
+Environment=PORT=8787
+Environment=DB_PATH=/opt/deflink-relay/data/deflink.db
+Restart=always
+RestartSec=3
+User=nobody
+Group=nogroup
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/opt/deflink-relay/data
+
+[Install]
+WantedBy=multi-user.target
