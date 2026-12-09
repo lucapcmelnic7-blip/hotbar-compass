@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "hotbarcompass",
+	"version": "${version}",
+	"name": "Hotbar Compass",
+	"description": "Brass compass and item counters next to your hotbar, player marks (/mark), custom shield look and custom sounds. Menu: K.",
+	"authors": [
+		"Luca"
+	],
+	"license": "MIT",
+	"icon": "assets/hotbarcompass/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"dev.luca.hotbarcompass.HotbarCompassClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	},
+	"mixins": [
+		"hotbarcompass.mixins.json"
+	]
+}
