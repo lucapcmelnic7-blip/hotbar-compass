@@ -125,7 +125,9 @@ public class ConfigScreen extends Screen {
 		toggle(col1(), row(2), "Show distance", () -> c.showMarkDistance, v -> c.showMarkDistance = v);
 		slider(col2(), row(2), 16, 256, c.markMaxDistance, v -> "Max distance: " + Math.round(v) + " blocks", v -> c.markMaxDistance = (int) Math.round(v));
 
-		int y = row(3) + 16;
+		toggle(col1(), row(3), "Show through walls", () -> c.markThroughWalls, v -> c.markThroughWalls = v);
+
+		int y = row(4) + 16;
 		int maxRows = Math.max(1, (height - 40 - y) / 22);
 		int i = 0;
 		for (ModConfig.Mark m : new ArrayList<>(c.marks.values())) {
@@ -265,7 +267,7 @@ public class ConfigScreen extends Screen {
 	}
 
 	private void renderMarks(DrawContext ctx) {
-		int y = row(3) + 4;
+		int y = row(4) + 4;
 		ctx.drawTextWithShadow(textRenderer, "Marked players  (/mark <name> [style], /unmark <name>)", col1(), y, 0xFFC8C8C8);
 		if (markRows.isEmpty()) {
 			ctx.drawTextWithShadow(textRenderer, "Nobody yet. Type /mark <player> in chat.", col1(), y + 18, 0xFF888888);

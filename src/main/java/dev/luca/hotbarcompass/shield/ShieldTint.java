@@ -5,11 +5,17 @@ import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.command.RenderCommandQueue;
+import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.texture.Sprite;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.item.ItemDisplayContext;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * Wraps the render queue used for your own first-person shield so every shield part
@@ -30,6 +36,13 @@ public final class ShieldTint {
 			Class<?>[] t = method.getParameterTypes();
 			if (t.length >= 6 && t[0] == ModelPart.class && t[2] == RenderLayer.class && t[5] == Sprite.class) {
 				return submitPart(delegate, t, args, argb);
+			}
+			// shields drawn as a normal item model (e.g. by a resource pack)
+			if (t.length == 9 && t[0] == MatrixStack.class && t[1] == ItemDisplayContext.class
+					&& t[5] == int[].class && t[6] == List.class && t[7] == RenderLayer.class) {
+				Object[] a = args.clone();
+				tintItem(a, argb);
+				return call(method, delegate, a);
 			}
 			Object result = call(method, delegate, args);
 			// keep tinting things submitted through a batching sub-queue
@@ -79,6 +92,45 @@ public final class ShieldTint {
 			a[10] = 0;
 		}
 		return call(full, delegate, a);
+	}
+
+	private static List<?> lastQuadsIn;
+	private static int lastArgb;
+	private static int lastTintCount;
+	private static List<BakedQuad> lastQuadsOut;
+
+	/** args: matrices, context, light, overlay, outline, int[] tints, List<BakedQuad> quads, RenderLayer, glint */
+	@SuppressWarnings("unchecked")
+	private static void tintItem(Object[] a, int argb) {
+		int[] tints = a[5] != null ? (int[]) a[5] : new int[0];
+		List<BakedQuad> quads = (List<BakedQuad>) a[6];
+		if (quads == null || quads.isEmpty()) return;
+
+		int ours = tints.length;
+		int[] newTints = Arrays.copyOf(tints, ours + 1);
+		for (int i = 0; i < ours; i++) newTints[i] = multiply(tints[i], argb);
+		newTints[ours] = argb;
+
+		List<BakedQuad> out;
+		if (quads == lastQuadsIn && argb == lastArgb && ours == lastTintCount) {
+			out = lastQuadsOut;
+		} else {
+			out = new ArrayList<>(quads.size());
+			for (BakedQuad q : quads) {
+				int tint = q.tintIndex() >= 0 ? q.tintIndex() : ours;
+				out.add(new BakedQuad(q.position0(), q.position1(), q.position2(), q.position3(),
+						q.packedUV0(), q.packedUV1(), q.packedUV2(), q.packedUV3(),
+						tint, q.face(), q.sprite(), q.shade(), q.lightEmission()));
+			}
+			lastQuadsIn = quads;
+			lastArgb = argb;
+			lastTintCount = ours;
+			lastQuadsOut = out;
+		}
+		a[5] = newTints;
+		a[6] = out;
+		Sprite sprite = quads.get(0).sprite();
+		if (sprite != null) a[7] = RenderLayers.itemEntityTranslucentCull(sprite.getAtlasId());
 	}
 
 	private static Method full() {

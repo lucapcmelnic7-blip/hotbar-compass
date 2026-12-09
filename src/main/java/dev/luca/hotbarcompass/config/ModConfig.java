@@ -52,6 +52,7 @@ public class ModConfig {
 	public float markSize = 1.0f;
 	public MarkAnimation markAnimation = MarkAnimation.BOB;
 	public boolean showMarkDistance = true;
+	public boolean markThroughWalls = true;
 	public int markMaxDistance = 128;
 	/** key = lower-case player name */
 	public Map<String, Mark> marks = new LinkedHashMap<>();
