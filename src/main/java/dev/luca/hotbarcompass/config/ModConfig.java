@@ -30,6 +30,8 @@ public class ModConfig {
 		}
 	}
 
+	public int configVersion = 0; // set by sanitize()
+
 	// --- Compass
 	public boolean compassEnabled = true;
 	public Position position = Position.NEXT_TO_HOTBAR;
@@ -53,7 +55,8 @@ public class ModConfig {
 	public MarkAnimation markAnimation = MarkAnimation.BOB;
 	public boolean showMarkDistance = true;
 	public boolean markThroughWalls = true;
-	public int markMaxDistance = 128;
+	/** 0 = infinite */
+	public int markMaxDistance = 0;
 	/** key = lower-case player name */
 	public Map<String, Mark> marks = new LinkedHashMap<>();
 
@@ -116,6 +119,10 @@ public class ModConfig {
 	}
 
 	private void sanitize() {
+		if (configVersion < 2) { // 2.0.3: marks default to infinite range
+			markMaxDistance = 0;
+			configVersion = 2;
+		}
 		if (position == null) position = Position.NEXT_TO_HOTBAR;
 		if (swing == null) swing = Swing.MEDIUM;
 		if (defaultMarkStyle == null) defaultMarkStyle = MarkStyle.GEM;

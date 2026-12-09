@@ -123,7 +123,9 @@ public class ConfigScreen extends Screen {
 		slider(col1(), row(1), 0.5, 2.5, c.markSize, v -> "Mark size: " + Math.round(v * 100) + "%", v -> c.markSize = (float) v);
 		cycle(col2(), row(1), "Animation", ModConfig.MarkAnimation.values(), () -> c.markAnimation, v -> c.markAnimation = v, ConfigScreen::pretty);
 		toggle(col1(), row(2), "Show distance", () -> c.showMarkDistance, v -> c.showMarkDistance = v);
-		slider(col2(), row(2), 16, 256, c.markMaxDistance, v -> "Max distance: " + Math.round(v) + " blocks", v -> c.markMaxDistance = (int) Math.round(v));
+		slider(col2(), row(2), 16, 512, c.markMaxDistance <= 0 ? 512 : c.markMaxDistance,
+				v -> v >= 512 ? "Max distance: Infinite" : "Max distance: " + Math.round(v) + " blocks",
+				v -> c.markMaxDistance = v >= 512 ? 0 : (int) Math.round(v));
 
 		toggle(col1(), row(3), "Show through walls", () -> c.markThroughWalls, v -> c.markThroughWalls = v);
 

@@ -3,6 +3,7 @@ package dev.luca.hotbarcompass;
 import dev.luca.hotbarcompass.config.ModConfig;
 import dev.luca.hotbarcompass.hud.CompassHud;
 import dev.luca.hotbarcompass.marks.MarkCommands;
+import dev.luca.hotbarcompass.marks.MarkRenderer;
 import dev.luca.hotbarcompass.screen.ConfigScreen;
 import dev.luca.hotbarcompass.sound.CustomSounds;
 import net.fabricmc.api.ClientModInitializer;
@@ -11,6 +12,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.util.Identifier;
@@ -44,6 +46,8 @@ public class HotbarCompassClient implements ClientModInitializer {
 			}
 			CustomSounds.tick();
 		});
+
+		WorldRenderEvents.AFTER_ENTITIES.register(MarkRenderer::render);
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> MarkCommands.register(dispatcher));
 	}

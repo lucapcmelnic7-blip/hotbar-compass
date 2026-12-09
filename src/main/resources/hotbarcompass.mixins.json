@@ -4,7 +4,6 @@
 	"package": "dev.luca.hotbarcompass.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
-		"EntityRenderManagerMixin",
 		"HeldItemRendererInvoker",
 		"HeldItemRendererMixin",
 		"SoundManagerMixin"
