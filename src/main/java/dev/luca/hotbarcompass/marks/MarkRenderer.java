@@ -11,6 +11,8 @@ import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.Vec3d;
@@ -22,14 +24,28 @@ import net.minecraft.util.math.Vec3d;
 public final class MarkRenderer {
 	private MarkRenderer() {}
 
+	/** Looks the player up by entity id (reliable), falling back to the render state's name. */
+	private static String playerName(PlayerEntityRenderState ps) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.world != null) {
+			Entity e = mc.world.getEntityById(ps.id);
+			if (e instanceof PlayerEntity p) return p.getName().getString();
+		}
+		return ps.playerName != null ? ps.playerName.getString() : null;
+	}
+
 	private static final float BASE_SIZE = 0.22f;
 
-	public static void render(EntityRenderState state, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState camera) {
+	/** x/y/z = entity position relative to the camera (as passed to the entity render manager). */
+	public static void render(EntityRenderState state, CameraRenderState camera, double x, double y, double z,
+			MatrixStack matrices, OrderedRenderCommandQueue queue) {
 		if (!(state instanceof PlayerEntityRenderState ps)) return;
 		ModConfig cfg = ModConfig.get();
-		if (!cfg.marksEnabled || cfg.marks.isEmpty() || ps.playerName == null) return;
+		if (!cfg.marksEnabled || cfg.marks.isEmpty()) return;
 
-		ModConfig.Mark mark = cfg.marks.get(ModConfig.key(ps.playerName.getString()));
+		String name = playerName(ps);
+		if (name == null) return;
+		ModConfig.Mark mark = cfg.marks.get(ModConfig.key(name));
 		if (mark == null) return;
 
 		double dist = Math.sqrt(state.squaredDistanceToCamera);
@@ -50,7 +66,7 @@ public final class MarkRenderer {
 		int light = LightmapTextureManager.MAX_LIGHT_COORDINATE;
 
 		matrices.push();
-		matrices.translate(baseX, baseY, baseZ);
+		matrices.translate(x + baseX, y + baseY, z + baseZ);
 		matrices.multiply(camera.orientation);
 
 		if (cfg.showMarkDistance) {
