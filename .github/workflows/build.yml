@@ -5,19 +5,6 @@ permissions:
   contents: write
 
 jobs:
-  relay:
-    runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: relay
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '22'
-      - run: npm ci
-      - run: npm test
-
   mod:
     runs-on: ubuntu-24.04
     defaults:

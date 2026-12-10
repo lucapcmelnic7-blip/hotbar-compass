@@ -1,4 +1,10 @@
 {
+	"key.category.deflink.main": "Deflink",
 	"key.deflink.open": "Open Deflink",
-	"key.category.deflink.main": "Deflink"
+	"key.deflink.wheel": "Chat wheel (hold)",
+	"key.deflink.ping": "Ping",
+	"key.deflink.talk": "Talk to team (hold)",
+	"key.deflink.panic": "Hide everything",
+	"key.deflink.screenshot": "Share screenshot",
+	"key.deflink.compass": "Compass settings"
 }

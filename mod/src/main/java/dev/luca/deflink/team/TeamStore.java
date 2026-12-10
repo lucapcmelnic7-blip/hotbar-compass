@@ -1,0 +1,312 @@
+package dev.luca.deflink.team;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import dev.luca.deflink.config.Config;
+import dev.luca.deflink.marks.MarkStyle;
+import dev.luca.deflink.net.HostServer;
+import dev.luca.deflink.net.TeamClient;
+import dev.luca.deflink.net.Wire;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.session.Session;
+import net.minecraft.util.math.Vec3d;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Everything the client knows about the team. Only touched on the game thread. */
+public final class TeamStore {
+	private static final TeamStore INSTANCE = new TeamStore();
+	public static TeamStore get() { return INSTANCE; }
+
+	public static final class Member {
+		public String uuid, name, role;
+		public boolean online;
+	}
+
+	public static final class ChatMsg {
+		public String id, ch, from, name, kind, text;
+		public long time;
+		public JsonObject raw;
+	}
+
+	public static final class Ping {
+		public String from, name, kind, target, server, dim;
+		public Vec3d pos;
+		public long time;
+	}
+
+	public static final class Death {
+		public String from, name, server, dim;
+		public Vec3d pos;
+		public long time;
+		public JsonArray drops;
+	}
+
+	public static final class Request {
+		public String id, from, name, item;
+		public int count;
+		public long time;
+		public final List<String> onWay = new ArrayList<>();
+		public boolean dismissed;
+	}
+
+	public static final class Toast {
+		public String text, sub, item;
+		public int color;
+		public long time;
+		public Request request;
+	}
+
+	public String teamName = "";
+	public String role = "";
+	public String code = "";
+	public boolean hostIsBackup;
+	public final Map<String, Member> members = new LinkedHashMap<>();
+	public final Map<String, MateState> mates = new LinkedHashMap<>();
+	public final Map<String, List<ChatMsg>> chats = new LinkedHashMap<>();
+	public final Map<String, Integer> unread = new LinkedHashMap<>();
+	public final List<JsonObject> pendingList = new ArrayList<>();
+	public final List<Ping> pings = new ArrayList<>();
+	public final List<Death> deaths = new ArrayList<>();
+	public final List<Request> requests = new ArrayList<>();
+	public final List<Toast> toasts = new ArrayList<>();
+	public final Map<String, JsonObject> stats = new LinkedHashMap<>();
+	public String notice = "";
+	public long noticeTime = 0;
+	public String openChat = "team";
+	public final Map<String, JsonObject> chessInbox = new LinkedHashMap<>();
+
+	private TeamStore() {}
+
+	public String myUuid() {
+		Session s = MinecraftClient.getInstance().getSession();
+		UUID u = s.getUuidOrNull();
+		return u == null ? "" : u.toString().replace("-", "");
+	}
+
+	public String myName() {
+		return MinecraftClient.getInstance().getSession().getUsername();
+	}
+
+	public boolean isAdmin() { return "ADMIN".equals(role) || "HOST".equals(role); }
+	public boolean isHost() { return "HOST".equals(role); }
+
+	public void notice(String text) {
+		notice = text;
+		noticeTime = System.currentTimeMillis();
+	}
+
+	public String nameOf(String uuid) {
+		Member m = members.get(uuid);
+		return m != null ? m.name : uuid;
+	}
+
+	public Collection<MateState> mates() { return mates.values(); }
+
+	public void toast(String text, String sub, String item, int color, Request req) {
+		Toast t = new Toast();
+		t.text = text; t.sub = sub; t.item = item; t.color = color; t.time = System.currentTimeMillis(); t.request = req;
+		toasts.add(t);
+		while (toasts.size() > 4) toasts.remove(0);
+	}
+
+	/** One message from the host (game thread). */
+	public void handle(JsonObject m) {
+		String t = Wire.str(m, "t", "");
+		switch (t) {
+			case "welcome" -> {
+				teamName = Wire.str(m, "team", "");
+				role = Wire.str(m, "role", "MEMBER");
+				code = Wire.str(m, "code", "");
+				hostIsBackup = m.has("backup") && m.get("backup").getAsBoolean();
+				readMembers(m);
+				chats.clear();
+				unread.clear();
+				for (JsonElement e : m.getAsJsonArray("history")) addChat(e.getAsJsonObject(), false);
+				if (m.has("marks")) for (JsonElement e : m.getAsJsonArray("marks")) applyMark(e.getAsJsonObject());
+				if (m.has("stats")) for (Map.Entry<String, JsonElement> e : m.getAsJsonObject("stats").entrySet()) stats.put(e.getKey(), e.getValue().getAsJsonObject());
+				Config cfg = Config.get();
+				cfg.teamName = teamName;
+				Config.save();
+				if (isAdmin() && cfg.backupHost && !cfg.publicAddress.isBlank() && !isHost()) {
+					JsonObject b = Wire.msg("admin");
+					b.addProperty("op", "backup");
+					b.addProperty("address", cfg.publicAddress);
+					TeamClient.get().send(b);
+				}
+				notice(hostIsBackup ? "Connected to the backup host" : "Connected to " + teamName);
+			}
+			case "members" -> {
+				teamName = Wire.str(m, "team", teamName);
+				role = Wire.str(m, "role", role);
+				code = Wire.str(m, "code", code);
+				readMembers(m);
+			}
+			case "presence" -> {
+				String u = Wire.str(m, "uuid", "");
+				Member mem = members.get(u);
+				boolean on = m.get("online").getAsBoolean();
+				if (mem != null) mem.online = on;
+				if (!on) {
+					MateState ms = mates.get(u);
+					if (ms != null) ms.offline = true;
+				}
+			}
+			case "disconnected" -> {
+				for (Member mem : members.values()) mem.online = false;
+				pendingList.clear();
+			}
+			case "pending_list" -> {
+				pendingList.clear();
+				for (JsonElement e : m.getAsJsonArray("list")) pendingList.add(e.getAsJsonObject());
+				if (!pendingList.isEmpty()) toast(pendingList.size() + " join request(s)", "Open Deflink > Host", "minecraft:name_tag", 0xFFE89868, null);
+			}
+			case "sync" -> HostServer.saveReplica(m.getAsJsonObject("team"), m.getAsJsonArray("history"));
+			case "state" -> {
+				String from = Wire.str(m, "from", "");
+				MateState ms = mates.computeIfAbsent(from, MateState::new);
+				ms.name = nameOf(from);
+				Warnings.before(ms);
+				ms.update(m);
+				Warnings.after(ms);
+			}
+			case "chat" -> addChat(m, true);
+			case "history" -> {
+				String ch = Wire.str(m, "ch", "team");
+				List<ChatMsg> list = chats.computeIfAbsent(ch, k -> new ArrayList<>());
+				List<ChatMsg> older = new ArrayList<>();
+				for (JsonElement e : m.getAsJsonArray("messages")) older.add(parse(e.getAsJsonObject()));
+				list.addAll(0, older);
+			}
+			case "event" -> Events.handle(m);
+			case "chess" -> Chess.receive(m);
+			case "voice" -> Voice.receive(m);
+			case "image" -> Images.receive(m);
+			case "merge_back" -> {
+				long since = TeamClient.get().takeoverTime();
+				JsonArray mine = new JsonArray();
+				for (List<ChatMsg> l : chats.values()) for (ChatMsg c : l) if (c.time >= since && c.raw != null) mine.add(c.raw);
+				TeamClient.get().send(TeamClient.mergeMessage(mine));
+				TeamClient.get().clearTakeover();
+			}
+			default -> {}
+		}
+	}
+
+	private void readMembers(JsonObject m) {
+		members.clear();
+		for (JsonElement e : m.getAsJsonArray("members")) {
+			JsonObject o = e.getAsJsonObject();
+			Member mem = new Member();
+			mem.uuid = Wire.str(o, "uuid", "");
+			mem.name = Wire.str(o, "name", "");
+			mem.role = Wire.str(o, "role", "MEMBER");
+			mem.online = o.has("online") && o.get("online").getAsBoolean();
+			members.put(mem.uuid, mem);
+		}
+		mates.keySet().removeIf(u -> !members.containsKey(u));
+		if (m.has("backups")) {
+			Config cfg = Config.get();
+			cfg.backupAddresses.clear();
+			for (JsonElement e : m.getAsJsonArray("backups")) cfg.backupAddresses.add(e.getAsString());
+			Config.save();
+		}
+	}
+
+	private ChatMsg parse(JsonObject o) {
+		ChatMsg c = new ChatMsg();
+		c.id = Wire.str(o, "id", "");
+		c.ch = Wire.str(o, "ch", "team");
+		c.from = Wire.str(o, "from", "");
+		c.name = Wire.str(o, "name", "");
+		c.kind = Wire.str(o, "kind", "text");
+		c.text = Wire.str(o, "text", "");
+		c.time = o.has("time") ? o.get("time").getAsLong() : System.currentTimeMillis();
+		c.raw = o;
+		return c;
+	}
+
+	/** Which conversation a message belongs to, from our point of view. */
+	private String channelOf(ChatMsg c) {
+		if (c.ch.equals("team")) return "team";
+		return c.from.equals(myUuid()) ? c.ch : c.from;
+	}
+
+	private void addChat(JsonObject o, boolean live) {
+		ChatMsg c = parse(o);
+		String ch = channelOf(c);
+		List<ChatMsg> list = chats.computeIfAbsent(ch, k -> new ArrayList<>());
+		for (ChatMsg x : list) if (x.id.equals(c.id)) return;
+		list.add(c);
+		if (c.kind.equals("request")) Events.requestFromChat(c);
+		if (live && !c.from.equals(myUuid())) {
+			if (!ch.equals(openChat) || !(MinecraftClient.getInstance().currentScreen instanceof dev.luca.deflink.ui.DeflinkScreen)) {
+				unread.merge(ch, 1, Integer::sum);
+				if (c.kind.equals("text")) {
+					toast(c.name, c.text, null, 0xFFFFFFFF, null);
+					Warnings.play(Config.get().alertMessage);
+				} else if (c.kind.equals("wheel")) {
+					toast(c.name + ": " + c.text, null, null, 0xFFE89868, null);
+					Warnings.playId("minecraft:block.note_block.pling");
+				}
+			}
+		}
+	}
+
+	public void applyMark(JsonObject mk) {
+		Config cfg = Config.get();
+		String target = Wire.str(mk, "target", "");
+		if (target.isEmpty()) return;
+		if (mk.has("remove")) {
+			cfg.marks.remove(Config.key(target));
+		} else {
+			MarkStyle st = MarkStyle.byId(Wire.str(mk, "style", "target"));
+			Config.Mark mark = cfg.marks.computeIfAbsent(Config.key(target), k -> new Config.Mark(target, MarkStyle.TARGET));
+			mark.name = target;
+			if (st != null) mark.style = st;
+			mark.enemy = true;
+		}
+		Config.save();
+	}
+
+	public void sendChat(String ch, String kind, String text, JsonObject extra) {
+		JsonObject m = Wire.msg("chat");
+		m.addProperty("ch", ch);
+		m.addProperty("kind", kind);
+		m.addProperty("text", text);
+		if (extra != null) for (Map.Entry<String, JsonElement> e : extra.entrySet()) m.add(e.getKey(), e.getValue());
+		TeamClient.get().send(m);
+	}
+
+	public void sendEvent(String kind, JsonObject data) {
+		JsonObject m = Wire.msg("event");
+		m.addProperty("kind", kind);
+		if (data != null) for (Map.Entry<String, JsonElement> e : data.entrySet()) m.add(e.getKey(), e.getValue());
+		TeamClient.get().send(m);
+	}
+
+	public void admin(String op, String uuid, String extraKey, String extraVal) {
+		JsonObject m = Wire.msg("admin");
+		m.addProperty("op", op);
+		if (uuid != null) m.addProperty("uuid", uuid);
+		if (extraKey != null) m.addProperty(extraKey, extraVal);
+		TeamClient.get().send(m);
+	}
+
+	/** Drop old pings, deaths, toasts. */
+	public void tick() {
+		long now = System.currentTimeMillis();
+		Config cfg = Config.get();
+		pings.removeIf(p -> now - p.time > cfg.pingSeconds * 1000L);
+		deaths.removeIf(d -> now - d.time > cfg.deathBeaconSeconds * 1000L);
+		toasts.removeIf(t -> now - t.time > (t.request != null ? 15_000 : 6_000));
+		requests.removeIf(r -> now - r.time > 120_000);
+		mates.values().removeIf(ms -> ms.offline && now - ms.receivedAt > cfg.deadKeepSeconds * 1000L);
+	}
+}

@@ -3,7 +3,7 @@
 	"id": "deflink",
 	"version": "${version}",
 	"name": "Deflink",
-	"description": "Chat, play chess and call with your friends across any server. Open with J.",
+	"description": "Private teammate mod: team chat, live teammate HP/armor/inventory, pings, shared marks, chess, voice and the hotbar compass. Hosted on your own PC. Open with J.",
 	"authors": [
 		"Luca"
 	],
@@ -20,5 +20,8 @@
 		"minecraft": "~1.21.11",
 		"java": ">=21",
 		"fabric-api": "*"
-	}
+	},
+	"mixins": [
+		"deflink.mixins.json"
+	]
 }

@@ -1,0 +1,253 @@
+package dev.luca.deflink.team;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import dev.luca.deflink.config.Config;
+import dev.luca.deflink.net.Wire;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.sound.SoundInstance;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Item;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.Vec3d;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/** Pings, deaths, marks, requests, stats: sending and receiving. */
+public final class Events {
+	private Events() {}
+
+	private static final Map<String, Long> lastPop = new HashMap<>();
+
+	// ------------------------------------------------------------------ pings
+
+	/** Ping what we're looking at: an enemy player, or a spot. Sneak = "loot". */
+	public static void ping(boolean loot) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		ClientPlayerEntity p = mc.player;
+		if (p == null || mc.world == null) return;
+		float tp = mc.getRenderTickCounter().getTickProgress(true);
+		Vec3d eye = p.getCameraPosVec(tp);
+		Vec3d look = p.getRotationVec(tp);
+		String target = null;
+		Vec3d at = null;
+		double best = 256;
+		TeamStore ts = TeamStore.get();
+		for (AbstractClientPlayerEntity o : mc.world.getPlayers()) {
+			if (o == p || isTeammate(o.getName().getString())) continue;
+			Vec3d to = o.getBoundingBox().getCenter().subtract(eye);
+			double along = to.dotProduct(look);
+			if (along < 0 || along > 256) continue;
+			double off = to.subtract(look.multiply(along)).length();
+			if (off < Math.max(1.2, along * 0.03) && along < best) {
+				best = along;
+				target = o.getName().getString();
+				at = o.getEntityPos().add(0, o.getHeight(), 0);
+			}
+		}
+		String kind;
+		if (target != null) {
+			kind = "enemy";
+		} else {
+			HitResult hit = p.raycast(256, tp, false);
+			if (hit == null || hit.getType() == HitResult.Type.MISS) at = eye.add(look.multiply(64));
+			else at = hit.getPos();
+			kind = loot ? "loot" : "go";
+		}
+		JsonObject d = new JsonObject();
+		d.addProperty("pk", kind);
+		d.addProperty("x", at.x);
+		d.addProperty("y", at.y);
+		d.addProperty("z", at.z);
+		if (target != null) d.addProperty("target", target);
+		d.addProperty("dim", mc.world.getRegistryKey().getValue().toString());
+		d.addProperty("srv", StateSender.currentServer(mc));
+		ts.sendEvent("ping", d);
+	}
+
+	public static boolean isTeammate(String name) {
+		for (TeamStore.Member m : TeamStore.get().members.values()) if (m.name.equalsIgnoreCase(name)) return true;
+		return false;
+	}
+
+	// ------------------------------------------------------------------ deaths & stats
+
+	static void onOwnDeath(ClientPlayerEntity p, JsonObject drops) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		JsonObject d = new JsonObject();
+		d.addProperty("x", p.getX());
+		d.addProperty("y", p.getY());
+		d.addProperty("z", p.getZ());
+		d.addProperty("dim", mc.world == null ? "" : mc.world.getRegistryKey().getValue().toString());
+		d.addProperty("srv", StateSender.currentServer(mc));
+		d.add("drops", drops);
+		TeamStore.get().sendEvent("death", d);
+		stat("deaths");
+	}
+
+	public static void stat(String what) {
+		if (!Config.get().shareStats) return;
+		JsonObject d = new JsonObject();
+		d.addProperty("stat", what);
+		TeamStore.get().sendEvent("stat", d);
+	}
+
+	/** Every sound the game plays passes through here (totem pops). */
+	public static void onSound(SoundInstance s) {
+		Identifier id = s.getId();
+		if (!"minecraft".equals(id.getNamespace()) || !id.getPath().equals("item.totem.use")) return;
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.player == null || mc.world == null || s.isRelative()) return;
+		Vec3d at = new Vec3d(s.getX(), s.getY(), s.getZ());
+		if (mc.player.getEntityPos().squaredDistanceTo(at) < 4) {
+			if (debounce("self")) stat("pops");
+			return;
+		}
+		PlayerEntity near = null;
+		double bestD = 9;
+		for (AbstractClientPlayerEntity o : mc.world.getPlayers()) {
+			double dd = o.getEntityPos().squaredDistanceTo(at);
+			if (dd < bestD) { bestD = dd; near = o; }
+		}
+		if (near == null) return;
+		String name = near.getName().getString();
+		Config.Mark m = Config.get().marks.get(Config.key(name));
+		if (m != null && debounce(name)) {
+			m.pops++;
+			JsonObject d = new JsonObject();
+			d.addProperty("target", name);
+			TeamStore.get().sendEvent("pop", d);
+		}
+	}
+
+	private static boolean debounce(String key) {
+		long now = System.currentTimeMillis();
+		Long last = lastPop.get(key);
+		if (last != null && now - last < 1500) return false;
+		lastPop.put(key, now);
+		return true;
+	}
+
+	// ------------------------------------------------------------------ marks
+
+	public static void shareMark(String target, String styleId, boolean remove) {
+		if (!Config.get().shareMarks) return;
+		JsonObject d = new JsonObject();
+		d.addProperty("target", target);
+		d.addProperty("style", styleId);
+		if (remove) d.addProperty("remove", true);
+		TeamStore.get().sendEvent("mark", d);
+	}
+
+	// ------------------------------------------------------------------ requests
+
+	public static void request(String itemId, int count) {
+		Identifier id = Identifier.tryParse(itemId);
+		if (id == null || !Registries.ITEM.containsId(id)) return;
+		Item item = Registries.ITEM.get(id);
+		JsonObject extra = new JsonObject();
+		extra.addProperty("item", itemId);
+		extra.addProperty("count", count);
+		TeamStore.get().sendChat("team", "request", "Need " + count + " " + item.getName().getString(), extra);
+	}
+
+	static void requestFromChat(TeamStore.ChatMsg c) {
+		TeamStore ts = TeamStore.get();
+		TeamStore.Request r = new TeamStore.Request();
+		r.id = c.id;
+		r.from = c.from;
+		r.name = c.name;
+		r.item = Wire.str(c.raw, "item", "");
+		r.count = Wire.num(c.raw, "count", 1);
+		r.time = c.time;
+		if (System.currentTimeMillis() - r.time > 120_000) return;
+		ts.requests.add(r);
+		if (c.from.equals(ts.myUuid())) return;
+		MinecraftClient mc = MinecraftClient.getInstance();
+		Identifier id = Identifier.tryParse(r.item);
+		if (mc.player != null && id != null && Registries.ITEM.containsId(id)) {
+			int have = dev.luca.deflink.compass.CompassHud.countItem(mc.player, Registries.ITEM.get(id));
+			if (have > 0) {
+				ts.toast(r.name + " needs " + r.count, "You have " + have + "  [R] I have", r.item, 0xFFE89868, r);
+				Warnings.play(Config.get().alertRequest);
+			}
+		}
+	}
+
+	public static void onMyWay(TeamStore.Request r) {
+		JsonObject d = new JsonObject();
+		d.addProperty("req", r.id);
+		TeamStore.get().sendEvent("onway", d);
+		r.dismissed = true;
+	}
+
+	// ------------------------------------------------------------------ incoming
+
+	static void handle(JsonObject m) {
+		TeamStore ts = TeamStore.get();
+		String kind = Wire.str(m, "kind", "");
+		String from = Wire.str(m, "from", "");
+		String name = Wire.str(m, "name", ts.nameOf(from));
+		boolean mine = from.equals(ts.myUuid());
+		Config cfg = Config.get();
+		switch (kind) {
+			case "ping" -> {
+				TeamStore.Ping p = new TeamStore.Ping();
+				p.from = from; p.name = name; p.kind = Wire.str(m, "pk", "go");
+				p.target = Wire.str(m, "target", null);
+				p.pos = new Vec3d(m.get("x").getAsDouble(), m.get("y").getAsDouble(), m.get("z").getAsDouble());
+				p.dim = Wire.str(m, "dim", ""); p.server = Wire.str(m, "srv", "");
+				p.time = System.currentTimeMillis();
+				ts.pings.removeIf(o -> o.from.equals(p.from));
+				ts.pings.add(p);
+				if (!mine && cfg.pingSound) {
+					if (p.kind.equals("enemy")) Warnings.play(cfg.alertEnemyPing);
+					else Warnings.playId("minecraft:block.note_block.bit");
+				}
+			}
+			case "death" -> {
+				TeamStore.Death d = new TeamStore.Death();
+				d.from = from; d.name = name;
+				d.pos = new Vec3d(m.get("x").getAsDouble(), m.get("y").getAsDouble(), m.get("z").getAsDouble());
+				d.dim = Wire.str(m, "dim", ""); d.server = Wire.str(m, "srv", "");
+				d.time = System.currentTimeMillis();
+				d.drops = new JsonArray();
+				if (m.has("drops")) d.drops.add(m.getAsJsonObject("drops"));
+				ts.deaths.removeIf(o -> o.from.equals(d.from));
+				if (cfg.deathBeacon) ts.deaths.add(d);
+				if (!mine) ts.toast(name + " died", "Beacon at their death spot", "minecraft:totem_of_undying", 0xFFFF5555, null);
+			}
+			case "mark" -> {
+				if (!mine) {
+					ts.applyMark(m);
+					ts.toast(name + (m.has("remove") ? " unmarked " : " marked ") + Wire.str(m, "target", ""), null, "minecraft:name_tag", 0xFFFF5555, null);
+				}
+			}
+			case "pop" -> {
+				if (!mine) {
+					String target = Wire.str(m, "target", "");
+					Config.Mark mk = cfg.marks.get(Config.key(target));
+					if (mk != null && debounce(target)) mk.pops++;
+				}
+			}
+			case "stat" -> {
+				if (m.has("stats")) ts.stats.put(from, m.getAsJsonObject("stats"));
+			}
+			case "onway" -> {
+				String req = Wire.str(m, "req", "");
+				for (TeamStore.Request r : ts.requests) {
+					if (r.id.equals(req) && !r.onWay.contains(name)) {
+						r.onWay.add(name);
+						if (r.from.equals(ts.myUuid())) ts.toast(name + " is on the way", "with " + r.item.replace("minecraft:", "").replace('_', ' '), r.item, 0xFF55FF55, null);
+					}
+				}
+			}
+			default -> {}
+		}
+	}
+}

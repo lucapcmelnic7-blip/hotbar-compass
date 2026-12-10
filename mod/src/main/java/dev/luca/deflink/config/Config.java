@@ -1,0 +1,266 @@
+package dev.luca.deflink.config;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import dev.luca.deflink.DeflinkClient;
+import dev.luca.deflink.marks.MarkStyle;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** Every Deflink setting, saved to config/deflink.json. */
+public class Config {
+	public enum Swing { OFF, LOW, MEDIUM, HIGH }
+	public enum Position { NEXT_TO_HOTBAR, TOP_LEFT, TOP_RIGHT, BOTTOM_RIGHT }
+	public enum MarkAnimation { NONE, BOB, SPIN, BOB_AND_SPIN }
+	public enum CardStyle { FULL, COMPACT, OFF }
+	public enum FrameStyle { HEARTS, BAR }
+	public enum FrameSort { LOWEST_HP, NAME, DISTANCE }
+
+	public static class Mark {
+		public String name;
+		public MarkStyle style;
+		public boolean enemy = true;
+		public int pops = 0;
+
+		public Mark(String name, MarkStyle style) {
+			this.name = name;
+			this.style = style;
+		}
+	}
+
+	/** Where a HUD element sits: anchor fraction of the screen plus pixel offset, and its scale. */
+	public static class HudPos {
+		public float ax, ay;   // 0..1 anchor on screen
+		public int dx, dy;     // pixel offset from the anchor
+		public float scale = 1f;
+
+		public HudPos() {}
+
+		public HudPos(float ax, float ay, int dx, int dy) {
+			this.ax = ax; this.ay = ay; this.dx = dx; this.dy = dy;
+		}
+	}
+
+	public static class Alert {
+		public boolean on = true;
+		public float threshold;
+		public String sound;
+
+		public Alert() {}
+
+		public Alert(boolean on, float threshold, String sound) {
+			this.on = on; this.threshold = threshold; this.sound = sound;
+		}
+	}
+
+	public int configVersion = 0;
+
+	// --- Team connection
+	/** Address of the team host, e.g. "fog-boys.gl.joinmc.link:41823". */
+	public String teamAddress = "";
+	/** Invite code typed when joining. */
+	public String inviteCode = "";
+	/** Backup host addresses the host told us about. */
+	public List<String> backupAddresses = new ArrayList<>();
+	public String teamName = "";
+
+	// --- Hosting (only used on the host's / an admin's PC)
+	public boolean hostOnStart = false;
+	public int hostPort = 25590;
+	/** The public address (from playit.gg) teammates use to reach this PC. */
+	public String publicAddress = "";
+	/** Admins: keep a copy and take over when the host is offline. */
+	public boolean backupHost = true;
+
+	// --- Compass
+	public boolean compassEnabled = true;
+	public Position position = Position.NEXT_TO_HOTBAR;
+	public float compassScale = 1.0f;
+	public float compassOpacity = 1.0f;
+	public boolean showDirection = true;
+	public boolean showDegrees = true;
+	public boolean showAxisHint = false;
+	public Swing swing = Swing.MEDIUM;
+	public boolean hideWithF3 = true;
+	public boolean compassTeammates = true;
+	public boolean compassPings = true;
+	public boolean compassDeaths = true;
+
+	// --- Counters
+	public boolean countersEnabled = true;
+	public boolean countTotems = true;
+	public boolean countCarts = true;
+
+	// --- Marks & pings
+	public boolean marksEnabled = true;
+	public MarkStyle defaultMarkStyle = MarkStyle.TARGET;
+	public float markSize = 1.0f;
+	public MarkAnimation markAnimation = MarkAnimation.BOB;
+	public boolean showMarkDistance = true;
+	public boolean markThroughWalls = true;
+	public int markMaxDistance = 0;
+	public boolean shareMarks = true;
+	public Map<String, Mark> marks = new LinkedHashMap<>();
+	public int pingSeconds = 10;
+	public boolean pingSound = true;
+	public boolean deathBeacon = true;
+	public int deathBeaconSeconds = 300;
+
+	// --- Above teammates' heads
+	public CardStyle cardStyle = CardStyle.FULL;
+	public float cardSize = 1.0f;
+	public float cardBackground = 0.2f;
+	public boolean cardHearts = true, cardArmor = true, cardEffects = true, cardTotems = true, cardCarts = true,
+			cardPearls = true, cardGapples = false, cardCrystals = false, cardDistance = true, cardHidden = true;
+	public int cardMaxDistance = 0;
+
+	// --- Team frames (HUD list of teammates)
+	public boolean framesEnabled = true;
+	public FrameStyle frameStyle = FrameStyle.HEARTS;
+	public boolean framesVertical = true;
+	public float framesBackground = 0.35f;
+	public FrameSort frameSort = FrameSort.LOWEST_HP;
+	public int framesMax = 6;
+	public boolean frameHead = true, frameName = true, frameHearts = true, frameAbsorption = true, frameArmor = true,
+			frameTotems = true, frameDistance = true, frameArrow = true, frameEffects = false, frameServer = false,
+			frameHidden = true;
+	public int deadKeepSeconds = 30;
+
+	// --- HUD layout
+	public HudPos framesPos = new HudPos(0f, 0f, 4, 4);
+	public HudPos toastPos = new HudPos(1f, 0f, -4, 4);
+	public HudPos pingListPos = new HudPos(0.5f, 0f, 0, 4);
+	public boolean pingList = false;
+
+	// --- Alerts (sound warnings)
+	public Alert alertLowHp = new Alert(true, 6, "minecraft:block.bell.use");
+	public Alert alertTotemPop = new Alert(true, 0, "minecraft:item.totem.use");
+	public Alert alertNoTotems = new Alert(true, 0, "minecraft:block.note_block.bass");
+	public Alert alertArmor = new Alert(true, 0.10f, "minecraft:block.anvil.land");
+	public Alert alertDied = new Alert(true, 0, "minecraft:entity.wither.death");
+	public Alert alertEnemyPing = new Alert(true, 0, "minecraft:block.note_block.pling");
+	public Alert alertRequest = new Alert(false, 0, "minecraft:block.note_block.chime");
+	public Alert alertMessage = new Alert(true, 0, "minecraft:block.note_block.hat");
+	public float alertVolume = 1.0f;
+
+	// --- Privacy: what I share
+	public boolean shareHealth = true, shareArmor = true, shareEffects = true, shareCounters = true,
+			shareInventory = true, shareCoords = true, shareDistance = true, shareServer = true,
+			shareDimension = true, shareStats = true;
+	/** Per-teammate overrides: uuid -> list of hidden keys. */
+	public Map<String, List<String>> hideFrom = new LinkedHashMap<>();
+	public boolean panicHidden = false;
+
+	// --- Chat wheel
+	public List<String> wheel = new ArrayList<>(List.of(
+			"Need totems", "Coming", "Enemy here", "Pearl in", "Retreat!", "Need help", "Going in", "Got loot"));
+
+	// --- Shield (your own shield, first person)
+	public boolean shieldEnabled = false;
+	public int shieldColor = 0x3C96DC;
+	public float shieldTransparency = 0.0f;
+	public float shieldOffsetX = 0.0f;
+	public float shieldOffsetY = 0.0f;
+	public float shieldOffsetZ = 0.0f;
+	public float shieldScale = 1.0f;
+
+	// --- Custom sounds
+	public String totemSound = null;
+	public String shieldBreakSound = null;
+	public String maceHitSound = null;
+	public float customSoundVolume = 1.0f;
+
+	// --- Voice
+	public float micVolume = 1.0f;
+	public float voiceVolume = 1.0f;
+
+	// ---------------------------------------------------------------------
+
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static Config instance;
+
+	public static Config get() {
+		if (instance == null) load();
+		return instance;
+	}
+
+	public static Path configFile() {
+		return FabricLoader.getInstance().getConfigDir().resolve("deflink.json");
+	}
+
+	public static Path dataDir() {
+		return FabricLoader.getInstance().getConfigDir().resolve("deflink");
+	}
+
+	public static void load() {
+		Path file = configFile();
+		Config loaded = null;
+		if (Files.exists(file)) {
+			try (Reader r = Files.newBufferedReader(file)) {
+				loaded = GSON.fromJson(r, Config.class);
+			} catch (Exception e) {
+				DeflinkClient.LOGGER.warn("Could not read {}, using defaults", file, e);
+			}
+		}
+		instance = loaded != null ? loaded : new Config();
+		instance.sanitize();
+	}
+
+	public static void save() {
+		try {
+			Files.createDirectories(configFile().getParent());
+			try (Writer w = Files.newBufferedWriter(configFile())) {
+				GSON.toJson(get(), w);
+			}
+		} catch (Exception e) {
+			DeflinkClient.LOGGER.warn("Could not save config", e);
+		}
+	}
+
+	private void sanitize() {
+		Config d = new Config();
+		if (position == null) position = d.position;
+		if (swing == null) swing = d.swing;
+		if (defaultMarkStyle == null) defaultMarkStyle = d.defaultMarkStyle;
+		if (markAnimation == null) markAnimation = d.markAnimation;
+		if (cardStyle == null) cardStyle = d.cardStyle;
+		if (frameStyle == null) frameStyle = d.frameStyle;
+		if (frameSort == null) frameSort = d.frameSort;
+		if (marks == null) marks = new LinkedHashMap<>();
+		marks.values().removeIf(m -> m == null || m.name == null);
+		marks.values().forEach(m -> { if (m.style == null) m.style = defaultMarkStyle; });
+		if (backupAddresses == null) backupAddresses = new ArrayList<>();
+		if (hideFrom == null) hideFrom = new LinkedHashMap<>();
+		if (wheel == null || wheel.size() != 8) wheel = d.wheel;
+		if (framesPos == null) framesPos = d.framesPos;
+		if (toastPos == null) toastPos = d.toastPos;
+		if (pingListPos == null) pingListPos = d.pingListPos;
+		for (Alert a : new Alert[]{alertLowHp, alertTotemPop, alertNoTotems, alertArmor, alertDied, alertEnemyPing, alertRequest, alertMessage}) {
+			if (a == null) { alertLowHp = alertLowHp == null ? d.alertLowHp : alertLowHp; }
+		}
+		if (alertTotemPop == null) alertTotemPop = d.alertTotemPop;
+		if (alertNoTotems == null) alertNoTotems = d.alertNoTotems;
+		if (alertArmor == null) alertArmor = d.alertArmor;
+		if (alertDied == null) alertDied = d.alertDied;
+		if (alertEnemyPing == null) alertEnemyPing = d.alertEnemyPing;
+		if (alertRequest == null) alertRequest = d.alertRequest;
+		if (alertMessage == null) alertMessage = d.alertMessage;
+		if (teamAddress == null) teamAddress = "";
+		if (inviteCode == null) inviteCode = "";
+		if (publicAddress == null) publicAddress = "";
+		configVersion = 1;
+	}
+
+	public static String key(String playerName) {
+		return playerName.toLowerCase(Locale.ROOT);
+	}
+}

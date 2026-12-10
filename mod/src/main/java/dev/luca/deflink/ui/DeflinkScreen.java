@@ -1,789 +1,1127 @@
 package dev.luca.deflink.ui;
 
 import dev.luca.deflink.DeflinkClient;
-import dev.luca.deflink.config.DeflinkConfig;
-import dev.luca.deflink.data.Ago;
-import dev.luca.deflink.data.ChatMessage;
-import dev.luca.deflink.data.Friend;
-import dev.luca.deflink.data.Store;
-import dev.luca.deflink.net.RelayConnection;
-import net.minecraft.client.MinecraftClient;
+import dev.luca.deflink.config.Config;
+import dev.luca.deflink.hud.Project;
+import dev.luca.deflink.hud.TeamHud;
+import dev.luca.deflink.marks.MarkStyle;
+import dev.luca.deflink.net.HostServer;
+import dev.luca.deflink.net.TeamClient;
+import dev.luca.deflink.sound.CustomSounds;
+import dev.luca.deflink.team.Chess;
+import dev.luca.deflink.team.Events;
+import dev.luca.deflink.team.Images;
+import dev.luca.deflink.team.MateState;
+import dev.luca.deflink.team.TeamStore;
+import dev.luca.deflink.team.Voice;
+import dev.luca.deflink.team.Warnings;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.option.KeybindsScreen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvents;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.text.OrderedText;
-import net.minecraft.text.StringVisitable;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.Util;
+import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 
+import java.nio.file.Files;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
+import java.util.Date;
 import java.util.List;
-import java.util.Map;
-import java.util.Random;
+import java.util.Locale;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
+import java.util.function.DoubleFunction;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
-/**
- * The whole Deflink menu: a dark floating panel (v3 design) with Chats, Friends and Settings.
- * Drawn by hand; clicks are matched against the areas drawn in the last frame.
- */
+/** The Deflink menu (J): Chats, Team, Chess, Host, Alerts, Settings. */
 public class DeflinkScreen extends Screen {
-	public enum Tab { CHATS, FRIENDS, SETTINGS }
+	public enum Tab { CHATS, TEAM, CHESS, HOST, ALERTS, SETTINGS }
+	public enum Page { FRAMES, HUD, COMPASS, MARKS, WHEEL, SHIELD, SOUNDS, PRIVACY, KEYS }
 
-	private static final int HEADER = 24, FOOTER = 14, SIDE = 150, ROW = 26, MAX_TEXT = 256;
-	private static final String[] WHO = {"everyone", "friends", "nobody"};
+	private static Tab tab = Tab.CHATS;
+	private static Page page = Page.FRAMES;
+	private static String selectedMate = null;
+	private static String privacyMate = null;
+	private static int chatScroll = 0;
+	private static String requestItem = "minecraft:totem_of_undying";
+	private static int requestCount = 2;
+	private static final String[] REQUEST_ITEMS = {"minecraft:totem_of_undying", "minecraft:ender_pearl", "minecraft:golden_apple",
+			"minecraft:end_crystal", "minecraft:tnt_minecart", "minecraft:experience_bottle", "minecraft:obsidian", "minecraft:arrow"};
+	private static final int[] SWATCHES = {0xC83232, 0xE6822A, 0xF0D23C, 0x46AA50, 0x3C96DC, 0x4650C8, 0x9646C8, 0xE66EAA, 0xF0F0F0, 0x3C3C3C};
+	private static final int ACC = 0xFFE89868, TXT = 0xFFEBECF0, MUT = 0xFF96989F, DIM = 0xFF64666E;
 
-	// Remembered between openings.
-	private static Tab lastTab = Tab.FRIENDS;
-	private static String lastChat;
-	private static String lastFriend;
-
-	private Tab tab;
-	private String chatWith;
-	private String friendSel;
-
+	private final Screen parent;
 	private int px, py, pw, ph;
-	private TextFieldWidget input, addField, relayField;
-	private String inputText = "", addText = "", relayText;
-	private int chatScroll, sideScroll, contentHeight;
-	private int seenVersion = -1;
+	private TextFieldWidget input;
+	private final List<Area> areas = new ArrayList<>();
+	private final List<Runnable> drawLater = new ArrayList<>();
 
-	private record Hit(int x1, int y1, int x2, int y2, Runnable action) {}
-	private final List<Hit> hits = new ArrayList<>();
-	private final Map<ChatMessage, Long> appeared = new IdentityHashMap<>();
-	private int[] speckles;
+	private record Area(int x, int y, int w, int h, Runnable action) {}
 
-	public DeflinkScreen() {
-		this(null);
-	}
+	public DeflinkScreen() { this(null); }
 
-	/** Opens straight into a chat with this player (or the remembered tab when null). */
-	public DeflinkScreen(String chatUuid) {
+	public DeflinkScreen(Screen parent) {
 		super(Text.literal("Deflink"));
-		if (chatUuid != null) {
-			tab = Tab.CHATS;
-			chatWith = chatUuid;
-		} else {
-			tab = Store.get().totalUnread() > 0 ? Tab.CHATS : lastTab;
-			chatWith = lastChat;
-		}
-		friendSel = lastFriend;
-		if (tab == Tab.CHATS && chatWith == null) {
-			List<String> c = Store.get().conversations();
-			if (!c.isEmpty()) chatWith = c.get(0);
-		}
+		this.parent = parent;
 	}
 
-	// ------------------------------------------------------------------ layout
+	@Override
+	public boolean shouldPause() { return false; }
+
+	private Config cfg() { return Config.get(); }
+
+	private TeamStore ts() { return TeamStore.get(); }
+
+	private void reopen() {
+		if (client != null) client.setScreen(new DeflinkScreen(parent));
+	}
+
+	// ================================================================== init
 
 	@Override
 	protected void init() {
-		pw = Math.min(540, width - 16);
-		ph = Math.min(310, height - 16);
+		areas.clear();
+		pw = Math.min(width - 16, 470);
+		ph = Math.min(height - 16, 280);
 		px = (width - pw) / 2;
 		py = (height - ph) / 2;
-		seenVersion = Store.get().version;
-		if (speckles == null) makeSpeckles();
-
-		input = addField = relayField = null;
-		if (tab == Tab.CHATS && chatWith != null) {
-			Store.get().openChat(chatWith);
-			for (ChatMessage m : Store.get().chat(chatWith)) appeared.putIfAbsent(m, 0L);
-			int ix = px + SIDE + 10, iy = py + ph - FOOTER - 20;
-			input = field(ix + 4, iy + 5, pw - SIDE - 10 - 60, MAX_TEXT, "Message " + Store.get().nameOf(chatWith) + "...", inputText);
-			setInitialFocus(input);
-		} else if (tab == Tab.FRIENDS) {
-			addField = field(px + 12, py + HEADER + 10, SIDE - 40, 16, "Add by username...", addText);
-		} else if (tab == Tab.SETTINGS) {
-			int half = (pw - 30) / 2;
-			relayField = field(px + 20 + half + 14, py + HEADER + 40, half - 18, 200, "", relayText != null ? relayText : DeflinkConfig.get().relayUrl);
-		}
-	}
-
-	private TextFieldWidget field(int x, int y, int w, int max, String placeholder, String text) {
-		TextFieldWidget f = new TextFieldWidget(textRenderer, x, y, w, 10, Text.literal(placeholder));
-		f.setMaxLength(max);
-		f.setDrawsBackground(false);
-		f.setPlaceholder(Text.literal(placeholder));
-		f.setText(text);
-		return addDrawableChild(f);
-	}
-
-	private void rebuild() {
-		if (input != null) inputText = input.getText();
-		if (addField != null) addText = addField.getText();
-		if (relayField != null) relayText = relayField.getText();
-		clearAndInit();
-	}
-
-	private void switchTab(Tab t) {
-		click();
-		tab = t;
-		lastTab = t;
-		if (t == Tab.CHATS && chatWith == null) {
-			List<String> c = Store.get().conversations();
-			if (!c.isEmpty()) chatWith = c.get(0);
-		}
-		rebuild();
-	}
-
-	public void openChat(String uuid) {
-		tab = Tab.CHATS;
-		lastTab = Tab.CHATS;
-		chatWith = uuid;
-		lastChat = uuid;
-		chatScroll = 0;
-		inputText = "";
-		rebuild();
-	}
-
-	@Override
-	public void tick() {
-		super.tick();
-		if (Store.get().version != seenVersion) rebuild();
-	}
-
-	@Override
-	public void removed() {
-		Store.get().openChat = null;
-		super.removed();
-	}
-
-	@Override
-	public boolean shouldPause() {
-		return false;
-	}
-
-	// ------------------------------------------------------------------ drawing
-
-	@Override
-	public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
-		super.renderBackground(ctx, mouseX, mouseY, delta);
-		hits.clear();
-		drawPanel(ctx);
-		drawHeader(ctx, mouseX, mouseY);
-		switch (tab) {
-			case CHATS -> { drawChatList(ctx, mouseX, mouseY); drawChat(ctx, mouseX, mouseY); }
-			case FRIENDS -> { drawFriendList(ctx, mouseX, mouseY); drawProfile(ctx, mouseX, mouseY); }
-			case SETTINGS -> drawSettings(ctx, mouseX, mouseY);
-		}
-		drawFooter(ctx);
-	}
-
-	private void makeSpeckles() {
-		Random r = new Random(7);
-		speckles = new int[600];
-		for (int i = 0; i < speckles.length; i += 3) {
-			speckles[i] = r.nextInt(2000);
-			speckles[i + 1] = r.nextInt(2000);
-			speckles[i + 2] = r.nextInt(3);
-		}
-	}
-
-	private void drawPanel(DrawContext ctx) {
-		ctx.fill(px - 1, py - 1, px + pw + 1, py + ph + 1, 0xFF2A2C33);
-		ctx.fill(px, py, px + pw, py + ph, 0xF5121317);
-		// stone texture: a few lighter pixels, fixed so it doesn't flicker
-		for (int i = 0; i < speckles.length; i += 3) {
-			int x = px + speckles[i] % pw, y = py + speckles[i + 1] % ph;
-			int c = speckles[i + 2] == 0 ? 0x10FFFFFF : 0x0AFFFFFF;
-			ctx.fill(x, y, x + (speckles[i + 2] == 2 ? 2 : 1), y + (speckles[i + 2] == 2 ? 2 : 1), c);
-		}
-		ctx.fill(px, py, px + pw, py + 1, 0x14FFFFFF); // top highlight
-		ctx.fill(px, py + HEADER, px + pw, py + HEADER + 1, 0xFF22242A);
-		ctx.fill(px, py + ph - FOOTER, px + pw, py + ph - FOOTER + 1, 0xFF22242A);
-		if (tab != Tab.SETTINGS) {
-			ctx.fill(px, py + HEADER + 1, px + SIDE, py + ph - FOOTER, 0x2E000000);
-			ctx.fill(px + SIDE, py + HEADER + 1, px + SIDE + 1, py + ph - FOOTER, 0xFF22242A);
-		}
-	}
-
-	private void drawHeader(DrawContext ctx, int mx, int my) {
-		Icons.draw(ctx, Icons.BOOK, px + 8, py + 7, 1);
-		ctx.drawTextWithShadow(textRenderer, "Deflink", px + 20, py + 8, Colors.ACCENT);
-
-		int x = px + 76;
-		int unread = Store.get().totalUnread();
-		x = tabLabel(ctx, Tab.CHATS, Icons.BOOK, unread > 0 ? "Chats " + unread : "Chats", x, mx, my);
-		x = tabLabel(ctx, Tab.FRIENDS, Icons.HEAD, "Friends", x, mx, my);
-		tabLabel(ctx, Tab.SETTINGS, Icons.TORCH, "Settings", x, mx, my);
-
-		// close
-		int cx = px + pw - 18, cy = py + 6;
-		boolean hov = in(mx, my, cx, cy, cx + 12, cy + 12);
-		ctx.drawTextWithShadow(textRenderer, "x", cx + 3, cy + 2, hov ? 0xFFFFFFFF : Colors.MUTED);
-		hit(cx, cy, cx + 12, cy + 12, this::close);
-	}
-
-	private int tabLabel(DrawContext ctx, Tab t, Icons.Icon icon, String label, int x, int mx, int my) {
-		int w = 14 + textRenderer.getWidth(label) + 10;
-		boolean on = tab == t, hov = in(mx, my, x, py + 3, x + w, py + HEADER - 2);
-		if (on) ctx.fill(x, py + 4, x + w, py + HEADER - 3, 0x2255FFFF);
-		else if (hov) ctx.fill(x, py + 4, x + w, py + HEADER - 3, 0x14FFFFFF);
-		if (on) ctx.fill(x, py + HEADER - 3, x + w, py + HEADER - 1, Colors.ACCENT);
-		Icons.draw(ctx, icon, x + 5, py + 8, 1);
-		ctx.drawTextWithShadow(textRenderer, label, x + 16, py + 8, on ? 0xFFFFFFFF : Colors.MUTED);
-		hit(x, py + 3, x + w, py + HEADER - 2, () -> switchTab(t));
-		return x + w + 4;
-	}
-
-	private void drawFooter(DrawContext ctx) {
-		RelayConnection rc = RelayConnection.get();
-		int dot = switch (rc.status()) {
-			case ONLINE -> Colors.ONLINE;
-			case CONNECTING, LOGGING_IN -> Colors.YELLOW;
-			default -> Colors.ERROR;
-		};
-		int y = py + ph - FOOTER + 3;
-		ctx.fill(px + 8, y + 2, px + 12, y + 6, dot);
-		Store st = Store.get();
-		String left = rc.isOnline() ? "Connected as " + st.myName : rc.statusDetail();
-		ctx.drawTextWithShadow(textRenderer, fit(left, pw / 2), px + 16, y, Colors.MUTED);
-		String keys = "J or Esc to close";
-		if (!st.notice.isEmpty() && System.currentTimeMillis() - st.noticeAt < 8000) {
-			ctx.drawTextWithShadow(textRenderer, fit(st.notice, pw / 2 - 20), px + pw - 8 - textRenderer.getWidth(fit(st.notice, pw / 2 - 20)), y, Colors.YELLOW);
-		} else {
-			ctx.drawTextWithShadow(textRenderer, keys, px + pw - 8 - textRenderer.getWidth(keys), y, 0xFF5C616B);
-		}
-	}
-
-	// ---------- chats
-
-	private void drawChatList(DrawContext ctx, int mx, int my) {
-		Store st = Store.get();
-		List<String> convs = st.conversations();
-		int top = py + HEADER + 4, bottom = py + ph - FOOTER - 2;
-		if (convs.isEmpty()) {
-			drawWrapped(ctx, "No chats yet. Open Friends and press Chat on someone.", px + 10, top + 10, SIDE - 20, Colors.MUTED);
-			return;
-		}
-		int maxScroll = Math.max(0, convs.size() * ROW - (bottom - top));
-		sideScroll = Math.min(sideScroll, maxScroll);
-		ctx.enableScissor(px, top, px + SIDE, bottom);
-		int y = top - sideScroll;
-		for (String u : convs) {
-			if (y + ROW > top && y < bottom) {
-				Friend f = st.friends.get(u);
-				List<ChatMessage> c = st.chat(u);
-				ChatMessage last = c.isEmpty() ? null : c.get(c.size() - 1);
-				boolean sel = u.equals(chatWith);
-				String preview = last == null ? "" : (last.mine ? "You: " : "") + last.text;
-				personRow(ctx, mx, my, y, u, f, sel, preview, st.unread(u), () -> openChat(u));
-			}
-			y += ROW;
-		}
-		ctx.disableScissor();
-	}
-
-	/** A sidebar row: skin head, online square, unread count like an item stack, name and a second line. */
-	private void personRow(DrawContext ctx, int mx, int my, int y, String uuid, Friend f, boolean selected, String sub, int unread, Runnable onClick) {
-		Store st = Store.get();
-		boolean hov = in(mx, my, px + 2, y, px + SIDE - 2, y + ROW - 2);
-		if (selected) {
-			ctx.fill(px + 2, y, px + SIDE - 2, y + ROW - 2, 0x1655FFFF);
-			ctx.fill(px + 2, y, px + 4, y + ROW - 2, Colors.ACCENT);
-		} else if (hov) {
-			ctx.fill(px + 2, y, px + SIDE - 2, y + ROW - 2, 0x0DFFFFFF);
-		}
-		boolean online = f != null && f.online;
-		int hx = px + 9, hy = y + 4;
-		if (f != null && !online) {
-			Icons.head(ctx, uuid, hx, hy, 16);
-			ctx.fill(hx, hy, hx + 16, hy + 16, 0x99121317); // greyed out
-		} else {
-			Icons.head(ctx, uuid, hx, hy, 16);
-		}
-		if (online) {
-			float pulse = (float) (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 400.0));
-			int a = (int) (0x40 + 0x50 * pulse);
-			ctx.fill(hx - 2, hy - 2, hx + 3, hy + 3, (a << 24) | 0x55FF55);
-			ctx.fill(hx - 1, hy - 1, hx + 2, hy + 2, Colors.ONLINE);
-		}
-		if (unread > 0) {
-			String n = unread > 99 ? "99" : String.valueOf(unread);
-			ctx.drawTextWithShadow(textRenderer, n, hx + 17 - textRenderer.getWidth(n), hy + 9, 0xFFFFFFFF);
-		}
-		int nameColor = f == null || online ? Colors.forPlayer(uuid) : Colors.MUTED;
-		ctx.drawTextWithShadow(textRenderer, fit(st.nameOf(uuid), SIDE - 40), px + 30, y + 4, nameColor);
-		ctx.drawTextWithShadow(textRenderer, fit(sub, SIDE - 40), px + 30, y + 14, unread > 0 ? Colors.TEXT : Colors.MUTED);
-		hit(px + 2, y, px + SIDE - 2, y + ROW - 2, onClick);
-	}
-
-	private void drawChat(DrawContext ctx, int mx, int my) {
-		Store st = Store.get();
-		int x0 = px + SIDE + 1, x1 = px + pw, top = py + HEADER + 1, bottom = py + ph - FOOTER;
-		if (chatWith == null) {
-			Icons.draw(ctx, Icons.BOOK, (x0 + x1) / 2 - 12, (top + bottom) / 2 - 30, 3);
-			center(ctx, "Pick a chat, or start one from Friends.", (x0 + x1) / 2, (top + bottom) / 2 + 2, Colors.MUTED);
-			return;
-		}
-		Friend f = st.friends.get(chatWith);
-		String name = st.nameOf(chatWith);
-		int nameColor = Colors.forPlayer(chatWith);
-
-		// header
-		ctx.fill(x0, top, x1, top + 26, 0x1F000000);
-		ctx.fill(x0, top + 26, x1, top + 27, 0xFF22242A);
-		Icons.head(ctx, chatWith, x0 + 10, top + 5, 16);
-		ctx.drawTextWithShadow(textRenderer, name, x0 + 32, top + 4, nameColor);
-		ctx.drawTextWithShadow(textRenderer, fit(f != null ? f.statusLine() : "Not on your friends list", x1 - x0 - 150), x0 + 32, top + 14, Colors.MUTED);
-		int bx = x1 - 8;
-		bx = pillRight(ctx, mx, my, "Report", bx, top + 6, 0xFFFF8A8A, this::confirmReport);
-		bx = pillRight(ctx, mx, my, "Block", bx, top + 6, Colors.TEXT, this::confirmBlock);
-		if (f == null) bx = pillRight(ctx, mx, my, "Add friend", bx, top + 6, Colors.ACCENT, () -> st.addFriend(name));
-		if (f != null && f.joinable()) pillRight(ctx, mx, my, "Join", bx, top + 6, Colors.ONLINE, () -> Join.server(this, f));
-
-		// messages
-		int mTop = top + 28, mBottom = bottom - 26;
-		List<ChatMessage> msgs = st.chat(chatWith);
-		int textW = x1 - x0 - 44;
-		record Block(ChatMessage m, List<OrderedText> lines, String foot, int footColor) {}
-		List<Block> blocks = new ArrayList<>();
-		for (ChatMessage m : msgs) {
-			String foot = null;
-			int fc = Colors.MUTED;
-			if (m.mine) {
-				switch (m.state) {
-					case SENDING -> foot = "sending...";
-					case WAITING -> foot = "delivers when " + name + " is online";
-					case FAILED -> { foot = "not sent: " + (m.error == null ? "error" : m.error) + "  [click to retry]"; fc = Colors.ERROR; }
-					default -> {}
-				}
-			}
-			blocks.add(new Block(m, textRenderer.wrapLines(StringVisitable.plain(m.text), textW), foot, fc));
-		}
+		String[] names = {"Chats", "Team", "Chess", "Host", "Alerts", "Settings"};
 		int total = 0;
-		for (Block b : blocks) total += 11 + b.lines.size() * 10 + (b.foot != null ? 10 : 0) + 7;
-		contentHeight = total;
-		chatScroll = Math.max(0, Math.min(chatScroll, Math.max(0, total - (mBottom - mTop))));
-
-		long now = System.currentTimeMillis();
-		ctx.enableScissor(x0, mTop, x1, mBottom);
-		int y = mBottom - 4 + chatScroll;
-		for (int i = blocks.size() - 1; i >= 0; i--) {
-			Block b = blocks.get(i);
-			int h = 11 + b.lines.size() * 10 + (b.foot != null ? 10 : 0);
-			y -= h + 7;
-			if (y > mBottom) continue;
-			if (y + h < mTop) break;
-			long t0 = appeared.computeIfAbsent(b.m, k -> now);
-			float anim = t0 == 0 ? 1f : Math.min(1f, (now - t0) / 220f);
-			int dy = (int) ((1 - anim) * 8);
-			int alpha = (int) (anim * 255);
-			int yy = y + dy;
-			boolean mine = b.m.mine;
-			String who = mine ? "You" : name;
-			if (mine) Icons.head(ctx, st.myUuid, x0 + 10, yy, 16);
-			else Icons.head(ctx, chatWith, x0 + 10, yy, 16);
-			int tx = x0 + 32;
-			ctx.drawTextWithShadow(textRenderer, who, tx, yy, withAlpha(mine ? Colors.ME : nameColor, alpha));
-			ctx.drawTextWithShadow(textRenderer, Ago.clock(b.m.ts), tx + textRenderer.getWidth(who) + 6, yy, withAlpha(0xFF6E737C, alpha));
-			yy += 11;
-			for (OrderedText line : b.lines) {
-				ctx.drawTextWithShadow(textRenderer, line, tx, yy, withAlpha(Colors.TEXT, alpha));
-				yy += 10;
-			}
-			if (b.foot != null) {
-				ctx.drawTextWithShadow(textRenderer, b.foot, tx, yy, withAlpha(b.footColor, alpha));
-				if (b.m.state == ChatMessage.State.FAILED) {
-					ChatMessage failed = b.m;
-					hit(tx, yy, tx + textRenderer.getWidth(b.foot), yy + 9, () -> st.retry(chatWith, failed));
-				}
-			}
+		int[] ws = new int[names.length];
+		for (int i = 0; i < names.length; i++) { ws[i] = textRenderer.getWidth(names[i]) + 12; total += ws[i] + 2; }
+		int tx = px + pw - 8 - total;
+		for (int i = 0; i < names.length; i++) {
+			Tab t = Tab.values()[i];
+			ButtonWidget b = addDrawableChild(ButtonWidget.builder(Text.literal(names[i]), x -> { tab = t; reopen(); })
+					.dimensions(tx, py + 6, ws[i], 16).build());
+			b.active = t != tab;
+			tx += ws[i] + 2;
 		}
-		ctx.disableScissor();
-		if (msgs.isEmpty()) {
-			Icons.head(ctx, chatWith, (x0 + x1) / 2 - 16, (mTop + mBottom) / 2 - 30, 32);
-			center(ctx, "Say hi to " + name + "!", (x0 + x1) / 2, (mTop + mBottom) / 2 + 8, Colors.MUTED);
+		int top = py + 32;
+		switch (tab) {
+			case CHATS -> initChats(top);
+			case TEAM -> initTeam(top);
+			case CHESS -> initChess(top);
+			case HOST -> initHost(top);
+			case ALERTS -> initAlerts(top);
+			case SETTINGS -> initSettings(top);
 		}
-
-		// input bar
-		int ix = x0 + 9, iy = bottom - 20, iw = x1 - x0 - 18 - 22;
-		boolean focused = input != null && input.isFocused();
-		ctx.fill(ix, iy, ix + iw, iy + 18, focused ? 0xFF55FFFF : 0xFF2C2F37);
-		ctx.fill(ix + 1, iy + 1, ix + iw - 1, iy + 17, 0xFF0F1013);
-		if (input != null) {
-			String count = input.getText().length() + "/" + MAX_TEXT;
-			ctx.drawTextWithShadow(textRenderer, count, ix + iw - 4 - textRenderer.getWidth(count), iy + 5, 0xFF5C616B);
-		}
-		int sx = ix + iw + 4;
-		boolean shov = in(mx, my, sx, iy, sx + 18, iy + 18);
-		ctx.fill(sx, iy, sx + 18, iy + 18, shov ? 0xFFAAFFFF : Colors.ACCENT);
-		Icons.draw(ctx, Icons.SEND, sx + 5, iy + 5, 1);
-		hit(sx, iy, sx + 18, iy + 18, this::sendTyped);
 	}
 
-	private void sendTyped() {
-		if (input == null || chatWith == null) return;
+	// ------------------------------------------------------------------ chats
+
+	private void initChats(int top) {
+		TeamStore ts = ts();
+		ts.unread.remove(ts.openChat);
+		int lx = px + 8;
+		List<String> chans = new ArrayList<>();
+		chans.add("team");
+		for (TeamStore.Member m : ts.members.values()) if (!m.uuid.equals(ts.myUuid())) chans.add(m.uuid);
+		int y = top;
+		for (String ch : chans) {
+			int yy = y;
+			areas.add(new Area(lx, yy, 104, 22, () -> { ts.openChat = ch; chatScroll = 0; reopen(); }));
+			y += 24;
+		}
+		int mx = px + 120, mw = pw - 128;
+		input = new TextFieldWidget(textRenderer, mx, py + ph - 26, mw - 150, 18, Text.literal("Message"));
+		input.setMaxLength(256);
+		input.setPlaceholder(Text.literal("Message " + (ts.openChat.equals("team") ? "#team" : ts.nameOf(ts.openChat))));
+		addDrawableChild(input);
+		setInitialFocus(input);
+		button(mx + mw - 146, py + ph - 27, 40, "Send", this::sendChat);
+		button(mx + mw - 104, py + ph - 27, 40, "Shot", () -> { close(); Images.requestShot(ts.openChat); });
+		button(mx + mw - 62, py + ph - 27, 62, "Request", () -> { requestOpen = !requestOpen; reopen(); });
+		if (requestOpen) {
+			int ry = py + ph - 50;
+			ItemStack st = itemOf(requestItem);
+			button(mx, ry, 100, st.getName().getString(), () -> { requestItem = next(REQUEST_ITEMS, requestItem); reopen(); });
+			button(mx + 104, ry, 20, "-", () -> { requestCount = Math.max(1, requestCount - 1); reopen(); });
+			button(mx + 128, ry, 30, "x" + requestCount, () -> {});
+			button(mx + 162, ry, 20, "+", () -> { requestCount = Math.min(64, requestCount + 1); reopen(); });
+			button(mx + 186, ry, 70, "Ask team", () -> { Events.request(requestItem, requestCount); requestOpen = false; reopen(); });
+		}
+	}
+
+	private static boolean requestOpen = false;
+
+	private void sendChat() {
+		if (input == null) return;
 		String text = input.getText().trim();
 		if (text.isEmpty()) return;
-		Store.get().sendMessage(chatWith, text);
+		if (!TeamClient.get().isOnline()) { ts().notice("Not connected to your team"); return; }
+		ts().sendChat(ts().openChat, "text", text, null);
 		input.setText("");
-		inputText = "";
 		chatScroll = 0;
-	}
-
-	// ---------- friends
-
-	private void drawFriendList(DrawContext ctx, int mx, int my) {
-		Store st = Store.get();
-		// add-friend box
-		int ax = px + 8, ay = py + HEADER + 6, aw = SIDE - 36;
-		boolean focused = addField != null && addField.isFocused();
-		ctx.fill(ax, ay, ax + aw, ay + 16, focused ? 0xFF55FFFF : 0xFF2C2F37);
-		ctx.fill(ax + 1, ay + 1, ax + aw - 1, ay + 15, 0xFF0F1013);
-		int bx = ax + aw + 4;
-		boolean hov = in(mx, my, bx, ay, bx + 16, ay + 16);
-		ctx.fill(bx, ay, bx + 16, ay + 16, hov ? 0xFFAAFFFF : Colors.ACCENT);
-		ctx.drawText(textRenderer, "+", bx + 5, ay + 4, 0xFF0B0C10, false);
-		hit(bx, ay, bx + 16, ay + 16, this::sendFriendRequest);
-
-		int top = ay + 22, bottom = py + ph - FOOTER - 2;
-		List<Object> entries = new ArrayList<>();
-		if (!st.incoming.isEmpty()) { entries.add("REQUESTS (" + st.incoming.size() + ")"); entries.addAll(st.incoming); }
-		List<Friend> friends = st.sortedFriends();
-		long on = friends.stream().filter(f -> f.online).count();
-		entries.add("ONLINE (" + on + ")");
-		for (Friend f : friends) if (f.online) entries.add(f);
-		if (friends.size() > on) {
-			entries.add("OFFLINE (" + (friends.size() - on) + ")");
-			for (Friend f : friends) if (!f.online) entries.add(f);
-		}
-		if (!st.outgoing.isEmpty()) { entries.add("SENT"); for (Store.Person p : st.outgoing) entries.add(new Sent(p)); }
-
-		int height = 0;
-		for (Object e : entries) height += e instanceof String ? 14 : ROW;
-		sideScroll = Math.min(sideScroll, Math.max(0, height - (bottom - top)));
-		ctx.enableScissor(px, top, px + SIDE, bottom);
-		int y = top - sideScroll;
-		for (Object e : entries) {
-			if (e instanceof String s) {
-				ctx.drawTextWithShadow(textRenderer, s, px + 10, y + 3, 0xFF6E737C);
-				y += 14;
-				continue;
-			}
-			if (y + ROW > top && y < bottom) {
-				if (e instanceof Store.Person p) {
-					personRow(ctx, mx, my, y, p.uuid(), null, p.uuid().equals(friendSel), "wants to be friends", 0, () -> selectFriend(p.uuid()));
-				} else if (e instanceof Friend f) {
-					personRow(ctx, mx, my, y, f.uuid, f, f.uuid.equals(friendSel), f.statusLine(), st.unread(f.uuid), () -> selectFriend(f.uuid));
-				} else if (e instanceof Sent s) {
-					personRow(ctx, mx, my, y, s.p.uuid(), null, false, "request sent", 0, () -> selectFriend(s.p.uuid()));
-				}
-			}
-			y += ROW;
-		}
-		ctx.disableScissor();
-		if (friends.isEmpty() && st.incoming.isEmpty()) {
-			drawWrapped(ctx, "Type a friend's Minecraft name above and press +. They need Deflink too.", px + 10, top + 30, SIDE - 20, Colors.MUTED);
-		}
-	}
-
-	private record Sent(Store.Person p) {}
-
-	private void selectFriend(String uuid) {
-		click();
-		friendSel = uuid;
-		lastFriend = uuid;
-	}
-
-	private void sendFriendRequest() {
-		if (addField == null) return;
-		String name = addField.getText().trim();
-		if (name.isEmpty()) return;
-		click();
-		Store.get().addFriend(name);
-		addField.setText("");
-		addText = "";
-	}
-
-	private void drawProfile(DrawContext ctx, int mx, int my) {
-		Store st = Store.get();
-		int x0 = px + SIDE + 1, x1 = px + pw, top = py + HEADER + 1, bottom = py + ph - FOOTER;
-		int cx = (x0 + x1) / 2;
-		if (friendSel == null) {
-			Icons.draw(ctx, Icons.HEAD, cx - 16, (top + bottom) / 2 - 36, 4);
-			center(ctx, "Pick a friend to see their profile.", cx, (top + bottom) / 2 + 6, Colors.MUTED);
-			return;
-		}
-		Friend f = st.friends.get(friendSel);
-		boolean request = st.incoming.stream().anyMatch(p -> p.uuid().equals(friendSel));
-		boolean sent = st.outgoing.stream().anyMatch(p -> p.uuid().equals(friendSel));
-		String name = request || sent ? personName(friendSel) : st.nameOf(friendSel);
-
-		// banner strip in the player's colour, then the big head overlapping it
-		int color = Colors.forPlayer(friendSel);
-		ctx.fill(x0, top, x1, top + 44, (color & 0x00FFFFFF) | 0x26000000);
-		for (int i = 0; i < 40; i++) {
-			int sx = x0 + (i * 37) % (x1 - x0), sy = top + (i * 13) % 40;
-			ctx.fill(sx, sy, sx + 2, sy + 2, (color & 0x00FFFFFF) | 0x22000000);
-		}
-		int hx = x0 + 18, hy = top + 22;
-		ctx.fill(hx - 3, hy - 3, hx + 51, hy + 51, 0xFF121317);
-		Icons.head(ctx, friendSel, hx, hy, 48);
-		ctx.drawTextWithShadow(textRenderer, name, hx + 60, top + 50, color);
-		String status = f != null ? f.statusLine() : request ? "Wants to be your friend" : sent ? "Friend request sent" : "";
-		ctx.drawTextWithShadow(textRenderer, fit(status, x1 - hx - 70), hx + 60, top + 61, Colors.MUTED);
-		if (f != null && f.online) {
-			int sx = hx + 60 + textRenderer.getWidth(fit(status, x1 - hx - 70)) + 4;
-			signal(ctx, sx, top + 61);
-		}
-
-		int by = top + 86, bx = x0 + 18;
-		if (request) {
-			bx = pill(ctx, mx, my, "Accept", bx, by, Colors.ONLINE, true, () -> st.request("friend_accept", friendSel));
-			pill(ctx, mx, my, "Decline", bx, by, Colors.TEXT, false, () -> st.request("friend_decline", friendSel));
-		} else if (sent) {
-			pill(ctx, mx, my, "Cancel request", bx, by, Colors.TEXT, false, () -> st.request("friend_cancel", friendSel));
-		} else if (f != null) {
-			String u = f.uuid;
-			bx = pill(ctx, mx, my, "Chat", bx, by, Colors.ACCENT, true, () -> openChat(u));
-			if (f.joinable()) bx = pill(ctx, mx, my, "Join " + fit(f.server, 90), bx, by, Colors.ONLINE, true, () -> Join.server(this, f));
-			bx = pill(ctx, mx, my, "Remove", bx, by, Colors.TEXT, false, () -> confirm("Remove " + f.name + " from your friends?",
-					"You can add them again later.", () -> st.request("friend_remove", u)));
-			pill(ctx, mx, my, "Block", bx, by, 0xFFFF8A8A, false, () -> confirm("Block " + f.name + "?",
-					"They can't message you or send requests, and they're removed from your friends. They aren't told.",
-					() -> st.request("block", u)));
-
-			// small facts box
-			int fy = by + 30;
-			ctx.fill(x0 + 18, fy, x1 - 18, fy + 40, 0x33000000);
-			ctx.fill(x0 + 18, fy, x1 - 18, fy + 1, 0x14FFFFFF);
-			List<ChatMessage> c = st.chat(u);
-			ctx.drawTextWithShadow(textRenderer, "Messages", x0 + 28, fy + 8, Colors.MUTED);
-			ctx.drawTextWithShadow(textRenderer, String.valueOf(c.size()), x0 + 28, fy + 22, 0xFFFFFFFF);
-			int mid = (x0 + x1) / 2;
-			ctx.drawTextWithShadow(textRenderer, "Last talked", mid, fy + 8, Colors.MUTED);
-			ctx.drawTextWithShadow(textRenderer, c.isEmpty() ? "never" : Ago.of(c.get(c.size() - 1).ts), mid, fy + 22, 0xFFFFFFFF);
-			ctx.drawTextWithShadow(textRenderer, "Chess, calls and profiles are coming in the next updates.", x0 + 18, fy + 52, 0xFF5C616B);
-		}
-	}
-
-	private String personName(String uuid) {
-		for (Store.Person p : Store.get().incoming) if (p.uuid().equals(uuid)) return p.name();
-		for (Store.Person p : Store.get().outgoing) if (p.uuid().equals(uuid)) return p.name();
-		return Store.get().nameOf(uuid);
-	}
-
-	/** Ping bars like the server list. */
-	private void signal(DrawContext ctx, int x, int y) {
-		for (int i = 0; i < 4; i++) {
-			int h = 2 + i * 2;
-			ctx.fill(x + i * 3, y + 8 - h, x + i * 3 + 2, y + 8, Colors.ONLINE);
-		}
-	}
-
-	// ---------- settings
-
-	private void drawSettings(DrawContext ctx, int mx, int my) {
-		Store st = Store.get();
-		DeflinkConfig cfg = DeflinkConfig.get();
-		int half = (pw - 30) / 2;
-		int lx = px + 14, rx = px + 20 + half;
-		int y = py + HEADER + 12;
-
-		heading(ctx, Icons.SHIELD, "Privacy", lx, y);
-		y += 18;
-		ctx.drawTextWithShadow(textRenderer, "Who can message me", lx, y, Colors.TEXT);
-		y += 12;
-		int sw = (half - 4) / 3;
-		for (int i = 0; i < WHO.length; i++) {
-			String w = WHO[i];
-			boolean on = w.equals(st.whoCanMessage);
-			int x = lx + i * (sw + 2);
-			boolean hov = in(mx, my, x, y, x + sw, y + 16);
-			ctx.fill(x, y, x + sw, y + 16, on ? 0xFF2B6E6E : hov ? 0xFF262A31 : 0xFF1B1D22);
-			String label = Character.toUpperCase(w.charAt(0)) + w.substring(1);
-			center(ctx, label, x + sw / 2, y + 4, on ? 0xFFFFFFFF : Colors.MUTED);
-			if (RelayConnection.get().isOnline()) hit(x, y, x + sw, y + 16, () -> { click(); st.setWhoCanMessage(w); });
-		}
-		y += 24;
-		y = toggle(ctx, mx, my, "Show my server to friends", "They see it next to your name, and can join you.", cfg.shareServer, lx, y, half, () -> {
-			cfg.shareServer = !cfg.shareServer;
-			DeflinkConfig.save();
-			DeflinkClient.resendPresence();
-		});
-		y = toggle(ctx, mx, my, "Popups and sounds", "For messages, requests and friends coming online.", cfg.toasts, lx, y, half, () -> {
-			cfg.toasts = !cfg.toasts;
-			DeflinkConfig.save();
-		});
-
-		y += 6;
-		ctx.drawTextWithShadow(textRenderer, "Blocked players (" + st.blocked.size() + ")", lx, y, Colors.TEXT);
-		y += 12;
-		if (st.blocked.isEmpty()) ctx.drawTextWithShadow(textRenderer, "Nobody blocked.", lx, y + 2, Colors.MUTED);
-		for (Store.Person p : st.blocked) {
-			if (y > py + ph - FOOTER - 20) break;
-			ctx.drawTextWithShadow(textRenderer, p.name(), lx, y + 4, Colors.MUTED);
-			pillRight(ctx, mx, my, "Unblock", lx + half, y, Colors.TEXT, () -> st.request("unblock", p.uuid()));
-			y += 18;
-		}
-
-		// right column
-		int ry = py + HEADER + 12;
-		heading(ctx, Icons.EYE, "Relay server", rx, ry);
-		ry += 18;
-		ctx.drawTextWithShadow(textRenderer, "Address", rx, ry, Colors.TEXT);
-		ry += 10;
-		boolean focused = relayField != null && relayField.isFocused();
-		ctx.fill(rx, ry, rx + half - 6, ry + 18, focused ? 0xFF55FFFF : 0xFF2C2F37);
-		ctx.fill(rx + 1, ry + 1, rx + half - 7, ry + 17, 0xFF0F1013);
-		ry += 24;
-		pill(ctx, mx, my, "Save and reconnect", rx, ry, Colors.ACCENT, true, () -> {
-			if (relayField == null) return;
-			cfg.relayUrl = relayField.getText().trim();
-			DeflinkConfig.save();
-			relayText = null;
-			RelayConnection.get().reconnect();
-		});
-		ry += 30;
-		drawWrapped(ctx, "Your chat history is saved on your PC (config/deflink). The relay deletes messages as soon as they're delivered.", rx, ry, half - 10, Colors.MUTED);
-	}
-
-	private void heading(DrawContext ctx, Icons.Icon icon, String text, int x, int y) {
-		Icons.draw(ctx, icon, x, y, 1);
-		ctx.drawTextWithShadow(textRenderer, text, x + 12, y, 0xFFFFFFFF);
-	}
-
-	private int toggle(DrawContext ctx, int mx, int my, String label, String help, boolean on, int x, int y, int w, Runnable flip) {
-		ctx.drawTextWithShadow(textRenderer, label, x, y, Colors.TEXT);
-		ctx.drawTextWithShadow(textRenderer, fit(help, w - 34), x, y + 10, Colors.MUTED);
-		int tx = x + w - 26, ty = y + 3;
-		ctx.fill(tx, ty, tx + 22, ty + 12, on ? 0xFF2B9E9E : 0xFF3A3F4A);
-		int kx = on ? tx + 11 : tx + 1;
-		ctx.fill(kx, ty + 1, kx + 10, ty + 11, 0xFFFFFFFF);
-		hit(x, y, x + w, y + 20, () -> { click(); flip.run(); });
-		return y + 26;
-	}
-
-	// ------------------------------------------------------------------ widgets drawn by hand
-
-	/** A button whose left edge is x. Returns the x for the next button. */
-	private int pill(DrawContext ctx, int mx, int my, String label, int x, int y, int color, boolean filled, Runnable action) {
-		int w = textRenderer.getWidth(label) + 16;
-		boolean hov = in(mx, my, x, y, x + w, y + 18);
-		int rgb = color & 0x00FFFFFF;
-		ctx.fill(x, y, x + w, y + 18, filled ? (rgb | 0xAA000000) : (hov ? 0xFF3A3E48 : 0xFF2C2F37));
-		ctx.fill(x + 1, y + 1, x + w - 1, y + 17, 0xFF17191E);
-		if (filled) ctx.fill(x + 1, y + 1, x + w - 1, y + 17, rgb | (hov ? 0x55000000 : 0x30000000));
-		else if (hov) ctx.fill(x + 1, y + 1, x + w - 1, y + 17, 0x10FFFFFF);
-		ctx.fill(x + 1, y + 1, x + w - 1, y + 2, 0x18FFFFFF);
-		ctx.drawTextWithShadow(textRenderer, label, x + 8, y + 5, filled ? 0xFFFFFFFF : color);
-		hit(x, y, x + w, y + 18, () -> { click(); action.run(); });
-		return x + w + 4;
-	}
-
-	/** A small button whose right edge is right. Returns the x for the next button, to its left. */
-	private int pillRight(DrawContext ctx, int mx, int my, String label, int right, int y, int color, Runnable action) {
-		int w = textRenderer.getWidth(label) + 12;
-		int x = right - w;
-		boolean hov = in(mx, my, x, y, right, y + 15);
-		ctx.fill(x, y, right, y + 15, hov ? 0xFF3A3E48 : 0xFF2C2F37);
-		ctx.fill(x + 1, y + 1, right - 1, y + 14, hov ? 0xFF22252C : 0xFF17191E);
-		ctx.drawTextWithShadow(textRenderer, label, x + 6, y + 4, color);
-		hit(x, y, right, y + 15, () -> { click(); action.run(); });
-		return x - 4;
-	}
-
-	private void hit(int x1, int y1, int x2, int y2, Runnable action) {
-		hits.add(new Hit(x1, y1, x2, y2, action));
-	}
-
-	private static boolean in(int mx, int my, int x1, int y1, int x2, int y2) {
-		return mx >= x1 && mx < x2 && my >= y1 && my < y2;
-	}
-
-	private void center(DrawContext ctx, String s, int cx, int y, int color) {
-		ctx.drawTextWithShadow(textRenderer, s, cx - textRenderer.getWidth(s) / 2, y, color);
-	}
-
-	private void drawWrapped(DrawContext ctx, String s, int x, int y, int w, int color) {
-		for (OrderedText line : textRenderer.wrapLines(StringVisitable.plain(s), w)) {
-			ctx.drawTextWithShadow(textRenderer, line, x, y, color);
-			y += 10;
-		}
-	}
-
-	private String fit(String s, int maxWidth) {
-		if (s == null) return "";
-		if (textRenderer.getWidth(s) <= maxWidth) return s;
-		return textRenderer.trimToWidth(s, Math.max(0, maxWidth - textRenderer.getWidth("..."))) + "...";
-	}
-
-	private static int withAlpha(int argb, int alpha) {
-		return (Math.max(4, Math.min(255, alpha)) << 24) | (argb & 0x00FFFFFF);
-	}
-
-	private void click() {
-		MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK.value(), 1.0f, 0.25f));
-	}
-
-	private void confirm(String title, String message, Runnable yes) {
-		MinecraftClient mc = MinecraftClient.getInstance();
-		mc.setScreen(new ConfirmScreen(ok -> {
-			if (ok) yes.run();
-			mc.setScreen(this);
-		}, Text.literal(title), Text.literal(message)));
-	}
-
-	private void confirmBlock() {
-		String u = chatWith, name = Store.get().nameOf(u);
-		confirm("Block " + name + "?", "They can't message you or send requests, and they're removed from your friends. They aren't told.",
-				() -> Store.get().request("block", u));
-	}
-
-	private void confirmReport() {
-		String u = chatWith, name = Store.get().nameOf(u);
-		confirm("Report " + name + "?", "Your last 20 messages with them are sent so a moderator can see what happened.",
-				() -> Store.get().report(u, "Reported from chat"));
-	}
-
-	// ------------------------------------------------------------------ input
-
-	@Override
-	public boolean mouseClicked(Click click, boolean doubled) {
-		double x = click.x(), y = click.y();
-		for (int i = hits.size() - 1; i >= 0; i--) {
-			Hit h = hits.get(i);
-			if (x >= h.x1 && x < h.x2 && y >= h.y1 && y < h.y2) {
-				h.action.run();
-				return true;
-			}
-		}
-		return super.mouseClicked(click, doubled);
-	}
-
-	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		if (tab != Tab.SETTINGS && mouseX < px + SIDE) {
-			sideScroll = Math.max(0, sideScroll - (int) (verticalAmount * 16));
-		} else if (tab == Tab.CHATS) {
-			chatScroll = Math.max(0, chatScroll + (int) (verticalAmount * 20));
-		}
-		return true;
 	}
 
 	@Override
 	public boolean keyPressed(KeyInput key) {
-		int k = key.key();
-		if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER) {
-			if (input != null && input.isFocused()) { sendTyped(); return true; }
-			if (addField != null && addField.isFocused()) { sendFriendRequest(); return true; }
+		if (input != null && input.isFocused() && (key.key() == GLFW.GLFW_KEY_ENTER || key.key() == GLFW.GLFW_KEY_KP_ENTER)) {
+			sendChat();
+			return true;
 		}
-		boolean typing = (input != null && input.isFocused()) || (addField != null && addField.isFocused()) || (relayField != null && relayField.isFocused());
-		if (!typing && DeflinkClient.isOpenKey(key)) {
+		if (DeflinkClient.openKey.matchesKey(key) && (input == null || !input.isFocused()) && !anyTextFocused()) {
 			close();
 			return true;
 		}
 		return super.keyPressed(key);
 	}
 
-	/** Screens like the confirm dialog come back here. */
-	public static Screen create() {
-		return new DeflinkScreen();
+	private boolean anyTextFocused() {
+		return getFocused() instanceof TextFieldWidget tf && tf.isFocused();
+	}
+
+	private void renderChats(DrawContext ctx, int mouseX, int mouseY) {
+		TeamStore ts = ts();
+		int lx = px + 8, top = py + 32;
+		well(ctx, lx - 2, top - 2, lx + 106, py + ph - 8);
+		int y = top;
+		List<String> chans = new ArrayList<>();
+		chans.add("team");
+		for (TeamStore.Member m : ts.members.values()) if (!m.uuid.equals(ts.myUuid())) chans.add(m.uuid);
+		for (String ch : chans) {
+			boolean sel = ch.equals(ts.openChat);
+			if (sel) { ctx.fill(lx, y, lx + 104, y + 22, 0x40E89868); ctx.fill(lx, y, lx + 2, y + 22, ACC); }
+			if (ch.equals("team")) {
+				ctx.drawItem(new ItemStack(Items.TOTEM_OF_UNDYING), lx + 4, y + 3);
+				ctx.drawText(textRenderer, "# team", lx + 24, y + 3, TXT, false);
+			} else {
+				TeamStore.Member m = ts.members.get(ch);
+				TeamHud.head(ctx, ch, lx + 5, y + 4, 12);
+				ctx.fill(lx + 14, y + 13, lx + 19, y + 18, 0xFF0E0E10);
+				ctx.fill(lx + 15, y + 14, lx + 18, y + 17, m != null && m.online ? 0xFF55FF55 : 0xFF5A5A60);
+				ctx.drawText(textRenderer, textRenderer.trimToWidth(m == null ? ch : m.name, 70), lx + 24, y + 3, TXT, false);
+				if (Voice.speaking.containsKey(ch)) ctx.drawText(textRenderer, "talking", lx + 24, y + 12, 0xFF55FF55, false);
+			}
+			List<TeamStore.ChatMsg> l = ts.chats.get(ch);
+			if (l != null && !l.isEmpty() && !Voice.speaking.containsKey(ch)) {
+				TeamStore.ChatMsg last = l.get(l.size() - 1);
+				ctx.drawText(textRenderer, textRenderer.trimToWidth(last.text, 74), lx + 24, y + 12, DIM, false);
+			}
+			int un = ts.unread.getOrDefault(ch, 0);
+			if (un > 0) {
+				ctx.fill(lx + 92, y + 3, lx + 102, y + 12, ACC);
+				ctx.drawText(textRenderer, String.valueOf(Math.min(un, 9)), lx + 95, y + 4, 0xFF141416, false);
+			}
+			y += 24;
+		}
+		// messages
+		int mx = px + 120, mw = pw - 128, mTop = top - 2, mBottom = py + ph - (requestOpen ? 54 : 32);
+		well(ctx, mx - 2, mTop, mx + mw, mBottom);
+		List<TeamStore.ChatMsg> msgs = ts.chats.getOrDefault(ts.openChat, List.of());
+		ctx.enableScissor(mx, mTop + 1, mx + mw - 2, mBottom - 1);
+		int yb = mBottom - 4 + chatScroll;
+		SimpleDateFormat fmt = new SimpleDateFormat("HH:mm", Locale.ROOT);
+		for (int i = msgs.size() - 1; i >= 0 && yb > mTop - 400; i--) {
+			TeamStore.ChatMsg c = msgs.get(i);
+			int h = messageHeight(c, mw - 30);
+			int y0 = yb - h;
+			drawMessage(ctx, c, mx + 4, y0, mw - 30, fmt, mouseX, mouseY);
+			yb = y0 - 4;
+		}
+		ctx.disableScissor();
+		if (msgs.isEmpty()) ctx.drawCenteredTextWithShadow(textRenderer, TeamClient.get().isOnline() ? "No messages yet" : "Not connected. Open the Host tab.", mx + mw / 2, (mTop + mBottom) / 2, MUT);
+		if (Voice.isTalking()) ctx.drawText(textRenderer, "● Talking (B)", mx + 4, mTop + 4, 0xFF55FF55, true);
+		else if (!Voice.error.isEmpty()) ctx.drawText(textRenderer, Voice.error, mx + 4, mTop + 4, 0xFFFF5555, true);
+		else ctx.drawText(textRenderer, "Hold B to talk", mx + mw - 4 - textRenderer.getWidth("Hold B to talk"), mTop + 4, DIM, false);
+	}
+
+	private int messageHeight(TeamStore.ChatMsg c, int w) {
+		int h = 10;
+		if (c.kind.equals("image")) {
+			Images.Loaded img = Images.get(dev.luca.deflink.net.Wire.str(c.raw, "img", ""));
+			return h + (img == null ? 10 : Math.min(90, img.h() * 140 / Math.max(1, img.w()))) + 2;
+		}
+		if (c.kind.equals("request")) return h + 26;
+		return h + textRenderer.wrapLines(Text.literal(c.text), w).size() * 10;
+	}
+
+	private void drawMessage(DrawContext ctx, TeamStore.ChatMsg c, int x, int y, int w, SimpleDateFormat fmt, int mouseX, int mouseY) {
+		TeamHud.head(ctx, c.from, x, y, 10);
+		int col = nameColor(c.from);
+		ctx.drawText(textRenderer, c.name, x + 14, y, col, true);
+		ctx.drawText(textRenderer, fmt.format(new Date(c.time)), x + 18 + textRenderer.getWidth(c.name), y, DIM, false);
+		int by = y + 10;
+		switch (c.kind) {
+			case "image" -> {
+				Images.Loaded img = Images.get(dev.luca.deflink.net.Wire.str(c.raw, "img", ""));
+				if (img == null) ctx.drawText(textRenderer, "[screenshot not received]", x + 14, by, DIM, false);
+				else {
+					int tw = 140, th = Math.min(90, img.h() * 140 / Math.max(1, img.w()));
+					ctx.fill(x + 13, by - 1, x + 15 + tw, by + th + 1, 0xFF000000);
+					ctx.drawTexture(RenderPipelines.GUI_TEXTURED, img.id(), x + 14, by, 0f, 0f, tw, th, tw, th);
+					String id = dev.luca.deflink.net.Wire.str(c.raw, "img", "");
+					areas.add(new Area(x + 14, by, tw, th, () -> Util.getOperatingSystem().open(Config.dataDir().resolve("images").resolve(id + ".png"))));
+				}
+			}
+			case "request" -> {
+				ctx.fill(x + 14, by, x + w, by + 24, 0x30E89868);
+				ctx.fill(x + 14, by, x + 16, by + 24, ACC);
+				ItemStack st = itemOf(dev.luca.deflink.net.Wire.str(c.raw, "item", ""));
+				ctx.drawItem(st, x + 19, by + 4);
+				ctx.drawText(textRenderer, c.name + " needs " + dev.luca.deflink.net.Wire.num(c.raw, "count", 1) + " " + st.getName().getString(), x + 38, by + 3, TXT, false);
+				TeamStore.Request r = findRequest(c.id);
+				String sub = r == null || r.onWay.isEmpty() ? "" : String.join(", ", r.onWay) + " on the way";
+				ctx.drawText(textRenderer, sub, x + 38, by + 13, 0xFF55FF55, false);
+				if (r != null && !c.from.equals(ts().myUuid()) && !r.dismissed) {
+					int bx = x + w - 46;
+					fakeButton(ctx, bx, by + 4, 42, 16, "I have", mouseX, mouseY);
+					areas.add(new Area(bx, by + 4, 42, 16, () -> { Events.onMyWay(r); reopen(); }));
+				}
+			}
+			case "wheel" -> ctx.drawText(textRenderer, "» " + c.text, x + 14, by, ACC, false);
+			default -> {
+				for (OrderedText line : textRenderer.wrapLines(Text.literal(c.text), w)) {
+					ctx.drawText(textRenderer, line, x + 14, by, TXT, false);
+					by += 10;
+				}
+			}
+		}
+	}
+
+	private TeamStore.Request findRequest(String id) {
+		for (TeamStore.Request r : ts().requests) if (r.id.equals(id)) return r;
+		return null;
+	}
+
+	private static int nameColor(String uuid) {
+		int[] c = {0xFF55FFFF, 0xFFFF55FF, 0xFFFFAA00, 0xFFFFFF55, 0xFF55FF55, 0xFF5555FF, 0xFFFF5555};
+		return c[Math.floorMod(uuid.hashCode(), c.length)];
+	}
+
+	// ------------------------------------------------------------------ team
+
+	private void initTeam(int top) {
+		TeamStore ts = ts();
+		List<TeamStore.Member> list = mates();
+		if (selectedMate == null && !list.isEmpty()) selectedMate = list.get(0).uuid;
+		int y = top;
+		for (TeamStore.Member m : list) {
+			int yy = y;
+			areas.add(new Area(px + 8, yy, 116, 28, () -> { selectedMate = m.uuid; reopen(); }));
+			y += 30;
+		}
+		if (selectedMate != null && ts.members.containsKey(selectedMate)) {
+			int dx = px + 134;
+			MateState ms = ts.mates.get(selectedMate);
+			int bx = px + pw - 8;
+			String uuid = selectedMate;
+			button(bx - 50, top, 50, "Chat", () -> { ts.openChat = uuid; tab = Tab.CHATS; reopen(); });
+			button(bx - 104, top, 50, "Chess", () -> Chess.invite(uuid, 5));
+			if (ms != null && !ms.server.isEmpty() && !ms.server.equals("Singleplayer")
+					&& !ms.server.equalsIgnoreCase(dev.luca.deflink.team.StateSender.currentServer(client))) {
+				button(bx - 158, top, 50, "Join", () -> Join.server(this, ms.server, ms.name));
+			}
+		}
+	}
+
+	private List<TeamStore.Member> mates() {
+		List<TeamStore.Member> l = new ArrayList<>();
+		for (TeamStore.Member m : ts().members.values()) if (!m.uuid.equals(ts().myUuid())) l.add(m);
+		l.sort((a, b) -> Boolean.compare(b.online, a.online));
+		return l;
+	}
+
+	private void renderTeam(DrawContext ctx) {
+		TeamStore ts = ts();
+		int top = py + 32;
+		well(ctx, px + 6, top - 2, px + 126, py + ph - 8);
+		int y = top;
+		for (TeamStore.Member m : mates()) {
+			MateState ms = ts.mates.get(m.uuid);
+			boolean sel = m.uuid.equals(selectedMate);
+			if (sel) { ctx.fill(px + 8, y, px + 124, y + 28, 0x40E89868); ctx.fill(px + 8, y, px + 10, y + 28, ACC); }
+			TeamHud.head(ctx, m.uuid, px + 13, y + 4, 14);
+			if (!m.online) ctx.fill(px + 13, y + 4, px + 27, y + 18, 0x99141418);
+			ctx.fill(px + 24, y + 15, px + 30, y + 21, 0xFF0E0E10);
+			ctx.fill(px + 25, y + 16, px + 29, y + 20, m.online ? 0xFF55FF55 : 0xFF5A5A60);
+			ctx.drawText(textRenderer, textRenderer.trimToWidth(m.name, 64), px + 33, y + 3, m.online ? TXT : MUT, false);
+			if (m.online && ms != null && !ms.hidden.contains("health")) {
+				var mtx = ctx.getMatrices();
+				mtx.pushMatrix();
+				mtx.translate(px + 33, y + 14);
+				mtx.scale(0.66f, 0.66f);
+				heartsRow(ctx, ms);
+				mtx.popMatrix();
+				if (ms.totems >= 0) {
+					ctx.drawText(textRenderer, String.valueOf(ms.totems), px + 112, y + 10, ms.totems == 0 ? 0xFFFF5555 : TXT, true);
+					var m2 = ctx.getMatrices();
+					m2.pushMatrix();
+					m2.translate(px + 101, y + 9);
+					m2.scale(0.6f, 0.6f);
+					ctx.drawItem(new ItemStack(Items.TOTEM_OF_UNDYING), 0, 0);
+					m2.popMatrix();
+				}
+			} else if (!m.online) ctx.drawText(textRenderer, "offline", px + 33, y + 14, DIM, false);
+			y += 30;
+		}
+		if (mates().isEmpty()) ctx.drawText(textRenderer, "No teammates yet", px + 12, top + 4, MUT, false);
+		if (selectedMate == null || !ts.members.containsKey(selectedMate)) return;
+		TeamStore.Member mem = ts.members.get(selectedMate);
+		MateState ms = ts.mates.get(selectedMate);
+		int dx = px + 134;
+		TeamHud.head(ctx, selectedMate, dx, top, 24);
+		ctx.drawText(textRenderer, mem.name, dx + 30, top + 2, ACC, true);
+		String sub = ms == null ? (mem.online ? "online" : "offline") : (ms.server.isEmpty() ? "" : ms.server) + (ms.dim.isEmpty() ? "" : "  " + prettyDim(ms.dim));
+		ctx.drawText(textRenderer, textRenderer.trimToWidth(sub, pw - 330), dx + 30, top + 13, MUT, false);
+		int iy = top + 30;
+		if (ms == null) { ctx.drawText(textRenderer, "No live info (not playing or not connected)", dx, iy, MUT, false); return; }
+		// position / distance
+		well(ctx, dx, iy, dx + 150, iy + 20);
+		ctx.drawItem(new ItemStack(Items.COMPASS), dx + 2, iy + 2);
+		if (ms.pos == null) ctx.drawText(textRenderer, "hidden", dx + 22, iy + 6, DIM, false);
+		else if (!ms.showCoords) ctx.drawText(textRenderer, "coords hidden", dx + 22, iy + 6, DIM, false);
+		else ctx.drawText(textRenderer, Math.round(ms.pos.x) + "  " + Math.round(ms.pos.y) + "  " + Math.round(ms.pos.z), dx + 22, iy + 6, TXT, false);
+		well(ctx, dx + 154, iy, px + pw - 8, iy + 20);
+		if (ms.pos != null && client.player != null) {
+			Vec3d me = client.player.getEntityPos();
+			ctx.drawText(textRenderer, Math.round(ms.pos.distanceTo(me)) + "m", dx + 159, iy + 6, TXT, false);
+			ctx.drawText(textRenderer, Project.dir8(Project.bearing(me, ms.pos)), dx + 199, iy + 6, ACC, false);
+		}
+		int hy = iy + 25;
+		if (!ms.hidden.contains("health")) heartsRow(ctx, ms, dx, hy);
+		int ex = dx + 96;
+		for (MateState.Effect e : ms.effects) {
+			Identifier id = Identifier.tryParse(e.id);
+			if (id == null || ex > px + pw - 20) continue;
+			ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, Identifier.of(id.getNamespace(), "mob_effect/" + id.getPath()), ex, hy - 2, 12, 12);
+			ex += 14;
+		}
+		var st = ts.stats.get(selectedMate);
+		if (st != null) {
+			String s = "K " + dev.luca.deflink.net.Wire.num(st, "kills", 0) + "  D " + dev.luca.deflink.net.Wire.num(st, "deaths", 0) + "  Pops " + dev.luca.deflink.net.Wire.num(st, "pops", 0);
+			ctx.drawText(textRenderer, s, px + pw - 10 - textRenderer.getWidth(s), hy, MUT, false);
+		}
+		// inventory: armor + offhand left, 3 rows main, then hotbar under
+		int sy = hy + 14;
+		for (int i = 0; i < 4; i++) {
+			slot(ctx, dx, sy + i * 18);
+			ItemStack a = ms.armor[i];
+			if (!a.isEmpty()) { ctx.drawItem(a, dx + 1, sy + i * 18 + 1); ctx.drawStackOverlay(textRenderer, a, dx + 1, sy + i * 18 + 1); }
+		}
+		slot(ctx, dx + 20, sy + 54);
+		if (!ms.offhand.isEmpty()) { ctx.drawItem(ms.offhand, dx + 21, sy + 55); ctx.drawStackOverlay(textRenderer, ms.offhand, dx + 21, sy + 55); }
+		int gx = dx + 44;
+		if (ms.inventory == null) {
+			ctx.drawText(textRenderer, ms.hidden.contains("inventory") ? mem.name + " hides their inventory" : "Waiting for inventory...", gx, sy + 30, MUT, false);
+		} else {
+			for (int r = 0; r < 4; r++) {
+				int yy = r < 3 ? sy + r * 18 : sy + 3 * 18 + 4;
+				for (int c = 0; c < 9; c++) {
+					int idx = r < 3 ? 9 + r * 9 + c : c;
+					slot(ctx, gx + c * 18, yy);
+					ItemStack s = ms.inventory.get(idx);
+					if (!s.isEmpty()) { ctx.drawItem(s, gx + c * 18 + 1, yy + 1); ctx.drawStackOverlay(textRenderer, s, gx + c * 18 + 1, yy + 1); }
+				}
+			}
+		}
+		if (!ms.hidden.isEmpty()) ctx.drawText(textRenderer, "Hides: " + String.join(", ", ms.hidden), dx, sy + 78, 0xFFFFAA00, false);
+	}
+
+	private static String prettyDim(String dim) {
+		return switch (dim) {
+			case "minecraft:overworld" -> "Overworld";
+			case "minecraft:the_nether" -> "Nether";
+			case "minecraft:the_end" -> "End";
+			default -> dim;
+		};
+	}
+
+	private void heartsRow(DrawContext ctx, MateState ms) { heartsRow(ctx, ms, 0, 0); }
+
+	private void heartsRow(DrawContext ctx, MateState ms, int x, int y) {
+		int total = Math.min(10, Math.max(1, (int) Math.ceil(Math.min(ms.maxHp, 20) / 2)));
+		int ihp = (int) Math.ceil(ms.hp);
+		for (int i = 0; i < total; i++) {
+			int hx = x + i * 8;
+			ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, Identifier.ofVanilla("hud/heart/container"), hx, y, 9, 9);
+			if (ihp >= (i + 1) * 2) ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, Identifier.ofVanilla("hud/heart/full"), hx, y, 9, 9);
+			else if (ihp == i * 2 + 1) ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, Identifier.ofVanilla("hud/heart/half"), hx, y, 9, 9);
+		}
+	}
+
+	// ------------------------------------------------------------------ chess
+
+	private int boardX, boardY, sq;
+
+	private void initChess(int top) {
+		sq = Math.min(26, (ph - 46) / 8);
+		boardX = px + 10;
+		boardY = top;
+		int sx = boardX + sq * 8 + 12, sw = px + pw - 8 - sx;
+		Chess.Game g = Chess.game;
+		if (g != null && g.result == null) {
+			button(sx, boardY + sq * 8 - 52, sw / 2 - 2, g.drawOffered ? "Accept draw" : "Draw", Chess::offerDraw);
+			button(sx + sw / 2 + 2, boardY + sq * 8 - 52, sw / 2 - 2, "Resign", () -> { Chess.resign(); reopen(); });
+		} else {
+			int y = boardY + 70;
+			button(sx, y, sw, "Play the bot (10 min)", () -> { Chess.newGame("bot", "Bot", true, 10); reopen(); });
+			y += 22;
+			for (var e : new ArrayList<>(Chess.invites.entrySet())) {
+				String u = e.getKey();
+				button(sx, y, sw, "Accept " + ts().nameOf(u) + " (" + e.getValue() + " min)", () -> { Chess.accept(u); reopen(); });
+				y += 22;
+			}
+			for (TeamStore.Member m : mates()) {
+				if (!m.online || y > py + ph - 30) continue;
+				button(sx, y, sw, "Invite " + m.name + " (5 min)", () -> Chess.invite(m.uuid, 5));
+				y += 22;
+			}
+		}
+		for (int r = 0; r < 8; r++) {
+			for (int c = 0; c < 8; c++) {
+				int rr = r, cc = c;
+				areas.add(new Area(boardX + c * sq, boardY + r * sq, sq, sq, () -> {
+					if (Chess.game == null) return;
+					int realR = Chess.game.iAmWhite ? rr : 7 - rr, realC = Chess.game.iAmWhite ? cc : 7 - cc;
+					Chess.click(realR * 8 + realC);
+				}));
+			}
+		}
+	}
+
+	private static final String[][] PIECES = {
+			{},
+			{"....##....", "...####...", "...####...", "....##....", "...####...", "..######..", ".########."},
+			{"...####...", "..######..", ".###.####.", "....#####.", "...######.", "..#######.", ".########."},
+			{"....##....", "...####...", "..##.###..", "..######..", "...####...", "..######..", ".########."},
+			{".#.##.##.#", ".########.", "..######..", "..######..", "..######..", ".########.", "##########"},
+			{"#.#.##.#.#", "##########", ".########.", "..######..", "..######..", ".########.", "##########"},
+			{"....##....", "...####...", "....##....", "..######..", "..######..", ".########.", "##########"}};
+
+	private void renderChess(DrawContext ctx) {
+		Chess.tickClock();
+		Chess.Game g = Chess.game;
+		Identifier light = Identifier.ofVanilla("textures/block/birch_planks.png");
+		Identifier dark = Identifier.ofVanilla("textures/block/dark_oak_planks.png");
+		ctx.fill(boardX - 3, boardY - 3, boardX + sq * 8 + 3, boardY + sq * 8 + 3, 0xFF000000);
+		ctx.fill(boardX - 2, boardY - 2, boardX + sq * 8 + 2, boardY + sq * 8 + 2, 0xFF5A4028);
+		List<Integer> legal = g != null && Chess.selected >= 0 && Chess.myTurn() ? Chess.legal(g) : List.of();
+		for (int r = 0; r < 8; r++) {
+			for (int c = 0; c < 8; c++) {
+				int x = boardX + c * sq, y = boardY + r * sq;
+				ctx.drawTexture(RenderPipelines.GUI_TEXTURED, (r + c) % 2 == 0 ? light : dark, x, y, 0f, 0f, sq, sq, sq, sq);
+				if (g == null) continue;
+				int real = (g.iAmWhite ? r : 7 - r) * 8 + (g.iAmWhite ? c : 7 - c);
+				if (real == g.lastFrom || real == g.lastTo) ctx.fill(x, y, x + sq, y + sq, 0x50E89868);
+				if (real == Chess.selected) ctx.fill(x, y, x + sq, y + sq, 0x7055FFFF);
+				if (legal.contains(Chess.selected * 64 + real)) ctx.fill(x + sq / 2 - 2, y + sq / 2 - 2, x + sq / 2 + 2, y + sq / 2 + 2, 0xA0000000);
+				int p = g.b[real];
+				if (p != 0) piece(ctx, Math.abs(p), p > 0, x, y);
+			}
+		}
+		int sx = boardX + sq * 8 + 12, sw = px + pw - 8 - sx;
+		if (g == null) {
+			ctx.drawText(textRenderer, "Chess", sx, boardY, ACC, true);
+			ctx.drawText(textRenderer, "Play the bot or invite a teammate.", sx, boardY + 14, MUT, false);
+			return;
+		}
+		clock(ctx, sx, boardY, sw, g.opponentName, g.iAmWhite ? g.blackMs : g.whiteMs, g.result == null && g.whiteToMove != g.iAmWhite);
+		clock(ctx, sx, boardY + sq * 8 - 24, sw, "You", g.iAmWhite ? g.whiteMs : g.blackMs, g.result == null && g.whiteToMove == g.iAmWhite);
+		well(ctx, sx, boardY + 28, sx + sw, boardY + sq * 8 - 58);
+		int my = boardY + 32;
+		for (int i = Math.max(0, g.moves.size() - 2 * 8); i < g.moves.size(); i += 2) {
+			String line = (i / 2 + 1) + ". " + g.moves.get(i) + (i + 1 < g.moves.size() ? "  " + g.moves.get(i + 1) : "");
+			ctx.drawText(textRenderer, line, sx + 4, my, TXT, false);
+			my += 10;
+		}
+		if (g.result != null) ctx.drawText(textRenderer, g.result, sx + 4, boardY + sq * 8 - 72, ACC, true);
+		else if (Chess.myTurn()) ctx.drawText(textRenderer, "Your move", sx + 4, boardY + sq * 8 - 72, 0xFF55FF55, false);
+	}
+
+	private void clock(DrawContext ctx, int x, int y, int w, String name, long ms, boolean active) {
+		well(ctx, x, y, x + w, y + 22);
+		ctx.drawText(textRenderer, name, x + 5, y + 7, TXT, false);
+		long s = Math.max(0, ms / 1000);
+		String t = (s / 60) + ":" + String.format(Locale.ROOT, "%02d", s % 60);
+		int tw = textRenderer.getWidth(t) + 8;
+		ctx.fill(x + w - tw - 4, y + 3, x + w - 4, y + 19, active ? ACC : 0xFF2C2C32);
+		ctx.drawText(textRenderer, t, x + w - tw, y + 7, active ? 0xFF141416 : TXT, false);
+	}
+
+	private void piece(DrawContext ctx, int type, boolean white, int x, int y) {
+		String[] rows = PIECES[type];
+		int scale = Math.max(1, sq / 13);
+		int ox = x + (sq - 10 * scale) / 2, oy = y + (sq - 7 * scale) / 2;
+		int col = white ? 0xFFECE6DA : 0xFF28262E, out = white ? 0xFF1E1814 : 0xFFBEB4C8;
+		for (int j = 0; j < rows.length; j++)
+			for (int i = 0; i < 10; i++)
+				if (rows[j].charAt(i) == '#') ctx.fill(ox + i * scale - 1, oy + j * scale - 1, ox + i * scale + scale + 1, oy + j * scale + scale + 1, out);
+		for (int j = 0; j < rows.length; j++)
+			for (int i = 0; i < 10; i++)
+				if (rows[j].charAt(i) == '#') ctx.fill(ox + i * scale, oy + j * scale, ox + i * scale + scale, oy + j * scale + scale, col);
+	}
+
+	// ------------------------------------------------------------------ host
+
+	private TextFieldWidget addrField, codeField, portField, publicField, nameField;
+
+	private void initHost(int top) {
+		Config c = cfg();
+		TeamStore ts = ts();
+		int x = px + 10, w = pw - 20;
+		int y = top + 12;
+		addrField = field(x, y, 190, c.teamAddress, "Team address (host:port)");
+		codeField = field(x + 194, y, 80, c.inviteCode, "Invite code");
+		boolean on = TeamClient.get().status() != TeamClient.Status.OFF;
+		button(x + 278, y - 1, 70, on ? "Reconnect" : "Connect", () -> {
+			c.teamAddress = addrField.getText().trim();
+			c.inviteCode = codeField.getText().trim();
+			Config.save();
+			TeamClient.get().start();
+			reopen();
+		});
+		if (on) button(x + 352, y - 1, 60, "Leave", () -> { TeamClient.get().stop(); reopen(); });
+		y += 40;
+		if (!HostServer.isRunning()) {
+			portField = field(x, y, 60, String.valueOf(c.hostPort), "Port");
+			publicField = field(x + 64, y, 200, c.publicAddress, "Your playit.gg address");
+			button(x + 268, y - 1, 120, "Host a team here", () -> {
+				saveHostFields();
+				String err = HostServer.start(false, ts.myUuid(), ts.myName());
+				if (err != null) ts.notice(err);
+				else { c.hostOnStart = true; Config.save(); TeamClient.get().start(); }
+				reopen();
+			});
+		} else {
+			HostServer h = HostServer.running();
+			publicField = field(x, y, 200, c.publicAddress, "Your playit.gg address");
+			button(x + 204, y - 1, 40, "Save", this::saveHostFields);
+			button(x + 248, y - 1, 40, "Copy", () -> client.keyboard.setClipboard(c.publicAddress));
+			button(x + w - 90, y - 1, 90, h.isBackupMode() ? "Stop backup" : "Stop hosting", () -> {
+				HostServer.stop();
+				c.hostOnStart = false;
+				Config.save();
+				TeamClient.get().reconnect();
+				reopen();
+			});
+		}
+		y += 30;
+		if (ts.isAdmin() && TeamClient.get().isOnline()) {
+			nameField = field(x, y, 140, ts.teamName, "Team name");
+			button(x + 144, y - 1, 50, "Rename", () -> ts.admin("rename", null, "name", nameField.getText()));
+			button(x + 200, y - 1, 70, "Copy code", () -> client.keyboard.setClipboard(ts.code));
+			button(x + 274, y - 1, 60, "New code", () -> ts.admin("newcode", null, null, null));
+			if (!ts.isHost()) toggle(x + 338, y - 1, w - 338, "Backup host", () -> c.backupHost, v -> {
+				c.backupHost = v;
+				ts.admin("backup", null, "address", v ? c.publicAddress : "");
+			});
+			y += 26;
+			for (var p : new ArrayList<>(ts.pendingList)) {
+				String u = dev.luca.deflink.net.Wire.str(p, "uuid", "");
+				button(x + w - 110, y, 52, "Accept", () -> { ts.admin("approve", u, null, null); });
+				button(x + w - 54, y, 54, "Deny", () -> { ts.admin("deny", u, null, null); });
+				y += 22;
+			}
+			hostMembersTop = y + 12;
+			int my = hostMembersTop;
+			for (TeamStore.Member m : ts.members.values()) {
+				if (my > py + ph - 24) break;
+				if (!m.role.equals("HOST") && !m.uuid.equals(ts.myUuid())) {
+					if (ts.isHost()) button(x + w - 170, my, 100, "Role: " + cap(m.role), () -> ts.admin("role", m.uuid, "role", m.role.equals("ADMIN") ? "MEMBER" : "ADMIN"));
+					if (ts.isHost() || m.role.equals("MEMBER")) button(x + w - 66, my, 66, "Remove", () -> ts.admin("remove", m.uuid, null, null));
+				}
+				my += 20;
+			}
+		}
+	}
+
+	private int hostMembersTop;
+
+	private void saveHostFields() {
+		Config c = cfg();
+		if (portField != null) try { c.hostPort = Integer.parseInt(portField.getText().trim()); } catch (Exception ignored) {}
+		if (publicField != null) c.publicAddress = publicField.getText().trim();
+		Config.save();
+	}
+
+	private void renderHost(DrawContext ctx) {
+		TeamStore ts = ts();
+		int x = px + 10, top = py + 32;
+		ctx.drawText(textRenderer, "Join a team", x, top, TXT, true);
+		TeamClient.Status st = TeamClient.get().status();
+		int col = switch (st) { case ONLINE -> 0xFF55FF55; case DENIED -> 0xFFFF5555; case WAITING_APPROVAL -> 0xFFFFFF55; default -> MUT; };
+		String s = st == TeamClient.Status.ONLINE ? "Connected to " + ts.teamName + (ts.hostIsBackup ? " (backup host)" : "") + "  ·  " + cap(ts.role) : TeamClient.get().detail();
+		ctx.drawText(textRenderer, s, x + 70, top, col, false);
+		int y = top + 40;
+		if (!HostServer.isRunning()) {
+			ctx.drawText(textRenderer, "Host a team on this PC", x, y - 12, TXT, true);
+			ctx.drawText(textRenderer, "1. Install playit.gg and make a TCP tunnel to port " + cfg().hostPort + ".", x, y + 22, MUT, false);
+			ctx.drawText(textRenderer, "2. Paste the address playit gives you above, then press Host.", x, y + 32, MUT, false);
+			ctx.drawText(textRenderer, "Chat history, members and stats are saved on this PC.", x, y + 42, DIM, false);
+		} else {
+			HostServer h = HostServer.running();
+			ctx.drawText(textRenderer, (h.isBackupMode() ? "Backup host" : "Hosting") + " on port " + h.port() + "  ·  " + h.onlineCount() + " online", x, y - 12, 0xFF55FF55, true);
+		}
+		if (ts.isAdmin() && TeamClient.get().isOnline()) {
+			int yy = y + 30;
+			ctx.drawText(textRenderer, "Invite code: " + ts.code, x, yy + 22, ACC, false);
+			int py2 = yy + 26;
+			for (var p : ts.pendingList) {
+				ctx.drawText(textRenderer, dev.luca.deflink.net.Wire.str(p, "name", "?") + " wants to join", x, py2 + 6, 0xFFFFFF55, false);
+				py2 += 22;
+			}
+			ctx.drawText(textRenderer, "Members", x, hostMembersTop - 11, TXT, true);
+			int my = hostMembersTop;
+			for (TeamStore.Member m : ts.members.values()) {
+				if (my > py + ph - 24) break;
+				TeamHud.head(ctx, m.uuid, x, my + 2, 12);
+				ctx.drawText(textRenderer, m.name, x + 16, my + 4, m.online ? TXT : MUT, false);
+				ctx.fill(x + 100, my + 6, x + 104, my + 10, m.online ? 0xFF55FF55 : 0xFF5A5A60);
+				if (m.role.equals("HOST") || m.uuid.equals(ts.myUuid())) ctx.drawText(textRenderer, cap(m.role), px + pw - 80, my + 4, ACC, false);
+				my += 20;
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------ alerts
+
+	private void initAlerts(int top) {
+		Config c = cfg();
+		int x = px + 10, w = pw - 20, y = top;
+		Object[][] rows = {
+				{"Teammate low health", c.alertLowHp, "hp"}, {"Teammate popped a totem", c.alertTotemPop, null},
+				{"Teammate out of totems", c.alertNoTotems, null}, {"Armor about to break", c.alertArmor, "armor"},
+				{"Teammate died", c.alertDied, null}, {"Enemy ping", c.alertEnemyPing, null},
+				{"Item request", c.alertRequest, null}, {"New message", c.alertMessage, null}};
+		for (Object[] r : rows) {
+			Config.Alert a = (Config.Alert) r[1];
+			toggle(x, y, 160, (String) r[0], () -> a.on, v -> a.on = v);
+			if ("hp".equals(r[2])) slider(x + 164, y, 110, 1, 19, a.threshold, v -> "Below " + Math.round(v) + " hp", v -> a.threshold = Math.round(v));
+			if ("armor".equals(r[2])) slider(x + 164, y, 110, 0.05, 0.5, a.threshold, v -> "Below " + Math.round(v * 100) + "%", v -> a.threshold = (float) v);
+			button(x + w - 128, y, 104, "Sound: " + Warnings.soundName(a.sound), () -> { a.sound = Warnings.nextSound(a.sound); Config.save(); reopen(); });
+			button(x + w - 20, y, 20, "▶", () -> Warnings.playId(a.sound));
+			y += 21;
+		}
+		y += 6;
+		cycle(x, y, 120, "Above heads", Config.CardStyle.values(), () -> c.cardStyle, v -> c.cardStyle = v, DeflinkScreen::pretty);
+		slider(x + 124, y, 110, 0.5, 2.0, c.cardSize, v -> "Size: " + Math.round(v * 100) + "%", v -> c.cardSize = (float) v);
+		slider(x + 238, y, 120, 0, 0.9, c.cardBackground, v -> "Background: " + Math.round(v * 100) + "%", v -> c.cardBackground = (float) v);
+		slider(x + 362, y, w - 362, 0.2, 2.0, c.alertVolume, v -> "Volume: " + Math.round(v * 100) + "%", v -> c.alertVolume = (float) v);
+		y += 22;
+		String[] labels = {"Hearts", "Armor", "Effects", "Totems", "TNT carts", "Pearls", "Gapples", "Crystals", "Distance", "Hidden info"};
+		BooleanSupplier[] gets = {() -> c.cardHearts, () -> c.cardArmor, () -> c.cardEffects, () -> c.cardTotems, () -> c.cardCarts,
+				() -> c.cardPearls, () -> c.cardGapples, () -> c.cardCrystals, () -> c.cardDistance, () -> c.cardHidden};
+		@SuppressWarnings("unchecked") Consumer<Boolean>[] sets = new Consumer[]{v -> c.cardHearts = (Boolean) v, v -> c.cardArmor = (Boolean) v,
+				v -> c.cardEffects = (Boolean) v, v -> c.cardTotems = (Boolean) v, v -> c.cardCarts = (Boolean) v, v -> c.cardPearls = (Boolean) v,
+				v -> c.cardGapples = (Boolean) v, v -> c.cardCrystals = (Boolean) v, v -> c.cardDistance = (Boolean) v, v -> c.cardHidden = (Boolean) v};
+		int cw = (w - 8) / 5;
+		for (int i = 0; i < labels.length; i++) toggle(x + (i % 5) * (cw + 2), y + (i / 5) * 21, cw, labels[i], gets[i], sets[i]);
+	}
+
+	// ------------------------------------------------------------------ settings
+
+	private void initSettings(int top) {
+		Page[] pages = Page.values();
+		String[] names = {"Team frames", "HUD layout", "Compass", "Marks, pings", "Chat wheel", "Shield", "Sounds", "Privacy", "Keybinds"};
+		for (int i = 0; i < pages.length; i++) {
+			Page p = pages[i];
+			ButtonWidget b = addDrawableChild(ButtonWidget.builder(Text.literal(names[i]), x -> { page = p; reopen(); })
+					.dimensions(px + 8, top + i * 21, 96, 19).build());
+			b.active = p != page;
+		}
+		Config c = cfg();
+		int x = px + 112, w = pw - 120, h2 = (w - 4) / 2, x2 = x + h2 + 4, y = top;
+		switch (page) {
+			case FRAMES -> {
+				toggle(x, y, h2, "Team frames", () -> c.framesEnabled, v -> c.framesEnabled = v);
+				button(x2, y, h2, "Edit position...", () -> client.setScreen(new LayoutEditorScreen(this)));
+				y += 22;
+				cycle(x, y, h2, "Style", Config.FrameStyle.values(), () -> c.frameStyle, v -> c.frameStyle = v, DeflinkScreen::pretty);
+				toggle(x2, y, h2, "Vertical", () -> c.framesVertical, v -> c.framesVertical = v);
+				y += 22;
+				slider(x, y, h2, 0, 0.9, c.framesBackground, v -> "Background: " + Math.round(v * 100) + "%", v -> c.framesBackground = (float) v);
+				slider(x2, y, h2, 0.5, 2, c.framesPos.scale, v -> "Size: " + Math.round(v * 100) + "%", v -> c.framesPos.scale = (float) v);
+				y += 22;
+				cycle(x, y, h2, "Sort", Config.FrameSort.values(), () -> c.frameSort, v -> c.frameSort = v, DeflinkScreen::pretty);
+				slider(x2, y, h2, 1, 12, c.framesMax, v -> "Max shown: " + Math.round(v), v -> c.framesMax = (int) Math.round(v));
+				y += 26;
+				String[] labels = {"Head", "Name", "Hearts", "Absorption", "Armor dot", "Totems", "Distance", "Arrow", "Hidden info"};
+				BooleanSupplier[] g = {() -> c.frameHead, () -> c.frameName, () -> c.frameHearts, () -> c.frameAbsorption, () -> c.frameArmor,
+						() -> c.frameTotems, () -> c.frameDistance, () -> c.frameArrow, () -> c.frameHidden};
+				@SuppressWarnings("unchecked") Consumer<Boolean>[] s = new Consumer[]{v -> c.frameHead = (Boolean) v, v -> c.frameName = (Boolean) v,
+						v -> c.frameHearts = (Boolean) v, v -> c.frameAbsorption = (Boolean) v, v -> c.frameArmor = (Boolean) v, v -> c.frameTotems = (Boolean) v,
+						v -> c.frameDistance = (Boolean) v, v -> c.frameArrow = (Boolean) v, v -> c.frameHidden = (Boolean) v};
+				int cw = (w - 4) / 3;
+				for (int i = 0; i < labels.length; i++) toggle(x + (i % 3) * (cw + 2), y + (i / 3) * 21, cw, labels[i], g[i], s[i]);
+				y += 66;
+				slider(x, y, h2, 0, 120, c.deadKeepSeconds, v -> "Keep offline: " + Math.round(v) + "s", v -> c.deadKeepSeconds = (int) Math.round(v));
+			}
+			case HUD -> {
+				button(x, y, w, "Open layout editor (drag & resize)", () -> client.setScreen(new LayoutEditorScreen(this)));
+				y += 24;
+				cycle(x, y, h2, "Compass", Config.Position.values(), () -> c.position, v -> c.position = v, DeflinkScreen::pretty);
+				toggle(x2, y, h2, "Hide with F3", () -> c.hideWithF3, v -> c.hideWithF3 = v);
+				y += 22;
+				toggle(x, y, h2, "Counters", () -> c.countersEnabled, v -> c.countersEnabled = v);
+				toggle(x2, y, h2, "Panic hide (F8)", () -> c.panicHidden, v -> c.panicHidden = v);
+				y += 22;
+				toggle(x, y, h2, "Count totems", () -> c.countTotems, v -> c.countTotems = v);
+				toggle(x2, y, h2, "Count TNT carts", () -> c.countCarts, v -> c.countCarts = v);
+			}
+			case COMPASS -> {
+				toggle(x, y, h2, "Compass", () -> c.compassEnabled, v -> c.compassEnabled = v);
+				cycle(x2, y, h2, "Needle swing", Config.Swing.values(), () -> c.swing, v -> c.swing = v, DeflinkScreen::pretty);
+				y += 22;
+				slider(x, y, h2, 0.5, 2, c.compassScale, v -> "Size: " + Math.round(v * 100) + "%", v -> c.compassScale = (float) v);
+				slider(x2, y, h2, 0.2, 1, c.compassOpacity, v -> "Opacity: " + Math.round(v * 100) + "%", v -> c.compassOpacity = (float) v);
+				y += 22;
+				toggle(x, y, h2, "Direction (NE)", () -> c.showDirection, v -> c.showDirection = v);
+				toggle(x2, y, h2, "Degrees", () -> c.showDegrees, v -> c.showDegrees = v);
+				y += 22;
+				toggle(x, y, h2, "X/Z hint", () -> c.showAxisHint, v -> c.showAxisHint = v);
+				toggle(x2, y, h2, "Teammates on rim", () -> c.compassTeammates, v -> c.compassTeammates = v);
+				y += 22;
+				toggle(x, y, h2, "Pings on rim", () -> c.compassPings, v -> c.compassPings = v);
+				toggle(x2, y, h2, "Deaths on rim", () -> c.compassDeaths, v -> c.compassDeaths = v);
+			}
+			case MARKS -> {
+				toggle(x, y, h2, "Marks", () -> c.marksEnabled, v -> c.marksEnabled = v);
+				toggle(x2, y, h2, "Share marks with team", () -> c.shareMarks, v -> c.shareMarks = v);
+				y += 22;
+				cycle(x, y, h2, "Style", MarkStyle.values(), () -> c.defaultMarkStyle, v -> c.defaultMarkStyle = v, MarkStyle::displayName);
+				cycle(x2, y, h2, "Animation", Config.MarkAnimation.values(), () -> c.markAnimation, v -> c.markAnimation = v, DeflinkScreen::pretty);
+				y += 22;
+				slider(x, y, h2, 0.5, 2.5, c.markSize, v -> "Mark size: " + Math.round(v * 100) + "%", v -> c.markSize = (float) v);
+				toggle(x2, y, h2, "Through walls", () -> c.markThroughWalls, v -> c.markThroughWalls = v);
+				y += 22;
+				toggle(x, y, h2, "Show distance", () -> c.showMarkDistance, v -> c.showMarkDistance = v);
+				slider(x2, y, h2, 3, 60, c.pingSeconds, v -> "Pings last " + Math.round(v) + "s", v -> c.pingSeconds = (int) Math.round(v));
+				y += 22;
+				toggle(x, y, h2, "Ping sounds", () -> c.pingSound, v -> c.pingSound = v);
+				toggle(x2, y, h2, "Death beacons", () -> c.deathBeacon, v -> c.deathBeacon = v);
+				y += 22;
+				slider(x, y, h2, 30, 900, c.deathBeaconSeconds, v -> "Beacon lasts " + Math.round(v / 60) + " min", v -> c.deathBeaconSeconds = (int) Math.round(v));
+				button(x2, y, h2, "Clear all marks", () -> { c.marks.clear(); Config.save(); });
+			}
+			case WHEEL -> {
+				for (int i = 0; i < 8; i++) {
+					int idx = i;
+					TextFieldWidget f = field(x + (i % 2) * (h2 + 4), y + (i / 2) * 24 + 10, h2, c.wheel.get(i), "Message " + (i + 1));
+					f.setChangedListener(s -> { if (!s.isBlank()) c.wheel.set(idx, s); });
+				}
+			}
+			case SHIELD -> {
+				toggle(x, y, h2, "Custom shield", () -> c.shieldEnabled, v -> c.shieldEnabled = v);
+				slider(x2, y, h2, 0, 0.9, c.shieldTransparency, v -> "Transparency: " + Math.round(v * 100) + "%", v -> c.shieldTransparency = (float) v);
+				y += 22;
+				slider(x, y, h2, -1, 1, c.shieldOffsetX, v -> String.format(Locale.ROOT, "Offset X: %.2f", v), v -> c.shieldOffsetX = (float) v);
+				slider(x2, y, h2, -1, 1, c.shieldOffsetY, v -> String.format(Locale.ROOT, "Offset Y: %.2f", v), v -> c.shieldOffsetY = (float) v);
+				y += 22;
+				slider(x, y, h2, -1, 1, c.shieldOffsetZ, v -> String.format(Locale.ROOT, "Offset Z: %.2f", v), v -> c.shieldOffsetZ = (float) v);
+				slider(x2, y, h2, 0.3, 2, c.shieldScale, v -> "Size: " + Math.round(v * 100) + "%", v -> c.shieldScale = (float) v);
+				y += 26;
+				for (int i = 0; i < SWATCHES.length; i++) {
+					int col = SWATCHES[i];
+					areas.add(new Area(x + i * 18, y, 16, 16, () -> { c.shieldColor = col; c.shieldEnabled = true; Config.save(); }));
+				}
+				TextFieldWidget hex = field(x + 190, y, 70, String.format(Locale.ROOT, "#%06X", c.shieldColor & 0xFFFFFF), "Hex");
+				hex.setChangedListener(s -> {
+					String v = s.startsWith("#") ? s.substring(1) : s;
+					if (v.length() == 6) try { c.shieldColor = Integer.parseInt(v, 16); } catch (NumberFormatException ignored) {}
+				});
+				shieldSwatchY = y;
+			}
+			case SOUNDS -> {
+				CustomSounds.Slot[] slots = CustomSounds.Slot.values();
+				for (CustomSounds.Slot slot : slots) {
+					ButtonWidget play = button(x + w - 166, y, 20, "▶", () -> CustomSounds.preview(slot));
+					play.active = slot.get(c) != null;
+					button(x + w - 142, y, 80, "Upload...", () -> CustomSounds.pickFile(slot, msg -> { if (msg != null) ts().notice(msg); reopen(); }));
+					button(x + w - 58, y, 58, "Reset", () -> { CustomSounds.reset(slot); reopen(); });
+					y += 24;
+				}
+				slider(x, y, h2, 0, 2, c.customSoundVolume, v -> "Custom sounds: " + Math.round(v * 100) + "%", v -> c.customSoundVolume = (float) v);
+				button(x2, y, h2, "Open sounds folder", () -> {
+					try { Files.createDirectories(CustomSounds.soundsDir()); Util.getOperatingSystem().open(CustomSounds.soundsDir()); } catch (Exception ignored) {}
+				});
+				y += 22;
+				slider(x, y, h2, 0, 2, c.micVolume, v -> "Mic: " + Math.round(v * 100) + "%", v -> c.micVolume = (float) v);
+				slider(x2, y, h2, 0, 2, c.voiceVolume, v -> "Teammates' voice: " + Math.round(v * 100) + "%", v -> c.voiceVolume = (float) v);
+			}
+			case PRIVACY -> {
+				String[] labels = {"Health", "Armor", "Effects", "Item counters", "Inventory", "Coordinates", "Distance", "Server", "Dimension", "Stats"};
+				String[] keys = {"health", "armor", "effects", "counters", "inventory", "coords", "distance", "server", "dimension", "stats"};
+				List<TeamStore.Member> list = mates();
+				if (privacyMate != null && !ts().members.containsKey(privacyMate)) privacyMate = null;
+				String who = privacyMate == null ? "Everyone" : ts().nameOf(privacyMate);
+				button(x, y, w, "Rules for: " + who + "  (click to change)", () -> {
+					int idx = -1;
+					for (int i = 0; i < list.size(); i++) if (list.get(i).uuid.equals(privacyMate)) idx = i;
+					privacyMate = idx + 1 >= list.size() ? null : list.get(idx + 1).uuid;
+					reopen();
+				});
+				y += 24;
+				for (int i = 0; i < labels.length; i++) {
+					String k = keys[i];
+					int xx = x + (i % 2) * (h2 + 4), yy = y + (i / 2) * 21;
+					if (privacyMate == null) {
+						toggle(xx, yy, h2, "Share " + labels[i], () -> shareGet(c, k), v -> shareSet(c, k, v));
+					} else {
+						String u = privacyMate;
+						toggle(xx, yy, h2, "Share " + labels[i], () -> !c.hideFrom.getOrDefault(u, List.of()).contains(k), v -> {
+							List<String> l = new ArrayList<>(c.hideFrom.getOrDefault(u, List.of()));
+							if (v) l.remove(k); else if (!l.contains(k)) l.add(k);
+							if (l.isEmpty()) c.hideFrom.remove(u); else c.hideFrom.put(u, l);
+						});
+					}
+				}
+			}
+			case KEYS -> button(x, y + 60, w, "Change keys in Minecraft's Controls", () -> client.setScreen(new KeybindsScreen(this, client.options)));
+		}
+	}
+
+	private int shieldSwatchY;
+
+	private static boolean shareGet(Config c, String k) {
+		return switch (k) {
+			case "health" -> c.shareHealth; case "armor" -> c.shareArmor; case "effects" -> c.shareEffects; case "counters" -> c.shareCounters;
+			case "inventory" -> c.shareInventory; case "coords" -> c.shareCoords; case "distance" -> c.shareDistance; case "server" -> c.shareServer;
+			case "dimension" -> c.shareDimension; default -> c.shareStats;
+		};
+	}
+
+	private static void shareSet(Config c, String k, boolean v) {
+		switch (k) {
+			case "health" -> c.shareHealth = v; case "armor" -> c.shareArmor = v; case "effects" -> c.shareEffects = v; case "counters" -> c.shareCounters = v;
+			case "inventory" -> c.shareInventory = v; case "coords" -> c.shareCoords = v; case "distance" -> c.shareDistance = v; case "server" -> c.shareServer = v;
+			case "dimension" -> c.shareDimension = v; default -> c.shareStats = v;
+		}
+	}
+
+	private void renderSettings(DrawContext ctx) {
+		Config c = cfg();
+		int x = px + 112, top = py + 32;
+		switch (page) {
+			case WHEEL -> ctx.drawText(textRenderer, "Quick messages (hold V, release to send):", x, top, MUT, false);
+			case SHIELD -> {
+				for (int i = 0; i < SWATCHES.length; i++) {
+					int sx = x + i * 18;
+					if ((c.shieldColor & 0xFFFFFF) == SWATCHES[i]) ctx.fill(sx - 1, shieldSwatchY - 1, sx + 17, shieldSwatchY + 17, 0xFFFFFFFF);
+					ctx.fill(sx, shieldSwatchY, sx + 16, shieldSwatchY + 16, 0xFF000000 | SWATCHES[i]);
+				}
+				float a = c.shieldEnabled ? 1f - Math.max(0f, Math.min(0.9f, c.shieldTransparency)) : 1f;
+				ShieldPreview.draw(ctx, px + pw - 50, top + 150, c.shieldEnabled ? c.shieldColor : 0xFFFFFF, a);
+			}
+			case SOUNDS -> {
+				int y = top;
+				for (CustomSounds.Slot slot : CustomSounds.Slot.values()) {
+					String f = slot.get(c);
+					ctx.drawText(textRenderer, slot.label, x, y + 6, TXT, false);
+					ctx.drawText(textRenderer, f == null ? "Default" : f, x + 80, y + 6, f == null ? DIM : 0xFF8CDC8C, false);
+					y += 24;
+				}
+			}
+			case PRIVACY -> ctx.drawText(textRenderer, "Teammates are told what you hide.", x, py + ph - 20, MUT, false);
+			case KEYS -> {
+				String[] lines = {"J  open Deflink", "V  (hold) chat wheel", "G  ping (sneak = loot)", "B  (hold) talk to team", "F8  hide everything", "R / X  answer item request"};
+				for (int i = 0; i < lines.length; i++) ctx.drawText(textRenderer, lines[i], x, top + i * 10, TXT, false);
+			}
+			default -> {}
+		}
+	}
+
+	// ================================================================== render
+
+	@Override
+	public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+		// solid dark panel
+		ctx.fill(px, py, px + pw, py + ph, 0xFF000000);
+		ctx.fill(px + 1, py + 1, px + pw - 1, py + ph - 1, 0xFF1C1C1F);
+		ctx.fill(px + 1, py + 1, px + pw - 1, py + 2, 0xFF3A3A40);
+		ctx.fill(px + 1, py + ph - 2, px + pw - 1, py + ph - 1, 0xFF0E0E10);
+		ctx.drawText(textRenderer, "Deflink", px + 10, py + 10, ACC, true);
+		ctx.drawText(textRenderer, ts().teamName.isEmpty() ? "no team" : ts().teamName, px + 56, py + 10, MUT, false);
+		ctx.fill(px + 8, py + 26, px + pw - 8, py + 27, 0xFF0E0E10);
+		ctx.fill(px + 8, py + 27, px + pw - 8, py + 28, 0xFF303036);
+		areas.removeIf(a -> false);
+		int keep = areas.size();
+		switch (tab) {
+			case CHATS -> renderChats(ctx, mouseX, mouseY);
+			case TEAM -> renderTeam(ctx);
+			case CHESS -> renderChess(ctx);
+			case HOST -> renderHost(ctx);
+			case ALERTS -> ctx.drawText(textRenderer, "", 0, 0, 0, false);
+			case SETTINGS -> renderSettings(ctx);
+		}
+		super.render(ctx, mouseX, mouseY, delta);
+		if (!ts().notice.isEmpty() && System.currentTimeMillis() - ts().noticeTime < 5000) {
+			ctx.drawCenteredTextWithShadow(textRenderer, ts().notice, width / 2, py + ph + 4, ACC);
+		}
+		// chat message click areas are rebuilt every frame
+		while (areas.size() > keep + 200) areas.remove(areas.size() - 1);
+		dynamicStart = keep;
+	}
+
+	private int dynamicStart = 0;
+
+	@Override
+	public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+		if (client.world == null) super.renderBackground(ctx, mouseX, mouseY, delta);
+		else ctx.fill(0, 0, width, height, 0x80000000);
+	}
+
+	@Override
+	public boolean mouseClicked(Click click, boolean doubled) {
+		if (super.mouseClicked(click, doubled)) return true;
+		if (click.button() != 0) return false;
+		for (int i = areas.size() - 1; i >= 0; i--) {
+			Area a = areas.get(i);
+			if (click.x() >= a.x && click.x() < a.x + a.w && click.y() >= a.y && click.y() < a.y + a.h) {
+				a.action.run();
+				return true;
+			}
+		}
+		return false;
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double h, double v) {
+		if (tab == Tab.CHATS) {
+			chatScroll = Math.max(0, chatScroll + (int) (v * 20));
+			if (chatScroll > 0) {
+				List<TeamStore.ChatMsg> msgs = ts().chats.getOrDefault(ts().openChat, List.of());
+				if (!msgs.isEmpty() && chatScroll > msgs.size() * 14) {
+					TeamStore.ChatMsg first = msgs.get(0);
+					var m = dev.luca.deflink.net.Wire.msg("history");
+					m.addProperty("ch", ts().openChat);
+					m.addProperty("before", first.time);
+					TeamClient.get().send(m);
+				}
+			}
+			return true;
+		}
+		return super.mouseScrolled(mouseX, mouseY, h, v);
+	}
+
+	@Override
+	public void tick() {
+		// drop per-frame click areas from messages so they don't pile up
+		if (areas.size() > dynamicStart) areas.subList(dynamicStart, areas.size()).clear();
+	}
+
+	@Override
+	public void removed() {
+		Config.save();
+		super.removed();
+	}
+
+	@Override
+	public void close() {
+		Config.save();
+		client.setScreen(parent);
+	}
+
+	// ================================================================== helpers
+
+	private void well(DrawContext ctx, int a, int b, int c, int d) {
+		ctx.fill(a, b, c, d, 0xFF141416);
+		ctx.fill(a, b, c, b + 1, 0xFF060608);
+		ctx.fill(a, b, a + 1, d, 0xFF060608);
+		ctx.fill(a, d - 1, c, d, 0xFF46464E);
+		ctx.fill(c - 1, b, c, d, 0xFF46464E);
+	}
+
+	private void slot(DrawContext ctx, int x, int y) {
+		ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, Identifier.ofVanilla("container/slot"), x, y, 18, 18);
+		ctx.fill(x + 1, y + 1, x + 17, y + 17, 0x60101014);
+	}
+
+	private void fakeButton(DrawContext ctx, int x, int y, int w, int h, String label, int mx, int my) {
+		boolean hov = mx >= x && mx < x + w && my >= y && my < y + h;
+		ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, Identifier.ofVanilla(hov ? "widget/button_highlighted" : "widget/button"), x, y, w, h);
+		ctx.drawCenteredTextWithShadow(textRenderer, label, x + w / 2, y + (h - 8) / 2, hov ? 0xFFFFFFA0 : 0xFFFFFFFF);
+	}
+
+	private static ItemStack itemOf(String id) {
+		Identifier ident = Identifier.tryParse(id);
+		if (ident == null || !net.minecraft.registry.Registries.ITEM.containsId(ident)) return ItemStack.EMPTY;
+		return new ItemStack(net.minecraft.registry.Registries.ITEM.get(ident));
+	}
+
+	private static String next(String[] arr, String cur) {
+		for (int i = 0; i < arr.length; i++) if (arr[i].equals(cur)) return arr[(i + 1) % arr.length];
+		return arr[0];
+	}
+
+	private static String cap(String s) {
+		if (s == null || s.isEmpty()) return "";
+		String l = s.toLowerCase(Locale.ROOT);
+		return Character.toUpperCase(l.charAt(0)) + l.substring(1);
+	}
+
+	private static String pretty(Enum<?> e) {
+		return cap(e.name().replace('_', ' '));
+	}
+
+	private ButtonWidget button(int x, int y, int w, String label, Runnable action) {
+		return addDrawableChild(ButtonWidget.builder(Text.literal(label), b -> action.run()).dimensions(x, y, w, 19).build());
+	}
+
+	private TextFieldWidget field(int x, int y, int w, String value, String placeholder) {
+		TextFieldWidget f = new TextFieldWidget(textRenderer, x, y, w, 17, Text.literal(placeholder));
+		f.setMaxLength(128);
+		f.setText(value == null ? "" : value);
+		f.setPlaceholder(Text.literal(placeholder));
+		addDrawableChild(f);
+		return f;
+	}
+
+	private void toggle(int x, int y, int w, String label, BooleanSupplier get, Consumer<Boolean> set) {
+		Supplier<Text> msg = () -> Text.literal(label + ": " + (get.getAsBoolean() ? "ON" : "OFF"));
+		addDrawableChild(ButtonWidget.builder(msg.get(), b -> {
+			set.accept(!get.getAsBoolean());
+			b.setMessage(msg.get());
+			Config.save();
+		}).dimensions(x, y, w, 19).build());
+	}
+
+	private <E> void cycle(int x, int y, int w, String label, E[] values, Supplier<E> get, Consumer<E> set, Function<E, String> name) {
+		Supplier<Text> msg = () -> Text.literal(label + ": " + name.apply(get.get()));
+		addDrawableChild(ButtonWidget.builder(msg.get(), b -> {
+			int i = 0;
+			for (int k = 0; k < values.length; k++) if (values[k] == get.get()) i = k;
+			set.accept(values[(i + 1) % values.length]);
+			b.setMessage(msg.get());
+			Config.save();
+		}).dimensions(x, y, w, 19).build());
+	}
+
+	private void slider(int x, int y, int w, double min, double max, double cur, DoubleFunction<String> label, DoubleConsumer set) {
+		addDrawableChild(new Slider(x, y, w, min, max, cur, label, set));
+	}
+
+	private static class Slider extends SliderWidget {
+		private final double min, max;
+		private final DoubleFunction<String> label;
+		private final DoubleConsumer set;
+
+		Slider(int x, int y, int w, double min, double max, double cur, DoubleFunction<String> label, DoubleConsumer set) {
+			super(x, y, w, 19, Text.empty(), (Math.max(min, Math.min(max, cur)) - min) / (max - min));
+			this.min = min; this.max = max; this.label = label; this.set = set;
+			updateMessage();
+		}
+
+		private double real() { return min + (max - min) * value; }
+
+		@Override
+		protected void updateMessage() { if (label != null) setMessage(Text.literal(label.apply(real()))); }
+
+		@Override
+		protected void applyValue() { set.accept(real()); }
 	}
 }
