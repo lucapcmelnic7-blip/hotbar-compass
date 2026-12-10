@@ -63,6 +63,10 @@ public class DeflinkScreen extends Screen {
 	private static final int[] SWATCHES = {0xC83232, 0xE6822A, 0xF0D23C, 0x46AA50, 0x3C96DC, 0x4650C8, 0x9646C8, 0xE66EAA, 0xF0F0F0, 0x3C3C3C};
 	private static final int ACC = 0xFFE89868, TXT = 0xFFEBECF0, MUT = 0xFF96989F, DIM = 0xFF64666E;
 
+	private static final Identifier DEEPSLATE = Identifier.ofVanilla("textures/block/deepslate_tiles.png");
+	private static final Identifier COPPER = Identifier.ofVanilla("textures/block/cut_copper.png");
+	private static long openedAt = 0;
+
 	private final Screen parent;
 	private int px, py, pw, ph;
 	private TextFieldWidget input;
@@ -76,6 +80,7 @@ public class DeflinkScreen extends Screen {
 	public DeflinkScreen(Screen parent) {
 		super(Text.literal("Deflink"));
 		this.parent = parent;
+		if (!(net.minecraft.client.MinecraftClient.getInstance().currentScreen instanceof DeflinkScreen)) openedAt = System.currentTimeMillis();
 	}
 
 	@Override
@@ -234,16 +239,30 @@ public class DeflinkScreen extends Screen {
 		chatContent = total + 8;
 		chatView = mBottom - mTop;
 		chatScroll = Math.max(0, Math.min(chatScroll, Math.max(0, chatContent - chatView)));
-		int yb = mBottom - 4 + chatScroll;
+		List<String> typers = ts.typingIn(ts.openChat);
+		int yb = mBottom - 4 + chatScroll - (typers.isEmpty() ? 0 : 11);
 		SimpleDateFormat fmt = new SimpleDateFormat("HH:mm", Locale.ROOT);
+		long now = System.currentTimeMillis();
 		for (int i = msgs.size() - 1; i >= 0 && yb > mTop - 400; i--) {
 			TeamStore.ChatMsg c = msgs.get(i);
 			int h = messageHeight(c, mw - 30);
 			int y0 = yb - h;
-			drawMessage(ctx, c, mx + 4, y0, mw - 30, fmt, mouseX, mouseY);
+			// new messages slide up into place
+			int dy = 0;
+			if (c.arrived > 0 && now - c.arrived < 220) dy = (int) ((1 - (now - c.arrived) / 220f) * 8);
+			if (c.mentionsMe) {
+				ctx.fill(mx, y0 - 1 + dy, mx + mw - 3, y0 + h + 1 + dy, 0x26E89868);
+				ctx.fill(mx, y0 - 1 + dy, mx + 2, y0 + h + 1 + dy, ACC);
+			}
+			drawMessage(ctx, c, mx + 4, y0 + dy, mw - 30, fmt, mouseX, mouseY);
 			yb = y0 - 4;
 		}
 		ctx.disableScissor();
+		if (!typers.isEmpty()) {
+			String who = typers.size() == 1 ? typers.get(0) + " is typing" : typers.size() == 2 ? typers.get(0) + " and " + typers.get(1) + " are typing" : "Several people are typing";
+			int dots = (int) (now / 350 % 4);
+			ctx.drawText(textRenderer, who + ".".repeat(dots), mx + 6, mBottom - 12, DIM, false);
+		}
 		if (msgs.isEmpty()) ctx.drawCenteredTextWithShadow(textRenderer, TeamClient.get().isOnline() ? "No messages yet" : "Not connected. Open the Host tab.", mx + mw / 2, (mTop + mBottom) / 2, MUT);
 		if (Voice.isTalking()) ctx.drawText(textRenderer, "● Talking (B)", mx + 4, mTop + 4, 0xFF55FF55, true);
 		else if (!Voice.error.isEmpty()) ctx.drawText(textRenderer, Voice.error, mx + 4, mTop + 4, 0xFFFF5555, true);
@@ -521,6 +540,9 @@ public class DeflinkScreen extends Screen {
 		ctx.fill(boardX - 3, boardY - 3, boardX + sq * 8 + 3, boardY + sq * 8 + 3, 0xFF000000);
 		ctx.fill(boardX - 2, boardY - 2, boardX + sq * 8 + 2, boardY + sq * 8 + 2, 0xFF5A4028);
 		List<Integer> legal = g != null && Chess.selected >= 0 && Chess.myTurn() ? Chess.legal(g) : List.of();
+		int checkSq = g != null && g.result == null ? Chess.kingInCheck(g) : -1;
+		long since = g == null ? 9999 : System.currentTimeMillis() - g.lastMoveAt;
+		boolean sliding = g != null && g.lastTo >= 0 && since < 160;
 		for (int r = 0; r < 8; r++) {
 			for (int c = 0; c < 8; c++) {
 				int x = boardX + c * sq, y = boardY + r * sq;
@@ -528,11 +550,22 @@ public class DeflinkScreen extends Screen {
 				if (g == null) continue;
 				int real = (g.iAmWhite ? r : 7 - r) * 8 + (g.iAmWhite ? c : 7 - c);
 				if (real == g.lastFrom || real == g.lastTo) ctx.fill(x, y, x + sq, y + sq, 0x50E89868);
+				if (real == checkSq) ctx.fill(x, y, x + sq, y + sq, 0x90FF3030);
 				if (real == Chess.selected) ctx.fill(x, y, x + sq, y + sq, 0x7055FFFF);
 				if (legal.contains(Chess.selected * 64 + real)) ctx.fill(x + sq / 2 - 2, y + sq / 2 - 2, x + sq / 2 + 2, y + sq / 2 + 2, 0xA0000000);
 				int p = g.b[real];
-				if (p != 0) piece(ctx, Math.abs(p), p > 0, x, y);
+				if (p != 0 && !(sliding && real == g.lastTo)) piece(ctx, Math.abs(p), p > 0, x, y);
 			}
+		}
+		if (sliding) {
+			// the last move glides from its old square to the new one
+			float t = since / 160f;
+			t = 1 - (1 - t) * (1 - t);
+			int fr = g.lastFrom / 8, fc = g.lastFrom % 8, tr2 = g.lastTo / 8, tc = g.lastTo % 8;
+			if (!g.iAmWhite) { fr = 7 - fr; fc = 7 - fc; tr2 = 7 - tr2; tc = 7 - tc; }
+			int x = Math.round(boardX + (fc + (tc - fc) * t) * sq), y = Math.round(boardY + (fr + (tr2 - fr) * t) * sq);
+			int p = g.b[g.lastTo];
+			if (p != 0) piece(ctx, Math.abs(p), p > 0, x, y);
 		}
 		int sx = boardX + sq * 8 + 12, sw = px + pw - 8 - sx;
 		if (g == null) {
@@ -949,15 +982,31 @@ public class DeflinkScreen extends Screen {
 
 	@Override
 	public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+		// opening: the panel grows in quickly from 96%
+		float open = Math.min(1f, (System.currentTimeMillis() - openedAt) / 140f);
+		float sc = 0.96f + 0.04f * (1 - (1 - open) * (1 - open));
+		var mat = ctx.getMatrices();
+		mat.pushMatrix();
+		mat.translate(width / 2f, height / 2f);
+		mat.scale(sc, sc);
+		mat.translate(-width / 2f, -height / 2f);
 		// solid dark panel
 		ctx.fill(px, py, px + pw, py + ph, 0xFF000000);
 		ctx.fill(px + 1, py + 1, px + pw - 1, py + ph - 1, 0xFF1C1C1F);
-		ctx.fill(px + 1, py + 1, px + pw - 1, py + 2, 0xFF3A3A40);
+		// header band: real deepslate tiles, darkened, with a cut-copper trim underneath
+		ctx.enableScissor(px + 1, py + 1, px + pw - 1, py + 29);
+		for (int tx = px + 1; tx < px + pw - 1; tx += 16) {
+			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, DEEPSLATE, tx, py + 1, 0f, 0f, 16, 16, 16, 16);
+			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, DEEPSLATE, tx, py + 17, 0f, 0f, 16, 16, 16, 16);
+			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, COPPER, tx, py + 27, 0f, 6f, 16, 2, 16, 16);
+		}
+		ctx.disableScissor();
+		ctx.fill(px + 1, py + 1, px + pw - 1, py + 27, 0xB4101012);
+		ctx.fill(px + 1, py + 29, px + pw - 1, py + 30, 0xFF0E0E10);
+		ctx.fill(px + 1, py + 1, px + pw - 1, py + 2, 0x30FFFFFF);
 		ctx.fill(px + 1, py + ph - 2, px + pw - 1, py + ph - 1, 0xFF0E0E10);
 		ctx.drawText(textRenderer, "Deflink", px + 10, py + 10, ACC, true);
 		ctx.drawText(textRenderer, ts().teamName.isEmpty() ? "no team" : ts().teamName, px + 56, py + 10, MUT, false);
-		ctx.fill(px + 8, py + 26, px + pw - 8, py + 27, 0xFF0E0E10);
-		ctx.fill(px + 8, py + 27, px + pw - 8, py + 28, 0xFF303036);
 		// click areas drawn last frame (chat pictures, request buttons) are rebuilt now
 		if (areas.size() > baseAreas) areas.subList(baseAreas, areas.size()).clear();
 		switch (tab) {
@@ -969,6 +1018,7 @@ public class DeflinkScreen extends Screen {
 			case SETTINGS -> renderSettings(ctx);
 		}
 		super.render(ctx, mouseX, mouseY, delta);
+		mat.popMatrix();
 		if (!ts().notice.isEmpty() && System.currentTimeMillis() - ts().noticeTime < 5000) {
 			ctx.drawCenteredTextWithShadow(textRenderer, ts().notice, width / 2, py + ph + 4, ACC);
 		}
@@ -1006,6 +1056,19 @@ public class DeflinkScreen extends Screen {
 		return super.mouseScrolled(mouseX, mouseY, h, v);
 	}
 
+
+	private String lastTyped = "";
+
+	@Override
+	public void tick() {
+		super.tick();
+		// let the others see "... is typing" while we write
+		if (tab == Tab.CHATS && input != null && input.isFocused()) {
+			String t = input.getText();
+			if (!t.isBlank() && !t.equals(lastTyped)) ts().sendTyping(ts().openChat);
+			lastTyped = t;
+		}
+	}
 
 	@Override
 	public void removed() {

@@ -33,6 +33,35 @@ public final class TeamStore {
 		public String id, ch, from, name, kind, text;
 		public long time;
 		public JsonObject raw;
+		/** When it showed up here (0 for history), for the fade-in. */
+		public long arrived;
+		/** Mentions our name. */
+		public boolean mentionsMe;
+	}
+
+	/** Who is typing where: uuid -> {channel as we see it, time}. */
+	public final Map<String, Object[]> typing = new LinkedHashMap<>();
+	private long lastTypingSent;
+
+	/** Tell the others we're typing (at most every 2.5s). */
+	public void sendTyping(String ch) {
+		long now = System.currentTimeMillis();
+		if (now - lastTypingSent < 2500 || !TeamClient.get().isOnline()) return;
+		lastTypingSent = now;
+		JsonObject m = Wire.msg("typing");
+		if (ch.equals("team")) m.addProperty("ch", "team");
+		else { m.addProperty("ch", "dm"); m.addProperty("to", ch); }
+		TeamClient.get().send(m);
+	}
+
+	/** Names typing in a conversation right now. */
+	public List<String> typingIn(String ch) {
+		List<String> out = new ArrayList<>();
+		long now = System.currentTimeMillis();
+		for (Map.Entry<String, Object[]> e : typing.entrySet()) {
+			if (ch.equals(e.getValue()[0]) && now - (Long) e.getValue()[1] < 4000) out.add(nameOf(e.getKey()));
+		}
+		return out;
 	}
 
 	public static final class Ping {
@@ -196,7 +225,17 @@ public final class TeamStore {
 				ms.update(m);
 				Warnings.after(ms);
 			}
-			case "chat" -> addChat(m, true);
+			case "chat" -> {
+				addChat(m, true);
+				typing.remove(Wire.str(m, "from", "")); // they sent it, so they stopped typing
+			}
+			case "typing" -> {
+				String from = Wire.str(m, "from", "");
+				if (!from.isEmpty() && !from.equals(myUuid())) {
+					String ch = "team".equals(Wire.str(m, "ch", "team")) ? "team" : from;
+					typing.put(from, new Object[]{ch, System.currentTimeMillis()});
+				}
+			}
 			case "history" -> {
 				String ch = Wire.str(m, "ch", "team");
 				historyLoading.remove(ch);
@@ -254,8 +293,11 @@ public final class TeamStore {
 		c.name = Wire.str(o, "name", "");
 		c.kind = Wire.str(o, "kind", "text");
 		c.text = Wire.str(o, "text", "");
-		c.time = o.has("time") ? o.get("time").getAsLong() : System.currentTimeMillis();
+		c.time = Wire.lng(o, "time", System.currentTimeMillis());
 		c.raw = o;
+		String me = myName();
+		c.mentionsMe = me != null && !me.isEmpty() && !c.from.equals(myUuid()) && c.kind.equals("text")
+				&& java.util.regex.Pattern.compile("(?i)(^|[^A-Za-z0-9_])@?" + java.util.regex.Pattern.quote(me) + "($|[^A-Za-z0-9_])").matcher(c.text).find();
 		return c;
 	}
 
@@ -270,14 +312,16 @@ public final class TeamStore {
 		String ch = channelOf(c);
 		List<ChatMsg> list = chats.computeIfAbsent(ch, k -> new ArrayList<>());
 		for (ChatMsg x : list) if (x.id.equals(c.id)) return;
+		if (live) c.arrived = System.currentTimeMillis();
 		list.add(c);
 		if (c.kind.equals("request")) Events.requestFromChat(c);
 		if (live && !c.from.equals(myUuid())) {
 			if (!ch.equals(openChat) || !(MinecraftClient.getInstance().currentScreen instanceof dev.luca.deflink.ui.DeflinkScreen)) {
 				unread.merge(ch, 1, Integer::sum);
 				if (c.kind.equals("text")) {
-					toast(c.name, c.text, null, 0xFFFFFFFF, null);
-					Warnings.play(Config.get().alertMessage);
+					toast(c.mentionsMe ? c.name + " mentioned you" : c.name, c.text, null, c.mentionsMe ? 0xFFE89868 : 0xFFFFFFFF, null);
+					if (c.mentionsMe) Warnings.playId("minecraft:block.note_block.bell");
+					else Warnings.play(Config.get().alertMessage);
 				} else if (c.kind.equals("wheel")) {
 					toast(c.name + ": " + c.text, null, null, 0xFFE89868, null);
 					Warnings.playId("minecraft:block.note_block.pling");
@@ -335,5 +379,6 @@ public final class TeamStore {
 		toasts.removeIf(t -> now - t.time > (t.request != null ? 15_000 : 6_000));
 		requests.removeIf(r -> now - r.time > 120_000);
 		mates.values().removeIf(ms -> ms.offline && now - ms.receivedAt > cfg.deadKeepSeconds * 1000L);
+		typing.values().removeIf(v -> now - (Long) v[1] > 5000);
 	}
 }

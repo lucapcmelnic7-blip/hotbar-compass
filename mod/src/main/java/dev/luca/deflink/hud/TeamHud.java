@@ -270,8 +270,24 @@ public final class TeamHud {
 		ctx.fill(x, y, x + 132, y + 22, bg);
 		boolean dead = ms != null && ms.dead;
 		boolean off = !mem.online || ms == null || ms.offline;
+		long now = System.currentTimeMillis();
+		if (!off && !dead) {
+			// red flash when they take damage, a slow red pulse while they're low
+			long since = now - ms.hurtAt;
+			if (since < 400) ctx.fill(x, y, x + 132, y + 22, ((int) (0x60 * (1 - since / 400f)) << 24) | 0xFF2020);
+			if (!ms.hidden.contains("health") && ms.hp > 0 && ms.hp <= 6) {
+				float pulse = 0.5f + 0.5f * (float) Math.sin(now / 180.0);
+				int a = (int) (0x18 + 0x30 * pulse);
+				ctx.fill(x, y, x + 132, y + 1, (a * 3 << 24) | 0xFF3030);
+				ctx.fill(x, y + 21, x + 132, y + 22, (a * 3 << 24) | 0xFF3030);
+			}
+		}
 		int tx = x + 3;
 		if (cfg.frameHead) {
+			// green outline while they talk on voice
+			if (dev.luca.deflink.team.Voice.speaking.containsKey(mem.uuid)) {
+				ctx.fill(x + 2, y + 2, x + 20, y + 20, 0xFF55FF55);
+			}
 			head(ctx, mem.uuid, x + 3, y + 3, 16);
 			if (off) ctx.fill(x + 3, y + 3, x + 19, y + 19, 0xA0101014);
 			tx = x + 22;
@@ -334,9 +350,15 @@ public final class TeamHud {
 		for (TeamStore.Toast t : new ArrayList<>(ts.toasts)) {
 			if (t.request != null && t.request.dismissed) continue;
 			float age = (now - t.time) / 250f;
-			int slide = age < 1 ? (int) ((1 - age) * 30) : 0;
+			long life = t.request != null ? 15_000 : 6_000;
+			long left = life - (now - t.time);
+			// slide in from the side, slide out the same way at the end
+			int slide = age < 1 ? (int) ((1 - age) * 30) : left < 250 ? (int) ((1 - Math.max(0, left) / 250f) * 30) : 0;
 			ctx.fill(x + slide, y, x + tw + slide, y + 26, 0xB0000000);
 			ctx.fill(x + slide, y, x + 2 + slide, y + 26, t.color);
+			// thin bar showing how long it stays
+			int barW = (int) ((tw - 2) * Math.max(0, Math.min(1, left / (float) life)));
+			ctx.fill(x + 2 + slide, y + 25, x + 2 + slide + barW, y + 26, (t.color & 0x00FFFFFF) | 0x90000000);
 			int tx = x + 6 + slide;
 			if (t.item != null) {
 				Identifier id = Identifier.tryParse(t.item);

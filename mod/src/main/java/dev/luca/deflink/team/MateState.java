@@ -36,6 +36,8 @@ public final class MateState {
 	public String dim = "", server = "";
 	public boolean showCoords = true;
 	public final Set<String> hidden = new HashSet<>();
+	/** When they last lost health, for a red flash on their frame. */
+	public long hurtAt;
 
 	public static final class Effect {
 		public String id;
@@ -50,10 +52,12 @@ public final class MateState {
 		hidden.clear();
 		if (m.has("hidden")) for (JsonElement e : m.getAsJsonArray("hidden")) hidden.add(e.getAsString());
 		if (m.has("hp")) {
+			float before = hp + absorption;
 			hp = (float) Math.max(0, Wire.dbl(m, "hp", 20));
 			maxHp = (float) Math.max(1, Wire.dbl(m, "max", 20));
 			absorption = (float) Math.max(0, Wire.dbl(m, "abs", 0));
 			food = Wire.num(m, "food", 20);
+			if (hp + absorption < before - 0.5f) hurtAt = receivedAt;
 		}
 		dead = Wire.bool(m, "dead");
 		if (m.has("armor")) {

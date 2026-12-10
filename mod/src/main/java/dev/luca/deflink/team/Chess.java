@@ -192,6 +192,12 @@ public final class Chess {
 		g.whiteToMove = !g.whiteToMove;
 	}
 
+	/** The square of the king that is in check right now, or -1. */
+	public static int kingInCheck(Game g) {
+		int k = king(g, g.whiteToMove);
+		return k >= 0 && attacked(g, k, !g.whiteToMove) ? k : -1;
+	}
+
 	/** Only kings, or a king with one bishop/knight: nobody can win. */
 	static boolean insufficient(Game g) {
 		int minors = 0;
