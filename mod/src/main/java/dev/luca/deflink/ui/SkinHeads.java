@@ -121,7 +121,7 @@ public final class SkinHeads {
 	/** A plain face in the player's colour while the skin loads. */
 	private static int[] placeholder(String uuid) {
 		String[] rows = {"HHHHHHHH", "HHHHHHHH", "HSSSSSSH", "SSSSSSSS", "SWBSSBWS", "SSSNNSSS", "SSMMMMSS", "SSSSSSSS"};
-		int hair = darken(Colors.forPlayer(uuid == null ? "" : uuid), 0.45f);
+		int hair = darken(0xFF000000 | (Math.floorMod((uuid == null ? "" : uuid).hashCode(), 0xFFFFFF)), 0.45f);
 		int[] out = new int[64];
 		for (int y = 0; y < 8; y++) {
 			for (int x = 0; x < 8; x++) {
