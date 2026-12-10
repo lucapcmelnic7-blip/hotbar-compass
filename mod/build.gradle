@@ -6,6 +6,14 @@ base {
 	archivesName = 'deflink'
 }
 
+// Maven Central rate-limits GitHub runners, so ask Google's mirror first
+def centralMirror = repositories.maven {
+	name = 'CentralMirror'
+	url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+}
+repositories.remove(centralMirror)
+repositories.addFirst(centralMirror)
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
