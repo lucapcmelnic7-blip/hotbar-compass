@@ -1,26 +1,29 @@
 # Deflink
 
-A Fabric 1.21.11 client mod: chat, play chess and call with friends who have Deflink, whatever server each of you is on.
+A private Fabric 1.21.11 client mod for one team of friends. One teammate hosts the team on their own PC
+(through a free playit.gg tunnel); everyone else joins with an invite code and the host's approval.
+It also includes the hotbar compass.
 
-- `mod/` the Fabric mod (Java). `cd mod && ./gradlew build` puts the jar in `mod/build/libs/`.
-- `relay/` the small server players connect through (Node.js 22). See `relay/README.md`.
+`mod/` is the mod. `cd mod && ./gradlew build` puts the jar in `mod/build/libs/` (GitHub Actions builds it on
+every push to the `deflink` branch and puts the jar on the `deflink-builds` branch).
 
-## Step 1 (this version)
+## What it does
 
-- Logs you in with your real Minecraft account (no passwords; the same check servers use)
-- Friends: add by username, accept/decline, remove, see who's online and which server they're on
-- Join a friend's server from the main menu
-- Messages, with offline delivery: the relay holds them until your friend logs in, then deletes them
-- Chat history is saved on your PC (`config/deflink/history/`)
-- Privacy: who can message you, hide your server, block, report
-- Popups and a note-block sound for new messages and friend requests
-- Open with **J** (changeable in Controls)
+- **Team chat** and private messages, with history saved on the host's PC; `@name` mentions, typing indicator
+- **Live teammate info**: health, armor, effects, totem/cart/pearl counters, inventory, position and server,
+  above their heads and in team frames. Each player chooses what they share (also per teammate)
+- **Sound warnings**: teammate low on health, totem popped, out of totems, armor breaking, died
+- **Pings** (G, sneak for loot), **shared enemy marks**, **death beacons**, **chat wheel** (hold V),
+  **item requests** (answer with R), team stats
+- **Voice**: hold B to talk to the team
+- **Screenshots** to the chat, **chess** with teammates or a bot, **join a teammate's server**
+- **Hosting**: host on your PC; admins can keep a backup copy and take over while the host is offline
+- The **hotbar compass** with teammates, pings and deaths on it; shield colour and custom sounds
+- F8 hides everything
 
-Coming next: the full designed UI, chess, screenshots, calls, profiles.
+Open the menu with **J**.
 
-## Try it on one PC
+## Tests
 
-1. `cd relay && npm install && npm run dev` (test mode: skips the Mojang check)
-2. Build the mod, put the jar and Fabric API in your mods folder
-3. In `config/deflink.json` keep `"relayUrl": "ws://localhost:8787"`
-4. Start Minecraft, press J
+`mod/devtests/run.sh` runs plain-Java tests for the chess rules (perft) and the team host
+(login, approval, chat, DMs, history, keepalives, flood, removal, saving). See the script for what it needs.

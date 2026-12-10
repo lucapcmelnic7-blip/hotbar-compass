@@ -488,7 +488,11 @@ public final class HostServer {
 		}
 	}
 
+	/** Only for automated tests: replaces the Mojang account check. Never set in the game. */
+	static java.util.function.BiPredicate<String, String> testVerifier;
+
 	private boolean verify(String name, String serverId, String uuid) {
+		if (testVerifier != null) return testVerifier.test(name, uuid);
 		try {
 			String url = "https://sessionserver.mojang.com/session/minecraft/hasJoined?username="
 					+ URLEncoder.encode(name, StandardCharsets.UTF_8) + "&serverId=" + URLEncoder.encode(serverId, StandardCharsets.UTF_8);
