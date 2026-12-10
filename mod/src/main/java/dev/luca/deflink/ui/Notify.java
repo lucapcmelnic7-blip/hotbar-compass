@@ -13,7 +13,7 @@ public final class Notify {
 	private Notify() {}
 
 	public static boolean deflinkOpen() {
-		return MinecraftClient.getInstance().currentScreen instanceof PanelScreen;
+		return MinecraftClient.getInstance().currentScreen instanceof DeflinkScreen;
 	}
 
 	public static void toast(String title, @Nullable String description) {

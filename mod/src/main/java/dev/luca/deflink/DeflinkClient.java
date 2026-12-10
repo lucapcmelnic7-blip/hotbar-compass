@@ -3,8 +3,7 @@ package dev.luca.deflink;
 import dev.luca.deflink.config.DeflinkConfig;
 import dev.luca.deflink.data.Store;
 import dev.luca.deflink.net.RelayConnection;
-import dev.luca.deflink.ui.ChatsScreen;
-import dev.luca.deflink.ui.FriendsScreen;
+import dev.luca.deflink.ui.DeflinkScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -58,7 +57,7 @@ public class DeflinkClient implements ClientModInitializer {
 
 			while (openKey.wasPressed()) {
 				if (client.currentScreen == null) {
-					client.setScreen(Store.get().totalUnread() > 0 ? new ChatsScreen() : new FriendsScreen());
+					client.setScreen(new DeflinkScreen());
 				}
 			}
 		});
@@ -70,6 +69,11 @@ public class DeflinkClient implements ClientModInitializer {
 		if (client.isInSingleplayer()) return "singleplayer";
 		var entry = client.getCurrentServerEntry();
 		return entry != null ? entry.address : null;
+	}
+
+	/** True if this key press is the "Open Deflink" key, so the menu can close with it too. */
+	public static boolean isOpenKey(net.minecraft.client.input.KeyInput key) {
+		return openKey.matchesKey(key);
 	}
 
 	public static void resendPresence() {
