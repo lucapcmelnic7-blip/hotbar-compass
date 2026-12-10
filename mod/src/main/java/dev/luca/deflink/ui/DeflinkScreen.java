@@ -119,7 +119,12 @@ public class DeflinkScreen extends Screen {
 			case ALERTS -> initAlerts(top);
 			case SETTINGS -> initSettings(top);
 		}
+		baseAreas = areas.size();
 	}
+
+	/** Click areas made in init(); anything after these is redrawn (and re-added) every frame. */
+	private int baseAreas = 0;
+	private int chatContent = 0, chatView = 0;
 
 	// ------------------------------------------------------------------ chats
 
@@ -224,6 +229,11 @@ public class DeflinkScreen extends Screen {
 		well(ctx, mx - 2, mTop, mx + mw, mBottom);
 		List<TeamStore.ChatMsg> msgs = ts.chats.getOrDefault(ts.openChat, List.of());
 		ctx.enableScissor(mx, mTop + 1, mx + mw - 2, mBottom - 1);
+		int total = 0;
+		for (TeamStore.ChatMsg c : msgs) total += messageHeight(c, mw - 30) + 4;
+		chatContent = total + 8;
+		chatView = mBottom - mTop;
+		chatScroll = Math.max(0, Math.min(chatScroll, Math.max(0, chatContent - chatView)));
 		int yb = mBottom - 4 + chatScroll;
 		SimpleDateFormat fmt = new SimpleDateFormat("HH:mm", Locale.ROOT);
 		for (int i = msgs.size() - 1; i >= 0 && yb > mTop - 400; i--) {
@@ -948,8 +958,8 @@ public class DeflinkScreen extends Screen {
 		ctx.drawText(textRenderer, ts().teamName.isEmpty() ? "no team" : ts().teamName, px + 56, py + 10, MUT, false);
 		ctx.fill(px + 8, py + 26, px + pw - 8, py + 27, 0xFF0E0E10);
 		ctx.fill(px + 8, py + 27, px + pw - 8, py + 28, 0xFF303036);
-		areas.removeIf(a -> false);
-		int keep = areas.size();
+		// click areas drawn last frame (chat pictures, request buttons) are rebuilt now
+		if (areas.size() > baseAreas) areas.subList(baseAreas, areas.size()).clear();
 		switch (tab) {
 			case CHATS -> renderChats(ctx, mouseX, mouseY);
 			case TEAM -> renderTeam(ctx);
@@ -962,12 +972,7 @@ public class DeflinkScreen extends Screen {
 		if (!ts().notice.isEmpty() && System.currentTimeMillis() - ts().noticeTime < 5000) {
 			ctx.drawCenteredTextWithShadow(textRenderer, ts().notice, width / 2, py + ph + 4, ACC);
 		}
-		// chat message click areas are rebuilt every frame
-		while (areas.size() > keep + 200) areas.remove(areas.size() - 1);
-		dynamicStart = keep;
 	}
-
-	private int dynamicStart = 0;
 
 	@Override
 	public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
@@ -992,27 +997,15 @@ public class DeflinkScreen extends Screen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double h, double v) {
 		if (tab == Tab.CHATS) {
-			chatScroll = Math.max(0, chatScroll + (int) (v * 20));
-			if (chatScroll > 0) {
-				List<TeamStore.ChatMsg> msgs = ts().chats.getOrDefault(ts().openChat, List.of());
-				if (!msgs.isEmpty() && chatScroll > msgs.size() * 14) {
-					TeamStore.ChatMsg first = msgs.get(0);
-					var m = dev.luca.deflink.net.Wire.msg("history");
-					m.addProperty("ch", ts().openChat);
-					m.addProperty("before", first.time);
-					TeamClient.get().send(m);
-				}
-			}
+			int max = Math.max(0, chatContent - chatView);
+			chatScroll = Math.max(0, Math.min(max, chatScroll + (int) (v * 20)));
+			// scrolled to the very top: fetch older messages from the host
+			if (v > 0 && chatScroll >= max) ts().loadOlder(ts().openChat);
 			return true;
 		}
 		return super.mouseScrolled(mouseX, mouseY, h, v);
 	}
 
-	@Override
-	public void tick() {
-		// drop per-frame click areas from messages so they don't pile up
-		if (areas.size() > dynamicStart) areas.subList(dynamicStart, areas.size()).clear();
-	}
 
 	@Override
 	public void removed() {

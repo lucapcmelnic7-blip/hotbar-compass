@@ -29,6 +29,10 @@ public final class Chess {
 		public final List<String> moves = new ArrayList<>();
 		public int lastFrom = -1, lastTo = -1;
 		public boolean drawOffered;
+		/** How often each position happened (for draw by repetition). */
+		public final java.util.Map<String, Integer> seen = new java.util.HashMap<>();
+		/** When the last move was made, for the little slide animation. */
+		public long lastMoveAt;
 
 		Game copy() {
 			Game g = new Game();
@@ -188,6 +192,17 @@ public final class Chess {
 		g.whiteToMove = !g.whiteToMove;
 	}
 
+	/** Only kings, or a king with one bishop/knight: nobody can win. */
+	static boolean insufficient(Game g) {
+		int minors = 0;
+		for (int p : g.b) {
+			int t = Math.abs(p);
+			if (t == 1 || t == 4 || t == 5) return false;
+			if (t == 2 || t == 3) minors++;
+		}
+		return minors <= 1;
+	}
+
 	static int king(Game g, boolean w) {
 		for (int i = 0; i < 64; i++) if (g.b[i] == (w ? 6 : -6)) return i;
 		return -1;
@@ -207,7 +222,7 @@ public final class Chess {
 	static String notation(Game before, int from, int to) {
 		String files = "abcdefgh";
 		int p = Math.abs(before.b[from]);
-		String piece = " NBRQK".substring(p, p + 1).trim();
+		String piece = new String[]{"", "", "N", "B", "R", "Q", "K"}[p];
 		if (p == 6 && Math.abs(to - from) == 2) return to > from ? "O-O" : "O-O-O";
 		boolean cap = before.b[to] != 0 || (p == 1 && to == before.ep);
 		String s = piece + (p == 1 && cap ? files.charAt(from % 8) + "" : "") + (cap ? "x" : "") + files.charAt(to % 8) + (8 - to / 8);
@@ -215,6 +230,9 @@ public final class Chess {
 	}
 
 	// ------------------------------------------------------------------ playing
+
+	/** Invites we sent and are waiting on (uuid -> minutes). */
+	public static final java.util.Map<String, Integer> sentInvites = new java.util.LinkedHashMap<>();
 
 	public static boolean myTurn() {
 		return game != null && game.result == null && game.whiteToMove == game.iAmWhite;
@@ -228,6 +246,7 @@ public final class Chess {
 			int mv = selected * 64 + sq;
 			if (legal(g).contains(mv)) {
 				move(selected, sq, true);
+				botWait = System.currentTimeMillis();
 				selected = -1;
 				return;
 			}
@@ -237,20 +256,33 @@ public final class Chess {
 
 	static void move(int from, int to, boolean mine) {
 		Game g = game;
-		tickClock();
+		if (g == null || g.result != null) return;
+		if (from < 0 || from > 63 || to < 0 || to > 63 || !legal(g).contains(from * 64 + to)) return; // never trust a bad move
+		updateClock();
+		if (g.result != null) return; // flag fell first
 		String san = notation(g, from, to);
 		boolean wasWhite = g.whiteToMove;
 		apply(g, from, to);
 		if (wasWhite) g.whiteMs += g.incMs; else g.blackMs += g.incMs;
-		g.moves.add(san);
 		g.lastFrom = from;
 		g.lastTo = to;
+		g.lastMoveAt = System.currentTimeMillis();
 		g.drawOffered = false;
 		List<Integer> next = legal(g);
+		boolean check = attacked(g, king(g, g.whiteToMove), !g.whiteToMove);
 		if (next.isEmpty()) {
-			int k = king(g, g.whiteToMove);
-			g.result = attacked(g, k, !g.whiteToMove) ? (wasWhite ? "White wins by checkmate" : "Black wins by checkmate") : "Draw by stalemate";
+			g.result = check ? (wasWhite ? "White wins by checkmate" : "Black wins by checkmate") : "Draw by stalemate";
+			san += check ? "#" : "";
+		} else if (check) {
+			san += "+";
 		}
+		g.moves.add(san);
+		if (g.result == null && insufficient(g)) g.result = "Draw (not enough pieces to mate)";
+		if (g.result == null) {
+			String key = java.util.Arrays.toString(g.b) + g.whiteToMove + g.wK + g.wQ + g.bK + g.bQ + g.ep;
+			if (g.seen.merge(key, 1, Integer::sum) >= 3) g.result = "Draw by repetition";
+		}
+		if (!mine) botWait = System.currentTimeMillis();
 		if (mine && !"bot".equals(g.opponent)) {
 			JsonObject m = Wire.msg("chess");
 			m.addProperty("to", g.opponent);
@@ -261,7 +293,16 @@ public final class Chess {
 		}
 	}
 
+	/** Run the clocks, and let the bot move when it's its turn. Called every frame while the board is shown. */
 	public static void tickClock() {
+		updateClock();
+		Game g = game;
+		if (g != null && g.result == null && "bot".equals(g.opponent) && g.whiteToMove != g.iAmWhite
+				&& System.currentTimeMillis() - botWait > 500) botMove();
+	}
+
+	/** Only the clocks (never makes a move, so it's safe to call from move()). */
+	static void updateClock() {
 		Game g = game;
 		if (g == null || g.result != null) return;
 		long now = System.currentTimeMillis();
@@ -271,7 +312,6 @@ public final class Chess {
 		if (g.whiteToMove) g.whiteMs -= dt; else g.blackMs -= dt;
 		if (g.whiteMs <= 0) { g.whiteMs = 0; g.result = "Black wins on time"; }
 		if (g.blackMs <= 0) { g.blackMs = 0; g.result = "White wins on time"; }
-		if (g.result == null && "bot".equals(g.opponent) && g.whiteToMove != g.iAmWhite && now - botWait > 600) botMove();
 	}
 
 	private static long botWait;
@@ -281,34 +321,44 @@ public final class Chess {
 		Game g = game;
 		List<Integer> moves = legal(g);
 		if (moves.isEmpty()) return;
+		java.util.Collections.shuffle(moves, RND); // some variety between games
+		order(g, moves);
 		int best = moves.get(0);
-		int bestScore = Integer.MIN_VALUE;
-		java.util.Collections.shuffle(moves, RND);
+		int alpha = -1_000_000;
+		long deadline = System.nanoTime() + 120_000_000L; // never hold the game up for long
 		for (int mv : moves) {
 			Game c = g.copy();
 			apply(c, mv / 64, mv % 64);
-			int score = -search(c, 1);
-			if (score > bestScore) { bestScore = score; best = mv; }
+			int score = -search(c, 2, -1_000_000, -alpha, deadline);
+			if (score > alpha) { alpha = score; best = mv; }
 		}
 		move(best / 64, best % 64, false);
 	}
 
 	static final int[] VAL = {0, 100, 300, 320, 500, 900, 0};
 
-	static int search(Game g, int depth) {
+	/** Captures of valuable pieces first: makes alpha-beta much faster. */
+	static void order(Game g, List<Integer> moves) {
+		moves.sort((a, b) -> Integer.compare(Math.abs(g.b[b % 64]) * 10 - Math.abs(g.b[b / 64]), Math.abs(g.b[a % 64]) * 10 - Math.abs(g.b[a / 64])));
+	}
+
+	/** Negamax with alpha-beta. Scores are from the side to move. */
+	static int search(Game g, int depth, int alpha, int beta, long deadline) {
 		List<Integer> moves = legal(g);
 		if (moves.isEmpty()) {
 			int k = king(g, g.whiteToMove);
-			return attacked(g, k, !g.whiteToMove) ? -100000 : 0;
+			return attacked(g, k, !g.whiteToMove) ? -100000 - depth : 0;
 		}
-		if (depth == 0) return eval(g) + moves.size();
-		int best = Integer.MIN_VALUE;
+		if (depth == 0 || System.nanoTime() > deadline) return eval(g) + moves.size();
+		order(g, moves);
 		for (int mv : moves) {
 			Game c = g.copy();
 			apply(c, mv / 64, mv % 64);
-			best = Math.max(best, -search(c, depth - 1));
+			int score = -search(c, depth - 1, -beta, -alpha, deadline);
+			if (score > alpha) alpha = score;
+			if (alpha >= beta) break;
 		}
-		return best;
+		return alpha;
 	}
 
 	static int eval(Game g) {
@@ -332,6 +382,7 @@ public final class Chess {
 		m.addProperty("op", "invite");
 		m.addProperty("min", minutes);
 		TeamClient.get().send(m);
+		sentInvites.put(uuid, minutes);
 		TeamStore.get().notice("Chess invite sent to " + TeamStore.get().nameOf(uuid));
 	}
 
@@ -375,12 +426,15 @@ public final class Chess {
 		TeamStore ts = TeamStore.get();
 		switch (op) {
 			case "invite" -> {
-				invites.put(from, Wire.num(m, "min", 5));
+				invites.put(from, Math.max(1, Math.min(60, Wire.num(m, "min", 5))));
 				ts.toast(ts.nameOf(from) + " wants to play chess", "Open Deflink > Chess", "minecraft:clock", 0xFFE89868, null);
 			}
 			case "accept" -> {
-				newGame(from, ts.nameOf(from), true, Wire.num(m, "min", 5));
+				Integer min = sentInvites.remove(from);
+				if (min == null) return; // we never invited them
+				newGame(from, ts.nameOf(from), true, min);
 				ts.notice("Chess started. You are white.");
+				ts.toast(ts.nameOf(from) + " accepted", "You are white. Open Deflink > Chess", "minecraft:clock", 0xFF55FF55, null);
 			}
 			case "move" -> {
 				if (game != null && from.equals(game.opponent) && game.result == null) move(Wire.num(m, "from", 0), Wire.num(m, "sq", 0), false);

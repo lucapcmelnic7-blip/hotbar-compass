@@ -16,6 +16,7 @@ import dev.luca.deflink.team.Voice;
 import dev.luca.deflink.team.Events;
 import dev.luca.deflink.ui.ChatWheelScreen;
 import dev.luca.deflink.ui.DeflinkScreen;
+import dev.luca.deflink.util.Safe;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -51,40 +52,48 @@ public class DeflinkClient implements ClientModInitializer {
 		shotKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.screenshot", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 
 		CompassHud compass = new CompassHud();
-		HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR, Identifier.of(MOD_ID, "compass"), compass::render);
-		HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR, Identifier.of(MOD_ID, "team"), TeamHud::render);
-		WorldRenderEvents.AFTER_ENTITIES.register(MarkRenderer::render);
-		WorldRenderEvents.AFTER_ENTITIES.register(WorldFx::render);
+		// every part is wrapped so a Deflink bug can never crash the game
+		HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR, Identifier.of(MOD_ID, "compass"),
+				(ctx, tc) -> Safe.run("compass", () -> compass.render(ctx, tc)));
+		HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR, Identifier.of(MOD_ID, "team"),
+				(ctx, tc) -> Safe.run("team HUD", () -> TeamHud.render(ctx, tc)));
+		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("marks", () -> MarkRenderer.render(ctx)));
+		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("world effects", () -> WorldFx.render(ctx)));
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> MarkCommands.register(dispatcher));
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-			if (!overlay) StateSender.onGameMessage(message);
+			if (!overlay) Safe.run("chat watcher", () -> StateSender.onGameMessage(message));
 		});
 
-		ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
+		ClientLifecycleEvents.CLIENT_STARTED.register(client -> Safe.run("startup", () -> {
 			Config cfg = Config.get();
 			if (cfg.hostOnStart) {
 				TeamStore ts = TeamStore.get();
 				HostServer.start(false, ts.myUuid(), ts.myName());
 			}
 			if (HostServer.isRunning() || !cfg.teamAddress.isBlank()) TeamClient.get().start();
-		});
+		}));
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
-			Voice.stop();
-			HostServer.stop();
+			Safe.run("voice stop", Voice::stop);
+			Safe.run("host stop", HostServer::stop);
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(DeflinkClient::tick);
 	}
 
 	private static void tick(MinecraftClient mc) {
-		TeamClient.get().drain();
-		TeamStore.get().tick();
-		CustomSounds.tick();
-		StateSender.tick();
-		Voice.tick();
-		Images.tick();
+		Safe.run("team messages", () -> TeamClient.get().drain());
+		Safe.run("team", () -> TeamStore.get().tick());
+		Safe.run("sounds", CustomSounds::tick);
+		Safe.run("sharing", StateSender::tick);
+		Safe.run("voice", Voice::tick);
+		Safe.run("screenshots", Images::tick);
+		Safe.run("keys", () -> keys(mc));
+	}
 
+	private static boolean prevR, prevX;
+
+	private static void keys(MinecraftClient mc) {
 		while (openKey.wasPressed()) {
 			if (mc.currentScreen == null) mc.setScreen(new DeflinkScreen());
 		}
@@ -104,8 +113,13 @@ public class DeflinkClient implements ClientModInitializer {
 		// answer item requests with R / dismiss with X while a request popup is showing
 		if (mc.currentScreen == null && mc.getWindow() != null) {
 			long win = mc.getWindow().getHandle();
-			boolean r = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_R) == GLFW.GLFW_PRESS;
-			boolean x = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_X) == GLFW.GLFW_PRESS;
+			boolean rDown = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_R) == GLFW.GLFW_PRESS;
+			boolean xDown = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_X) == GLFW.GLFW_PRESS;
+			// only the moment the key goes down counts, so holding R doesn't answer every request
+			boolean r = rDown && !prevR, x = xDown && !prevX;
+			prevR = rDown;
+			prevX = xDown;
+			if (!r && !x) return;
 			for (TeamStore.Toast t : TeamStore.get().toasts) {
 				if (t.request == null || t.request.dismissed) continue;
 				if (r) Events.onMyWay(t.request);

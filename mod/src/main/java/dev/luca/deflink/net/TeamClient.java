@@ -32,7 +32,7 @@ public final class TeamClient {
 
 	private final ConcurrentLinkedQueue<JsonObject> inbound = new ConcurrentLinkedQueue<>();
 	private volatile Socket socket;
-	private volatile DataOutputStream out;
+	private volatile Outbox outbox;
 	private volatile Status status = Status.OFF;
 	private volatile String detail = "";
 	private volatile String connectedTo = "";
@@ -77,14 +77,11 @@ public final class TeamClient {
 		if (s != null) try { s.close(); } catch (Exception ignored) {}
 	}
 
+	/** Queue a message for the host. Never blocks the game; dropped when not connected. */
 	public void send(JsonObject m) {
-		DataOutputStream o = out;
+		Outbox o = outbox;
 		if (o == null || status != Status.ONLINE) return;
-		try {
-			Wire.write(o, m);
-		} catch (Exception e) {
-			closeSocket();
-		}
+		o.send(m);
 	}
 
 	/** Called every client tick on the game thread. */
@@ -131,8 +128,11 @@ public final class TeamClient {
 				} catch (Exception e) {
 					DeflinkClient.LOGGER.debug("Team connection to {} failed: {}", addr, e.toString());
 				} finally {
+					Outbox ob = outbox;
+					if (ob != null) ob.close();
+					closeSocket();
 					socket = null;
-					out = null;
+					outbox = null;
 					connectedTo = "";
 					if (status == Status.ONLINE || status == Status.WAITING_APPROVAL) {
 						inbound.add(Wire.msg("disconnected"));
@@ -164,9 +164,10 @@ public final class TeamClient {
 			port = Integer.parseInt(addr.substring(colon + 1).trim());
 		}
 		Socket s = new Socket();
+		socket = s;
 		s.connect(new InetSocketAddress(host, port), 8000);
 		s.setTcpNoDelay(true);
-		socket = s;
+		s.setSoTimeout(40_000); // the host sends a keepalive every 10s; silence means it's gone
 		DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream()));
 		DataOutputStream o = new DataOutputStream(new BufferedOutputStream(s.getOutputStream()));
 
@@ -184,6 +185,7 @@ public final class TeamClient {
 			JsonObject m = Wire.read(in);
 			String t = Wire.str(m, "t", "");
 			switch (t) {
+				case Wire.KEEPALIVE -> {}
 				case "challenge" -> {
 					try {
 						sessionService().joinServer(uuid, session.getAccessToken(), Wire.str(m, "serverId", ""));
@@ -191,6 +193,8 @@ public final class TeamClient {
 						DeflinkClient.LOGGER.info("Session join failed ({})", e.getMessage());
 					}
 					Wire.write(o, Wire.msg("auth"));
+					// from now on all sending goes through the outbox (it also keeps the line alive)
+					outbox = new Outbox(o, "Deflink team send", this::closeSocket);
 				}
 				case "pending" -> {
 					status = Status.WAITING_APPROVAL;
@@ -198,7 +202,6 @@ public final class TeamClient {
 				}
 				case "denied" -> throw new DeniedException(Wire.str(m, "why", "Not allowed"));
 				case "welcome" -> {
-					out = o;
 					status = Status.ONLINE;
 					detail = "Connected";
 					connectedTo = addr;

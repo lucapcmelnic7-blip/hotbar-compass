@@ -208,7 +208,8 @@ public class Config {
 			try (Reader r = Files.newBufferedReader(file)) {
 				loaded = GSON.fromJson(r, Config.class);
 			} catch (Exception e) {
-				DeflinkClient.LOGGER.warn("Could not read {}, using defaults", file, e);
+				DeflinkClient.LOGGER.warn("Could not read {}, using defaults (a copy of the bad file is kept)", file, e);
+				dev.luca.deflink.util.SafeFiles.quarantine(file);
 			}
 		}
 		instance = loaded != null ? loaded : new Config();
@@ -217,10 +218,7 @@ public class Config {
 
 	public static void save() {
 		try {
-			Files.createDirectories(configFile().getParent());
-			try (Writer w = Files.newBufferedWriter(configFile())) {
-				GSON.toJson(get(), w);
-			}
+			dev.luca.deflink.util.SafeFiles.writeString(configFile(), GSON.toJson(get()));
 		} catch (Exception e) {
 			DeflinkClient.LOGGER.warn("Could not save config", e);
 		}
@@ -244,9 +242,7 @@ public class Config {
 		if (framesPos == null) framesPos = d.framesPos;
 		if (toastPos == null) toastPos = d.toastPos;
 		if (pingListPos == null) pingListPos = d.pingListPos;
-		for (Alert a : new Alert[]{alertLowHp, alertTotemPop, alertNoTotems, alertArmor, alertDied, alertEnemyPing, alertRequest, alertMessage}) {
-			if (a == null) { alertLowHp = alertLowHp == null ? d.alertLowHp : alertLowHp; }
-		}
+		if (alertLowHp == null) alertLowHp = d.alertLowHp;
 		if (alertTotemPop == null) alertTotemPop = d.alertTotemPop;
 		if (alertNoTotems == null) alertNoTotems = d.alertNoTotems;
 		if (alertArmor == null) alertArmor = d.alertArmor;
@@ -257,7 +253,33 @@ public class Config {
 		if (teamAddress == null) teamAddress = "";
 		if (inviteCode == null) inviteCode = "";
 		if (publicAddress == null) publicAddress = "";
+		if (teamName == null) teamName = "";
+		if (hostPort < 1 || hostPort > 65535) hostPort = d.hostPort;
+		backupAddresses.removeIf(a -> a == null || a.isBlank());
+		hideFrom.values().removeIf(l -> l == null);
+		wheel.replaceAll(w -> w == null ? "" : w);
+		compassScale = clamp(compassScale, 0.25f, 4f);
+		compassOpacity = clamp(compassOpacity, 0.05f, 1f);
+		markSize = clamp(markSize, 0.25f, 4f);
+		cardSize = clamp(cardSize, 0.25f, 4f);
+		cardBackground = clamp(cardBackground, 0f, 1f);
+		framesBackground = clamp(framesBackground, 0f, 1f);
+		shieldScale = clamp(shieldScale, 0.1f, 3f);
+		shieldTransparency = clamp(shieldTransparency, 0f, 1f);
+		alertVolume = clamp(alertVolume, 0f, 2f);
+		customSoundVolume = clamp(customSoundVolume, 0f, 2f);
+		micVolume = clamp(micVolume, 0f, 4f);
+		voiceVolume = clamp(voiceVolume, 0f, 4f);
+		pingSeconds = Math.max(1, Math.min(600, pingSeconds));
+		deathBeaconSeconds = Math.max(5, Math.min(3600, deathBeaconSeconds));
+		deadKeepSeconds = Math.max(0, Math.min(3600, deadKeepSeconds));
+		framesMax = Math.max(1, Math.min(20, framesMax));
+		for (HudPos p : new HudPos[]{framesPos, toastPos, pingListPos}) p.scale = clamp(p.scale, 0.25f, 4f);
 		configVersion = 1;
+	}
+
+	private static float clamp(float v, float lo, float hi) {
+		return Float.isNaN(v) ? lo : Math.max(lo, Math.min(hi, v));
 	}
 
 	public static String key(String playerName) {

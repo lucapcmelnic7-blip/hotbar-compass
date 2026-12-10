@@ -50,12 +50,12 @@ public final class MateState {
 		hidden.clear();
 		if (m.has("hidden")) for (JsonElement e : m.getAsJsonArray("hidden")) hidden.add(e.getAsString());
 		if (m.has("hp")) {
-			hp = m.get("hp").getAsFloat();
-			maxHp = m.get("max").getAsFloat();
-			absorption = m.has("abs") ? m.get("abs").getAsFloat() : 0;
+			hp = (float) Math.max(0, Wire.dbl(m, "hp", 20));
+			maxHp = (float) Math.max(1, Wire.dbl(m, "max", 20));
+			absorption = (float) Math.max(0, Wire.dbl(m, "abs", 0));
 			food = Wire.num(m, "food", 20);
 		}
-		dead = m.has("dead") && m.get("dead").getAsBoolean();
+		dead = Wire.bool(m, "dead");
 		if (m.has("armor")) {
 			JsonArray a = m.getAsJsonArray("armor");
 			for (int i = 0; i < 4 && i < a.size(); i++) armor[i] = stack(a.get(i));
@@ -84,7 +84,7 @@ public final class MateState {
 		}
 		if (m.has("inv")) {
 			List<ItemStack> inv = new ArrayList<>(36);
-			for (JsonElement e : m.getAsJsonArray("inv")) inv.add(stack(e));
+			for (JsonElement e : m.getAsJsonArray("inv")) if (inv.size() < 36) inv.add(stack(e));
 			while (inv.size() < 36) inv.add(ItemStack.EMPTY);
 			inventory = inv;
 		} else if (hidden.contains("inventory")) {
@@ -93,7 +93,9 @@ public final class MateState {
 		if (m.has("pos")) {
 			JsonArray p = m.getAsJsonArray("pos");
 			Vec3d np = new Vec3d(p.get(0).getAsDouble(), p.get(1).getAsDouble(), p.get(2).getAsDouble());
-			prevPos = pos == null ? np : pos;
+			// start the glide from where they appear right now, so a late update doesn't snap them back
+			Vec3d shown = smoothPos();
+			prevPos = shown == null || shown.squaredDistanceTo(np) > 400 ? np : shown;
 			pos = np;
 			posTime = receivedAt;
 			yaw = m.has("yaw") ? m.get("yaw").getAsFloat() : 0;
@@ -130,9 +132,11 @@ public final class MateState {
 		Identifier ident = Identifier.tryParse(id);
 		if (ident == null || !Registries.ITEM.containsId(ident)) return ItemStack.EMPTY;
 		Item item = Registries.ITEM.get(ident);
-		ItemStack s = new ItemStack(item, Math.max(1, Wire.num(o, "c", 1)));
+		ItemStack s = new ItemStack(item, Math.max(1, Math.min(99, Wire.num(o, "c", 1))));
 		int dmg = Wire.num(o, "d", 0);
-		if (dmg > 0 && s.isDamageable()) s.setDamage(dmg);
+		if (dmg > 0 && s.isDamageable()) s.setDamage(Math.min(dmg, Math.max(0, s.getMaxDamage() - 1)));
+		// enchanted items shimmer like the real thing
+		if (Wire.num(o, "g", 0) == 1) s.set(net.minecraft.component.DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
 		return s;
 	}
 
@@ -142,6 +146,7 @@ public final class MateState {
 		o.addProperty("i", Registries.ITEM.getId(s.getItem()).toString());
 		if (s.getCount() > 1) o.addProperty("c", s.getCount());
 		if (s.isDamageable() && s.getDamage() > 0) o.addProperty("d", s.getDamage());
+		if (s.hasGlint()) o.addProperty("g", 1);
 		return o;
 	}
 }

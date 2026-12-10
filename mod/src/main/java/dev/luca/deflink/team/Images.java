@@ -89,8 +89,9 @@ public final class Images {
 		if (!id.matches("[0-9a-f-]{36}")) return;
 		try {
 			byte[] png = Base64.getDecoder().decode(Wire.str(m, "png", ""));
-			Files.createDirectories(dir());
-			Files.write(dir().resolve(id + ".png"), png);
+			// only real PNG pictures, and not huge ones
+			if (png.length < 8 || png.length > 8 * 1024 * 1024 || (png[0] & 0xFF) != 0x89 || png[1] != 'P' || png[2] != 'N' || png[3] != 'G') return;
+			dev.luca.deflink.util.SafeFiles.write(dir().resolve(id + ".png"), png);
 		} catch (Exception e) {
 			DeflinkClient.LOGGER.warn("Could not save screenshot", e);
 		}
@@ -101,17 +102,21 @@ public final class Images {
 		if (id == null || !id.matches("[0-9a-f-]{36}")) return null;
 		Loaded l = textures.get(id);
 		if (l != null) return l;
+		if (broken.contains(id)) return null;
 		Path f = dir().resolve(id + ".png");
 		if (!Files.exists(f)) return null;
-		try {
-			NativeImage img = NativeImage.read(Files.newInputStream(f));
+		try (var in = Files.newInputStream(f)) {
+			NativeImage img = NativeImage.read(in);
 			Identifier tid = Identifier.of(DeflinkClient.MOD_ID, "shot/" + id);
 			MinecraftClient.getInstance().getTextureManager().registerTexture(tid, new NativeImageBackedTexture(() -> "deflink shot", img));
 			l = new Loaded(tid, img.getWidth(), img.getHeight());
 			textures.put(id, l);
 			return l;
 		} catch (Exception e) {
+			broken.add(id); // don't retry a bad file every frame
 			return null;
 		}
 	}
+
+	private static final java.util.Set<String> broken = ConcurrentHashMap.newKeySet();
 }

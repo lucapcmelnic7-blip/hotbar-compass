@@ -81,6 +81,21 @@ public final class TeamStore {
 	public long noticeTime = 0;
 	public String openChat = "team";
 	public final Map<String, JsonObject> chessInbox = new LinkedHashMap<>();
+	/** Channels we asked the host for older messages (so we ask once at a time). */
+	private final java.util.Set<String> historyLoading = new java.util.HashSet<>();
+	/** Channels where the host has nothing older. */
+	private final java.util.Set<String> historyEnd = new java.util.HashSet<>();
+
+	/** Ask the host for messages older than what we have, once at a time. */
+	public void loadOlder(String ch) {
+		if (historyLoading.contains(ch) || historyEnd.contains(ch) || !TeamClient.get().isOnline()) return;
+		List<ChatMsg> list = chats.get(ch);
+		JsonObject m = Wire.msg("history");
+		m.addProperty("ch", ch);
+		if (list != null && !list.isEmpty()) m.addProperty("before", list.get(0).time);
+		historyLoading.add(ch);
+		TeamClient.get().send(m);
+	}
 
 	private TeamStore() {}
 
@@ -128,6 +143,9 @@ public final class TeamStore {
 				readMembers(m);
 				chats.clear();
 				unread.clear();
+				historyLoading.clear();
+				historyEnd.clear();
+				stats.clear();
 				for (JsonElement e : m.getAsJsonArray("history")) addChat(e.getAsJsonObject(), false);
 				if (m.has("marks")) for (JsonElement e : m.getAsJsonArray("marks")) applyMark(e.getAsJsonObject());
 				if (m.has("stats")) for (Map.Entry<String, JsonElement> e : m.getAsJsonObject("stats").entrySet()) stats.put(e.getKey(), e.getValue().getAsJsonObject());
@@ -151,7 +169,7 @@ public final class TeamStore {
 			case "presence" -> {
 				String u = Wire.str(m, "uuid", "");
 				Member mem = members.get(u);
-				boolean on = m.get("online").getAsBoolean();
+				boolean on = Wire.bool(m, "online");
 				if (mem != null) mem.online = on;
 				if (!on) {
 					MateState ms = mates.get(u);
@@ -160,7 +178,9 @@ public final class TeamStore {
 			}
 			case "disconnected" -> {
 				for (Member mem : members.values()) mem.online = false;
+				for (MateState ms : mates.values()) ms.offline = true;
 				pendingList.clear();
+				historyLoading.clear();
 			}
 			case "pending_list" -> {
 				pendingList.clear();
@@ -179,10 +199,17 @@ public final class TeamStore {
 			case "chat" -> addChat(m, true);
 			case "history" -> {
 				String ch = Wire.str(m, "ch", "team");
+				historyLoading.remove(ch);
 				List<ChatMsg> list = chats.computeIfAbsent(ch, k -> new ArrayList<>());
-				List<ChatMsg> older = new ArrayList<>();
-				for (JsonElement e : m.getAsJsonArray("messages")) older.add(parse(e.getAsJsonObject()));
-				list.addAll(0, older);
+				java.util.Set<String> have = new java.util.HashSet<>();
+				for (ChatMsg c : list) have.add(c.id);
+				int added = 0;
+				for (JsonElement e : m.getAsJsonArray("messages")) {
+					ChatMsg c = parse(e.getAsJsonObject());
+					if (have.add(c.id)) { list.add(c); added++; }
+				}
+				list.sort(java.util.Comparator.comparingLong(c -> c.time));
+				if (added == 0) historyEnd.add(ch); // nothing older on the host
 			}
 			case "event" -> Events.handle(m);
 			case "chess" -> Chess.receive(m);

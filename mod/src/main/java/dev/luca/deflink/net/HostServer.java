@@ -8,11 +8,13 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.luca.deflink.DeflinkClient;
 import dev.luca.deflink.config.Config;
+import dev.luca.deflink.util.SafeFiles;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.net.BindException;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -27,6 +29,7 @@ import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,11 +39,15 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /**
  * The team server that runs inside the host's (or a backup admin's) Minecraft.
  * Teammates connect over TCP (through a playit.gg tunnel). Everything it knows is
  * saved in config/deflink/team/.
+ *
+ * Threading: each connection has a reader thread and a writer ({@link Outbox}). All team state
+ * is only touched on one "host" thread, so nothing can be changed by two people at once.
  */
 public final class HostServer {
 	public enum Role { HOST, ADMIN, MEMBER }
@@ -67,7 +74,11 @@ public final class HostServer {
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final int HISTORY_MAX = 5000;
-	private static HostServer running;
+	private static final int MAX_CHAT_CHARS = 2000;
+	private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
+	private static final Pattern UUID32 = Pattern.compile("[0-9a-fA-F]{32}");
+	private static final Set<String> CHAT_KINDS = Set.of("text", "image", "request", "wheel");
+	private static volatile HostServer running;
 
 	private final Path dir;
 	private final int port;
@@ -77,14 +88,15 @@ public final class HostServer {
 	private final Map<String, Conn> online = new ConcurrentHashMap<>();
 	private final Map<String, Conn> pending = new ConcurrentHashMap<>();
 	private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
-	private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(r -> {
-		Thread t = new Thread(r, "Deflink host timer");
+	/** The one thread that owns all team state. */
+	private final ScheduledExecutorService host = Executors.newSingleThreadScheduledExecutor(r -> {
+		Thread t = new Thread(r, "Deflink host");
 		t.setDaemon(true);
 		return t;
 	});
 	private ServerSocket server;
 	private volatile boolean stopping;
-	private volatile boolean dirty;
+	private boolean dirty;
 	private final SecureRandom rnd = new SecureRandom();
 
 	private HostServer(Path dir, int port, boolean backupMode) {
@@ -106,21 +118,30 @@ public final class HostServer {
 	/** Start hosting (or take over as backup). The local player becomes owner of a new team. */
 	public static synchronized String start(boolean backup, String ownerUuid, String ownerName) {
 		if (isRunning()) return null;
-		HostServer h = new HostServer(backup ? replicaDir() : teamDir(), Config.get().hostPort, backup);
+		int port = Config.get().hostPort;
+		if (port < 1 || port > 65535) return "Port must be between 1 and 65535";
+		HostServer h = new HostServer(backup ? replicaDir() : teamDir(), port, backup);
 		try {
 			h.load(ownerUuid, ownerName);
+		} catch (Exception e) {
+			DeflinkClient.LOGGER.warn("Could not load team data", e);
+			return "Could not read the saved team data (see log)";
+		}
+		try {
 			h.server = new ServerSocket();
 			h.server.setReuseAddress(true);
 			h.server.bind(new InetSocketAddress(h.port));
+		} catch (BindException e) {
+			return "Port " + port + " is already used by another program";
 		} catch (Exception e) {
 			DeflinkClient.LOGGER.warn("Could not start team host", e);
-			return "Port " + Config.get().hostPort + " is busy or blocked";
+			return "Could not open port " + port + ": " + e.getMessage();
 		}
 		running = h;
-		Thread t = new Thread(h::acceptLoop, "Deflink host");
+		Thread t = new Thread(h::acceptLoop, "Deflink host accept");
 		t.setDaemon(true);
 		t.start();
-		h.timer.scheduleAtFixedRate(h::flush, 5, 5, TimeUnit.SECONDS);
+		h.host.scheduleWithFixedDelay(h::flush, 5, 5, TimeUnit.SECONDS);
 		DeflinkClient.LOGGER.info("Team host started on port {} (backup={})", h.port, backup);
 		return null;
 	}
@@ -129,12 +150,35 @@ public final class HostServer {
 		HostServer h = running;
 		if (h == null) return;
 		h.stopping = true;
-		h.flush();
-		try { h.server.close(); } catch (Exception ignored) {}
-		for (Conn c : h.online.values()) c.close();
-		for (Conn c : h.pending.values()) c.close();
-		h.timer.shutdownNow();
 		running = null;
+		try { h.server.close(); } catch (Exception ignored) {}
+		try {
+			// save and say goodbye on the host thread, but don't wait forever
+			h.host.submit(() -> {
+				h.flush();
+				for (Conn c : h.online.values()) c.close();
+				for (Conn c : h.pending.values()) c.close();
+			}).get(3, TimeUnit.SECONDS);
+		} catch (Exception e) {
+			DeflinkClient.LOGGER.warn("Team host didn't stop cleanly", e);
+		}
+		h.host.shutdownNow();
+	}
+
+	/** Run on the host thread; a bad message can never take the host down. */
+	private void exec(Runnable r) {
+		if (host.isShutdown()) return;
+		try {
+			host.execute(() -> {
+				try {
+					r.run();
+				} catch (Exception e) {
+					DeflinkClient.LOGGER.warn("Team host error", e);
+				}
+			});
+		} catch (Exception ignored) {
+			// shutting down
+		}
 	}
 
 	// ------------------------------------------------------------------ storage
@@ -142,9 +186,18 @@ public final class HostServer {
 	private void load(String ownerUuid, String ownerName) throws Exception {
 		Files.createDirectories(dir);
 		Path tf = dir.resolve("team.json");
-		if (Files.exists(tf)) data = GSON.fromJson(Files.readString(tf), TeamData.class);
+		if (Files.exists(tf)) {
+			try {
+				data = GSON.fromJson(Files.readString(tf), TeamData.class);
+			} catch (Exception e) {
+				DeflinkClient.LOGGER.warn("team.json is damaged, keeping a copy and starting fresh", e);
+				SafeFiles.quarantine(tf);
+				data = null;
+			}
+		}
 		if (data == null) data = new TeamData();
 		if (data.members == null) data.members = new LinkedHashMap<>();
+		data.members.values().removeIf(m -> m == null || m.uuid == null || m.role == null);
 		if (data.backups == null) data.backups = new LinkedHashMap<>();
 		if (data.marks == null) data.marks = new JsonArray();
 		if (data.stats == null) data.stats = new JsonObject();
@@ -156,22 +209,32 @@ public final class HostServer {
 		if (data.code == null || data.code.isEmpty()) data.code = newCode();
 		Path hf = dir.resolve("history.json");
 		if (Files.exists(hf)) {
-			JsonArray arr = JsonParser.parseString(Files.readString(hf)).getAsJsonArray();
-			for (JsonElement e : arr) history.add(e.getAsJsonObject());
+			try {
+				JsonArray arr = JsonParser.parseString(Files.readString(hf)).getAsJsonArray();
+				for (JsonElement e : arr) if (e.isJsonObject() && validHistory(e.getAsJsonObject())) history.add(e.getAsJsonObject());
+			} catch (Exception e) {
+				DeflinkClient.LOGGER.warn("history.json is damaged, keeping a copy and starting fresh", e);
+				SafeFiles.quarantine(hf);
+				history.clear();
+			}
 		}
 		dirty = true;
 	}
 
-	private synchronized void flush() {
+	private static boolean validHistory(JsonObject h) {
+		return !Wire.str(h, "id", "").isEmpty() && Wire.lng(h, "time", -1) > 0;
+	}
+
+	private void flush() {
 		if (!dirty) return;
 		dirty = false;
 		try {
-			Files.createDirectories(dir);
-			Files.writeString(dir.resolve("team.json"), GSON.toJson(data));
+			SafeFiles.writeString(dir.resolve("team.json"), GSON.toJson(data));
 			JsonArray arr = new JsonArray();
 			for (JsonObject m : history) arr.add(m);
-			Files.writeString(dir.resolve("history.json"), arr.toString());
+			SafeFiles.writeString(dir.resolve("history.json"), arr.toString());
 		} catch (Exception e) {
+			dirty = true;
 			DeflinkClient.LOGGER.warn("Could not save team data", e);
 		}
 	}
@@ -180,9 +243,8 @@ public final class HostServer {
 	public static void saveReplica(JsonObject team, JsonArray hist) {
 		try {
 			Path d = replicaDir();
-			Files.createDirectories(d);
-			Files.writeString(d.resolve("team.json"), team.toString());
-			Files.writeString(d.resolve("history.json"), hist.toString());
+			SafeFiles.writeString(d.resolve("team.json"), team.toString());
+			SafeFiles.writeString(d.resolve("history.json"), hist.toString());
 		} catch (Exception e) {
 			DeflinkClient.LOGGER.warn("Could not save backup copy", e);
 		}
@@ -201,8 +263,9 @@ public final class HostServer {
 		while (!stopping) {
 			try {
 				Socket s = server.accept();
+				if (online.size() + pending.size() > 64) { s.close(); continue; }
 				s.setTcpNoDelay(true);
-				s.setSoTimeout(60_000);
+				s.setSoTimeout(30_000);
 				Conn c = new Conn(s);
 				Thread t = new Thread(c::run, "Deflink host conn");
 				t.setDaemon(true);
@@ -215,116 +278,164 @@ public final class HostServer {
 
 	private final class Conn {
 		final Socket socket;
-		DataOutputStream out;
-		String uuid, name, serverId;
-		boolean authed;
+		Outbox outbox;
+		String uuid, name, serverId, code;
+		volatile boolean authed;
+		volatile boolean closed;
+		/** Told why they can't join; the line is hung up a moment later so the reason arrives. */
+		volatile boolean denied;
+		// flood protection: 120 burst, 60 per second
+		double tokens = 120;
+		long lastRefill = System.nanoTime();
 
 		Conn(Socket s) { this.socket = s; }
 
 		void send(JsonObject m) {
-			try {
-				Wire.write(out, m);
-			} catch (Exception e) {
-				close();
-			}
+			Outbox o = outbox;
+			if (o != null) o.send(m);
+		}
+
+		void sendFrame(byte[] f) {
+			Outbox o = outbox;
+			if (o != null) o.sendFrame(f);
 		}
 
 		void close() {
+			closed = true;
+			Outbox o = outbox;
+			if (o != null) o.close();
 			try { socket.close(); } catch (Exception ignored) {}
+		}
+
+		boolean allow() {
+			long now = System.nanoTime();
+			tokens = Math.min(120, tokens + (now - lastRefill) / 1e9 * 60);
+			lastRefill = now;
+			if (tokens < 1) return false;
+			tokens -= 1;
+			return true;
 		}
 
 		void run() {
 			try {
 				DataInputStream in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
-				out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
-				while (!stopping) {
-					JsonObject m = Wire.read(in);
-					handle(this, m);
+				outbox = new Outbox(new DataOutputStream(new BufferedOutputStream(socket.getOutputStream())), "Deflink host send", this::close);
+				while (!stopping && !closed) {
+					JsonObject m = Wire.read(in, authed ? Wire.MAX_FRAME : Wire.MAX_FRAME_UNAUTHED);
+					String t = Wire.str(m, "t", "");
+					if (t.equals(Wire.KEEPALIVE) || t.equals("ping_keepalive")) continue;
+					if (!authed) {
+						if (!preAuth(this, t, m)) break;
+					} else if (allow()) {
+						exec(() -> handle(this, m));
+					}
 				}
 			} catch (Exception e) {
 				if (!Wire.isEof(e)) DeflinkClient.LOGGER.debug("connection closed", e);
 			} finally {
-				close();
-				if (uuid != null) {
-					if (online.get(uuid) == this) {
-						online.remove(uuid);
-						JsonObject p = Wire.msg("presence");
-						p.addProperty("uuid", uuid);
-						p.addProperty("online", false);
-						broadcast(p, null);
-					}
-					if (pending.get(uuid) == this) {
-						pending.remove(uuid);
-						sendPendingToAdmins();
-					}
-				}
+				if (!denied) close();
+				exec(() -> onClosed(this));
 			}
 		}
 	}
 
-	private void handle(Conn c, JsonObject m) throws Exception {
-		String t = Wire.str(m, "t", "");
-		if (!c.authed) {
-			switch (t) {
-				case "hello" -> {
-					if (Wire.num(m, "proto", 0) != Wire.PROTOCOL) {
-						deny(c, "Different Deflink version. Update the mod.");
-						return;
-					}
-					c.name = Wire.str(m, "name", "");
-					c.uuid = Wire.str(m, "uuid", "").replace("-", "");
-					m.addProperty("code", Wire.str(m, "code", ""));
-					c.serverId = Long.toHexString(rnd.nextLong()) + Long.toHexString(rnd.nextLong());
-					JsonObject ch = Wire.msg("challenge");
-					ch.addProperty("serverId", c.serverId);
-					ch.addProperty("code", Wire.str(m, "code", ""));
-					c.send(ch);
-					c.socket.setSoTimeout(30_000);
-					pendingCode.put(c, Wire.str(m, "code", ""));
+	/** Login steps; runs on the connection's own thread (the account check can be slow). Returns false to hang up. */
+	private boolean preAuth(Conn c, String t, JsonObject m) throws Exception {
+		switch (t) {
+			case "hello" -> {
+				if (Wire.num(m, "proto", 0) != Wire.PROTOCOL) {
+					deny(c, "Different Deflink version than the host. Everyone needs the same version.");
+					return false;
 				}
-				case "auth" -> {
-					if (c.uuid == null || !verify(c.name, c.serverId, c.uuid)) {
-						deny(c, "Minecraft account check failed");
-						return;
-					}
-					c.socket.setSoTimeout(0);
-					String code = pendingCode.remove(c);
-					Member mem = data.members.get(c.uuid);
-					if (mem != null) {
-						mem.name = c.name;
-						admit(c, mem);
-					} else if (!backupMode && code != null && code.equalsIgnoreCase(data.code)) {
-						pending.put(c.uuid, c);
-						c.send(Wire.msg("pending"));
-						sendPendingToAdmins();
-					} else {
-						deny(c, code == null || code.isEmpty() ? "You are not on this team" : "Wrong invite code");
-					}
+				String name = Wire.str(m, "name", "");
+				String uuid = Wire.str(m, "uuid", "").replace("-", "").toLowerCase();
+				if (!NAME.matcher(name).matches() || !UUID32.matcher(uuid).matches()) {
+					deny(c, "Bad login");
+					return false;
 				}
-				default -> deny(c, "Log in first");
+				c.name = name;
+				c.uuid = uuid;
+				c.code = Wire.str(m, "code", "").trim();
+				c.serverId = Long.toHexString(rnd.nextLong()) + Long.toHexString(rnd.nextLong());
+				JsonObject ch = Wire.msg("challenge");
+				ch.addProperty("serverId", c.serverId);
+				c.send(ch);
+				return true;
 			}
-			return;
+			case "auth" -> {
+				if (c.uuid == null) { deny(c, "Log in first"); return false; }
+				boolean ok = verify(c.name, c.serverId, c.uuid);
+				c.socket.setSoTimeout(40_000); // the other side sends a keepalive every 10s
+				exec(() -> finishAuth(c, ok));
+				return true;
+			}
+			default -> {
+				deny(c, "Log in first");
+				return false;
+			}
 		}
+	}
+
+	private void finishAuth(Conn c, boolean verified) {
+		if (c.closed) return;
+		if (!verified) { deny(c, "Minecraft account check failed"); return; }
+		Member mem = data.members.get(c.uuid);
+		if (mem != null) {
+			mem.name = c.name;
+			admit(c, mem);
+		} else if (!backupMode && !c.code.isEmpty() && c.code.equalsIgnoreCase(data.code)) {
+			Conn old = pending.put(c.uuid, c);
+			if (old != null && old != c) old.close();
+			c.send(Wire.msg("pending"));
+			sendPendingToAdmins();
+		} else {
+			deny(c, c.code.isEmpty() ? "You are not on this team. Ask for the invite code." : "Wrong invite code");
+		}
+	}
+
+	private void onClosed(Conn c) {
+		if (c.uuid == null) return;
+		if (online.get(c.uuid) == c) {
+			online.remove(c.uuid);
+			JsonObject p = Wire.msg("presence");
+			p.addProperty("uuid", c.uuid);
+			p.addProperty("online", false);
+			broadcast(p, null);
+		}
+		if (pending.get(c.uuid) == c) {
+			pending.remove(c.uuid);
+			sendPendingToAdmins();
+		}
+	}
+
+	private void handle(Conn c, JsonObject m) {
+		if (c.closed || online.get(c.uuid) != c) return;
 		Member me = data.members.get(c.uuid);
 		if (me == null) { c.close(); return; }
+		String t = Wire.str(m, "t", "");
 		switch (t) {
-			case "ping_keepalive" -> {}
 			case "state", "voice", "typing" -> {
 				m.addProperty("from", c.uuid);
 				String to = Wire.str(m, "to", null);
 				if (to != null) sendTo(to, m); else broadcast(m, c.uuid);
 			}
 			case "chat" -> {
+				String text = Wire.str(m, "text", "").trim();
+				String kind = Wire.str(m, "kind", "text");
+				if (!CHAT_KINDS.contains(kind)) return;
+				if (text.isEmpty() && kind.equals("text")) return;
+				if (text.length() > MAX_CHAT_CHARS) text = text.substring(0, MAX_CHAT_CHARS);
+				if (m.toString().length() > 16_000) return; // chat lines are small; pictures go separately
+				String ch = Wire.str(m, "ch", "team");
+				if (!ch.equals("team") && !data.members.containsKey(ch)) return;
+				m.addProperty("text", text);
 				m.addProperty("from", c.uuid);
 				m.addProperty("name", c.name);
 				m.addProperty("id", UUID.randomUUID().toString());
 				m.addProperty("time", System.currentTimeMillis());
-				synchronized (this) {
-					history.add(m);
-					while (history.size() > HISTORY_MAX) history.remove(0);
-					dirty = true;
-				}
-				String ch = Wire.str(m, "ch", "team");
+				history.add(m);
+				while (history.size() > HISTORY_MAX) history.remove(0);
+				dirty = true;
 				if (ch.equals("team")) broadcast(m, null);
 				else { sendTo(ch, m); c.send(m); }
 			}
@@ -337,35 +448,44 @@ public final class HostServer {
 			case "event" -> {
 				m.addProperty("from", c.uuid);
 				m.addProperty("name", c.name);
-				applyEvent(c, m);
+				if (!applyEvent(c, m)) return;
 				broadcast(m, null);
 			}
 			case "merge" -> { // a backup host hands back messages written while we were away
-				if (me.role == Role.MEMBER) return;
-				Set<String> ids = ConcurrentHashMap.newKeySet();
-				synchronized (this) {
-					for (JsonObject h : history) ids.add(Wire.str(h, "id", ""));
-					for (JsonElement e : m.getAsJsonArray("history")) {
-						JsonObject h = e.getAsJsonObject();
-						if (ids.add(Wire.str(h, "id", ""))) history.add(h);
-					}
-					history.sort((a, b) -> Long.compare(a.get("time").getAsLong(), b.get("time").getAsLong()));
+				if (me.role == Role.MEMBER || !m.has("history") || !m.get("history").isJsonArray()) return;
+				Set<String> ids = new HashSet<>();
+				for (JsonObject h : history) ids.add(Wire.str(h, "id", ""));
+				int added = 0;
+				for (JsonElement e : m.getAsJsonArray("history")) {
+					if (!e.isJsonObject()) continue;
+					JsonObject h = e.getAsJsonObject();
+					if (validHistory(h) && ids.add(Wire.str(h, "id", ""))) { history.add(h); added++; }
+				}
+				if (added > 0) {
+					history.sort((a, b) -> Long.compare(Wire.lng(a, "time", 0), Wire.lng(b, "time", 0)));
+					while (history.size() > HISTORY_MAX) history.remove(0);
 					dirty = true;
 				}
 			}
 			case "admin" -> admin(c, me, m);
-			case "history" -> sendHistory(c, Wire.str(m, "ch", "team"), m.has("before") ? m.get("before").getAsLong() : Long.MAX_VALUE);
+			case "history" -> sendHistory(c, Wire.str(m, "ch", "team"), Wire.lng(m, "before", Long.MAX_VALUE));
 			default -> {}
 		}
 	}
 
-	private final Map<Conn, String> pendingCode = new ConcurrentHashMap<>();
-
 	private void deny(Conn c, String why) {
 		JsonObject d = Wire.msg("denied");
 		d.addProperty("why", why);
-		c.send(d);
-		c.close();
+		c.denied = true;
+		c.closed = true;
+		Outbox o = c.outbox;
+		if (o != null) o.send(d);
+		// give the writer a moment to deliver the reason before hanging up
+		try {
+			host.schedule(c::close, 500, TimeUnit.MILLISECONDS);
+		} catch (Exception e) {
+			c.close();
+		}
 	}
 
 	private boolean verify(String name, String serverId, String uuid) {
@@ -410,8 +530,8 @@ public final class HostServer {
 		JsonArray b = new JsonArray();
 		for (String a : data.backups.values()) b.add(a);
 		w.add("backups", b);
-		w.add("marks", data.marks);
-		w.add("stats", data.stats);
+		w.add("marks", data.marks.deepCopy());
+		w.add("stats", data.stats.deepCopy());
 		w.add("history", historyTail("team", Long.MAX_VALUE, 200, mem.uuid));
 		return w;
 	}
@@ -433,20 +553,23 @@ public final class HostServer {
 		JsonObject s = Wire.msg("sync");
 		s.add("team", GSON.toJsonTree(data));
 		JsonArray h = new JsonArray();
-		synchronized (this) { for (JsonObject m : history) h.add(m); }
+		for (JsonObject m : history) h.add(m);
 		s.add("history", h);
 		return s;
 	}
 
-	private synchronized JsonArray historyTail(String ch, long before, int max, String viewer) {
+	private JsonArray historyTail(String ch, long before, int max, String viewer) {
 		List<JsonObject> pick = new ArrayList<>();
 		for (int i = history.size() - 1; i >= 0 && pick.size() < max; i--) {
 			JsonObject m = history.get(i);
-			long time = m.get("time").getAsLong();
+			long time = Wire.lng(m, "time", 0);
 			if (time >= before) continue;
 			String mch = Wire.str(m, "ch", "team");
-			boolean visible = mch.equals("team") ? ch.equals("team")
-					: (!ch.equals("team") && (viewer.equals(Wire.str(m, "from", "")) || viewer.equals(mch)));
+			String from = Wire.str(m, "from", "");
+			boolean visible;
+			if (mch.equals("team")) visible = ch.equals("team");
+			else visible = !ch.equals("team")
+					&& ((viewer.equals(from) && ch.equals(mch)) || (viewer.equals(mch) && ch.equals(from)));
 			if (visible) pick.add(0, m);
 		}
 		JsonArray a = new JsonArray();
@@ -457,7 +580,7 @@ public final class HostServer {
 	private void sendHistory(Conn c, String ch, long before) {
 		JsonObject r = Wire.msg("history");
 		r.addProperty("ch", ch);
-		r.add("messages", historyTail(ch, before, 200, c.uuid));
+		r.add("messages", historyTail(ch, before, 100, c.uuid));
 		c.send(r);
 	}
 
@@ -484,12 +607,14 @@ public final class HostServer {
 		switch (op) {
 			case "approve" -> {
 				Conn p = pending.remove(target);
-				if (p != null) {
+				if (p != null && !p.closed) {
 					Member nm = new Member(p.uuid, p.name, Role.MEMBER);
 					data.members.put(p.uuid, nm);
 					dirty = true;
 					admit(p, nm);
 					membersChanged();
+				} else {
+					sendPendingToAdmins();
 				}
 			}
 			case "deny" -> {
@@ -514,7 +639,13 @@ public final class HostServer {
 				data.backups.remove(target);
 				dirty = true;
 				Conn tc = online.remove(target);
-				if (tc != null) deny(tc, "You were removed from the team");
+				if (tc != null) {
+					deny(tc, "You were removed from the team");
+					JsonObject p = Wire.msg("presence");
+					p.addProperty("uuid", target);
+					p.addProperty("online", false);
+					broadcast(p, null);
+				}
 				membersChanged();
 			}
 			case "newcode" -> {
@@ -528,6 +659,7 @@ public final class HostServer {
 			}
 			case "backup" -> { // an admin tells us their public address so others can fall back to them
 				String addr = Wire.str(m, "address", "").trim();
+				if (addr.length() > 120) return;
 				if (addr.isEmpty()) data.backups.remove(c.uuid); else data.backups.put(c.uuid, addr);
 				dirty = true;
 				membersChanged();
@@ -543,21 +675,27 @@ public final class HostServer {
 		JsonArray b = new JsonArray();
 		for (String a : data.backups.values()) b.add(a);
 		u.add("backups", b);
+		JsonObject sync = null;
 		for (Conn c : online.values()) {
 			Member m = data.members.get(c.uuid);
 			JsonObject copy = u.deepCopy();
 			if (m != null && m.role != Role.MEMBER) copy.addProperty("code", data.code);
 			if (m != null) copy.addProperty("role", m.role.name());
 			c.send(copy);
-			if (m != null && m.role != Role.MEMBER) c.send(syncMsg());
+			if (m != null && m.role != Role.MEMBER) {
+				if (sync == null) sync = syncMsg();
+				c.send(sync);
+			}
 		}
 	}
 
-	private void applyEvent(Conn c, JsonObject m) {
+	/** Updates saved marks/stats. Returns false for events that shouldn't be passed on. */
+	private boolean applyEvent(Conn c, JsonObject m) {
 		String kind = Wire.str(m, "kind", "");
 		switch (kind) {
 			case "mark" -> {
 				String name = Wire.str(m, "target", "");
+				if (!NAME.matcher(name).matches()) return false;
 				JsonArray keep = new JsonArray();
 				for (JsonElement e : data.marks) if (!Wire.str(e.getAsJsonObject(), "target", "").equalsIgnoreCase(name)) keep.add(e);
 				if (!m.has("remove")) {
@@ -567,25 +705,34 @@ public final class HostServer {
 					mk.addProperty("by", c.name);
 					keep.add(mk);
 				}
+				while (keep.size() > 200) keep.remove(0);
 				data.marks = keep;
 				dirty = true;
 			}
 			case "stat" -> {
 				String what = Wire.str(m, "stat", "");
-				if (!what.matches("kills|deaths|pops")) return;
+				if (!what.matches("kills|deaths|pops")) return false;
 				JsonObject s = data.stats.has(c.uuid) ? data.stats.getAsJsonObject(c.uuid) : new JsonObject();
 				s.addProperty(what, Wire.num(s, what, 0) + 1);
 				data.stats.add(c.uuid, s);
-				m.add("stats", s);
+				m.add("stats", s.deepCopy());
 				dirty = true;
 			}
-			default -> {}
+			case "ping", "death", "pop", "onway" -> {}
+			default -> { return false; }
 		}
+		return true;
 	}
 
 	private void broadcast(JsonObject m, String exceptUuid) {
+		byte[] frame;
+		try {
+			frame = Wire.encode(m);
+		} catch (Exception e) {
+			return;
+		}
 		for (Map.Entry<String, Conn> e : online.entrySet()) {
-			if (!e.getKey().equals(exceptUuid)) e.getValue().send(m);
+			if (!e.getKey().equals(exceptUuid)) e.getValue().sendFrame(frame);
 		}
 	}
 

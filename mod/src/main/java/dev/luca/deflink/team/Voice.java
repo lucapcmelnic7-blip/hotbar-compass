@@ -39,46 +39,71 @@ public final class Voice {
 		else if (!want && talking) talking = false;
 		long now = System.currentTimeMillis();
 		speaking.values().removeIf(t -> now - t > 400);
+		// close speakers of people who stopped talking a while ago (frees the audio device)
+		lastHeard.entrySet().removeIf(e -> {
+			if (now - e.getValue() < 30_000) return false;
+			SourceDataLine l = speakers.remove(e.getKey());
+			if (l != null) try { l.close(); } catch (Exception ignored) {}
+			return true;
+		});
 	}
 
-	private static void startTalking() {
+	private static final Map<String, Long> lastHeard = new ConcurrentHashMap<>();
+
+	private static synchronized void startTalking() {
+		// still finishing the last push-to-talk: let it end first
+		if (micThread != null && micThread.isAlive()) return;
 		try {
-			if (mic == null) {
-				mic = AudioSystem.getTargetDataLine(FORMAT);
-				mic.open(FORMAT, CHUNK * 8);
-			}
+			// the microphone is opened only while you hold the key, so the system mic light
+			// is off the rest of the time
+			mic = AudioSystem.getTargetDataLine(FORMAT);
+			mic.open(FORMAT, CHUNK * 8);
 			mic.start();
-			mic.flush();
 			talking = true;
 			error = "";
-			micThread = new Thread(Voice::capture, "Deflink mic");
+			TargetDataLine line = mic;
+			micThread = new Thread(() -> capture(line), "Deflink mic");
 			micThread.setDaemon(true);
 			micThread.start();
 		} catch (Exception e) {
 			error = "No microphone found";
 			DeflinkClient.LOGGER.warn("Microphone unavailable", e);
+			if (mic != null) try { mic.close(); } catch (Exception ignored) {}
+			mic = null;
 		}
 	}
 
-	private static void capture() {
+	private static void capture(TargetDataLine line) {
 		byte[] buf = new byte[CHUNK];
-		while (talking) {
-			int n = mic.read(buf, 0, buf.length);
-			if (n <= 0) continue;
-			float gain = Config.get().micVolume;
-			if (gain != 1f) scale(buf, n, gain);
-			JsonObject m = Wire.msg("voice");
-			if (!"team".equals(to)) m.addProperty("to", to);
-			m.addProperty("pcm", Base64.getEncoder().encodeToString(java.util.Arrays.copyOf(buf, n)));
-			TeamClient.get().send(m);
+		try {
+			while (talking) {
+				int n = line.read(buf, 0, buf.length);
+				if (n <= 0) continue;
+				float gain = Config.get().micVolume;
+				if (gain != 1f) scale(buf, n, gain);
+				JsonObject m = Wire.msg("voice");
+				if (!"team".equals(to)) m.addProperty("to", to);
+				m.addProperty("pcm", Base64.getEncoder().encodeToString(java.util.Arrays.copyOf(buf, n)));
+				TeamClient.get().send(m);
+			}
+		} catch (Exception e) {
+			DeflinkClient.LOGGER.warn("Microphone stopped", e);
+		} finally {
+			try { line.stop(); } catch (Exception ignored) {}
+			try { line.close(); } catch (Exception ignored) {}
+			synchronized (Voice.class) { if (mic == line) mic = null; }
 		}
-		try { mic.stop(); } catch (Exception ignored) {}
 	}
 
 	static void receive(JsonObject m) {
 		String from = Wire.str(m, "from", "");
+		if (from.isEmpty()) return;
 		byte[] pcm = Base64.getDecoder().decode(Wire.str(m, "pcm", ""));
-		speaking.put(from, System.currentTimeMillis());
+		if (pcm.length == 0 || pcm.length > 16_000) return;
+		long now = System.currentTimeMillis();
+		speaking.put(from, now);
+		lastHeard.put(from, now);
+		if (Config.get().voiceVolume <= 0f) return;
 		float gain = Config.get().voiceVolume;
 		if (gain != 1f) scale(pcm, pcm.length, gain);
 		SourceDataLine line = speakers.computeIfAbsent(from, k -> {
@@ -93,7 +118,8 @@ public final class Voice {
 			}
 		});
 		if (line == null) return;
-		if (line.available() >= pcm.length) line.write(pcm, 0, pcm.length); // never block the game thread
+		int even = pcm.length & ~1; // whole 16-bit samples only
+		if (line.available() >= even) line.write(pcm, 0, even); // never block the game thread
 	}
 
 	private static void scale(byte[] b, int n, float g) {
@@ -107,7 +133,8 @@ public final class Voice {
 
 	public static void stop() {
 		talking = false;
-		if (mic != null) try { mic.close(); } catch (Exception ignored) {}
+		TargetDataLine m = mic;
+		if (m != null) try { m.close(); } catch (Exception ignored) {}
 		for (SourceDataLine l : speakers.values()) try { l.close(); } catch (Exception ignored) {}
 		speakers.clear();
 	}
