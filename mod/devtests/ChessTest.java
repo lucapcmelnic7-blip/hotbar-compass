@@ -21,11 +21,27 @@ public class ChessTest {
     Chess.newGame("x","X",true,5); Chess.move(52,20,false); check("illegal ignored", Chess.game.moves.size(),0);
     // insufficient material
     Chess.Game ins=fen("8/8/8/4k3/8/8/4K3/7N w - -"); check("insufficient", Chess.insufficient(ins)?1:0,1);
-    long t=System.nanoTime(); Chess.newGame("bot","Bot",true,10); Chess.move(52,36,true); Chess.botMove(); System.out.println("bot reply in "+(System.nanoTime()-t)/1000000+"ms: "+Chess.game.moves);
-    // mid-game speed + bot takes a free queen
-    Chess.game=fen("r1b1kbnr/pppp1ppp/2n5/4p3/3qP3/5N2/PPPP1PPP/RNBQKB1R w KQkq -"); Chess.game.opponent="bot"; Chess.game.iAmWhite=false;
-    long t2=System.nanoTime(); Chess.botMove(); System.out.println("mid bot in "+(System.nanoTime()-t2)/1000000+"ms: "+Chess.game.moves);
-    if(!Chess.game.moves.get(0).equals("Nxd4")) { System.out.println("FAIL bot missed free queen"); fails++; }
+    // every bot level finds a free queen most of the time (weak ones blunder sometimes), strong ones always
+    String pos="r1b1kbnr/pppp1ppp/2n5/4p3/3qP3/5N2/PPPP1PPP/RNBQKB1R w KQkq -";
+    for (int elo : new int[]{400,800,1200,1600,2000}) {
+      int found=0; long worst=0;
+      int tries = elo>=1600 ? 3 : 20;
+      for (int i=0;i<tries;i++) {
+        Chess.Game gq=fen(pos);
+        long t=System.nanoTime(); int bm=Chess.think(gq, elo); worst=Math.max(worst,(System.nanoTime()-t)/1000000);
+        if (bm==45*64+35) found++;
+      }
+      System.out.println("bot "+elo+": took the queen "+found+"/"+tries+", slowest "+worst+"ms");
+      if (elo>=1200 && found<tries*0.85) { System.out.println("FAIL bot "+elo+" too weak"); fails++; }
+      if (worst>2500) { System.out.println("FAIL bot "+elo+" too slow"); fails++; }
+    }
+    // premove plays as soon as it's legal
+    Chess.newGame("x","X",true,5); Chess.Game pg=Chess.game;
+    Chess.move(52,36,true);          // e4 (pretend we sent it)
+    pg.preFrom=62; pg.preTo=45;      // premove Nf3
+    Chess.move(12,28,false);         // opponent e5
+    check("premove played", pg.moves.size(), 3);
+    check("history kept", pg.history.size(), 4);
     System.exit(fails==0?0:1);
   }
 }

@@ -20,6 +20,9 @@ final class Outbox {
 
 	private final LinkedBlockingDeque<byte[]> queue = new LinkedBlockingDeque<>();
 	private final AtomicLong queuedBytes = new AtomicLong();
+
+	/** Bytes waiting to be sent (to skip video frames when the line is busy). */
+	public long queued() { return queuedBytes.get(); }
 	private final DataOutputStream out;
 	private final Runnable onFail;
 	private volatile boolean closed;

@@ -52,7 +52,7 @@ import java.util.function.Supplier;
 /** The Deflink menu (J): Chats, Team, Chess, Host, Alerts, Settings. */
 public class DeflinkScreen extends Screen {
 	public enum Tab { CHATS, TEAM, CHESS, HOST, ALERTS, SETTINGS }
-	public enum Page { FRAMES, HUD, COMPASS, MARKS, WHEEL, SHIELD, SOUNDS, PRIVACY, KEYS }
+	public enum Page { FRAMES, ABOVE, HUD, COMPASS, MARKS, WHEEL, SHIELD, SOUNDS, PRIVACY, KEYS }
 
 	private static Tab tab = Tab.CHATS;
 	private static Page page = Page.FRAMES;
@@ -177,6 +177,12 @@ public class DeflinkScreen extends Screen {
 			button(mx + 128, ry, 30, "x" + requestCount, () -> {});
 			button(mx + 162, ry, 20, "+", () -> { requestCount = Math.min(64, requestCount + 1); reopen(); });
 			button(mx + 186, ry, 70, "Ask team", () -> { Events.request(requestItem, requestCount); requestOpen = false; reopen(); });
+			button(mx + 260, ry, Math.max(40, mw - 262), "Browse...", () -> client.setScreen(new ItemPickerScreen(this, (item, n) -> {
+				requestItem = net.minecraft.registry.Registries.ITEM.getId(item).toString();
+				requestCount = n;
+				Events.request(requestItem, n);
+				requestOpen = false;
+			})));
 		}
 	}
 
@@ -193,7 +199,37 @@ public class DeflinkScreen extends Screen {
 	}
 
 	@Override
+	public boolean mouseReleased(Click click) {
+		if (tab == Tab.CHESS && click.button() == 1 && rightFrom >= 0) {
+			int s = squareAt(click.x(), click.y());
+			if (s == rightFrom) { if (!chessMarks.remove(s)) chessMarks.add(s); }
+			else if (s >= 0) {
+				boolean removed = chessArrows.removeIf(a -> a[0] == rightFrom && a[1] == s);
+				if (!removed) chessArrows.add(new int[]{rightFrom, s});
+			}
+			rightFrom = -1;
+			return true;
+		}
+		return super.mouseReleased(click);
+	}
+
+	@Override
+	public void mouseMoved(double mouseX, double mouseY) {
+		if (tab == Tab.CHESS) hoverSq = squareAt(mouseX, mouseY);
+		super.mouseMoved(mouseX, mouseY);
+	}
+
+	@Override
 	public boolean keyPressed(KeyInput key) {
+		if (tab == Tab.CHESS && Chess.game != null && !anyTextFocused()) {
+			switch (key.key()) {
+				case GLFW.GLFW_KEY_LEFT -> { Chess.review(-1); return true; }
+				case GLFW.GLFW_KEY_RIGHT -> { Chess.review(1); return true; }
+				case GLFW.GLFW_KEY_UP -> { Chess.viewPly = 0; return true; }
+				case GLFW.GLFW_KEY_DOWN -> { Chess.viewPly = -1; return true; }
+				default -> {}
+			}
+		}
 		if (input != null && input.isFocused() && (key.key() == GLFW.GLFW_KEY_ENTER || key.key() == GLFW.GLFW_KEY_KP_ENTER)) {
 			sendChat();
 			return true;
@@ -378,7 +414,8 @@ public class DeflinkScreen extends Screen {
 			int bx = px + pw - 8;
 			String uuid = selectedMate;
 			button(bx - 50, top, 50, "Chat", () -> { ts.openChat = uuid; tab = Tab.CHATS; reopen(); });
-			button(bx - 104, top, 50, "Chess", () -> Chess.invite(uuid, 5));
+			button(bx - 104, top, 50, "Chess", () -> Chess.invite(uuid, cfg().chessMinutes));
+			if (ts.members.get(uuid).online) button(bx - 104, top + 20, 104, "Watch screen", () -> client.setScreen(new WatchScreen(this, uuid)));
 			if (ms != null && !ms.server.isEmpty() && !ms.server.equals("Singleplayer")
 					&& !ms.server.equalsIgnoreCase(dev.luca.deflink.team.StateSender.currentServer(client))) {
 				button(bx - 158, top, 50, "Join", () -> Join.server(this, ms.server, ms.name));
@@ -525,9 +562,32 @@ public class DeflinkScreen extends Screen {
 			button(sx, boardY + sq * 8 - 52, sw / 2 - 2, g.drawOffered ? "Accept draw" : "Draw", Chess::offerDraw);
 			button(sx + sw / 2 + 2, boardY + sq * 8 - 52, sw / 2 - 2, "Resign", () -> { Chess.resign(); reopen(); });
 		} else {
-			int y = boardY + 70;
-			button(sx, y, sw, "Play the bot (10 min)", () -> { Chess.newGame("bot", "Bot", true, 10); reopen(); });
-			y += 22;
+			int y = boardY + 40;
+			// bots by strength, two per row
+			int bw2 = (sw - 2) / 2;
+			for (int i = 0; i < Chess.BOTS.length; i++) {
+				Object[] b = Chess.BOTS[i];
+				int elo = (Integer) b[0];
+				String name = (String) b[1];
+				button(sx + (i % 2) * (bw2 + 2), y + (i / 2) * 21, bw2, "   " + name + " " + elo,
+						() -> { Chess.newBot(elo, name, cfg().chessMinutes); reopen(); });
+			}
+			botButtonsY = y;
+			y += 3 * 21 + 2;
+			button(sx, y, bw2, cfg().chessMinutes + " min", () -> {
+				int[] opts = {1, 3, 5, 10, 15, 30};
+				int i = 0;
+				while (i < opts.length && opts[i] <= cfg().chessMinutes) i++;
+				cfg().chessMinutes = opts[i % opts.length];
+				Config.save();
+				reopen();
+			});
+			button(sx + bw2 + 2, y, bw2, cfg().chessClassic ? "Pieces: Classic" : "Pieces: Pixel", () -> {
+				cfg().chessClassic = !cfg().chessClassic;
+				Config.save();
+				reopen();
+			});
+			y += 23;
 			for (var e : new ArrayList<>(Chess.invites.entrySet())) {
 				String u = e.getKey();
 				button(sx, y, sw, "Accept " + ts().nameOf(u) + " (" + e.getValue() + " min)", () -> { Chess.accept(u); reopen(); });
@@ -535,7 +595,7 @@ public class DeflinkScreen extends Screen {
 			}
 			for (TeamStore.Member m : mates()) {
 				if (!m.online || y > py + ph - 30) continue;
-				button(sx, y, sw, "Invite " + m.name + " (5 min)", () -> Chess.invite(m.uuid, 5));
+				button(sx, y, sw, "Invite " + m.name + " (" + cfg().chessMinutes + " min)", () -> Chess.invite(m.uuid, cfg().chessMinutes));
 				y += 22;
 			}
 		}
@@ -560,14 +620,61 @@ public class DeflinkScreen extends Screen {
 			{"#.#.##.#.#", "##########", ".########.", "..######..", "..######..", ".########.", "##########"},
 			{"....##....", "...####...", "....##....", "..######..", "..######..", ".########.", "##########"}};
 
+	private static int botButtonsY;
+	private static final List<int[]> chessArrows = new ArrayList<>();
+	private static final java.util.Set<Integer> chessMarks = new java.util.HashSet<>();
+	private int rightFrom = -1, hoverSq = -1;
+
+	/** Board square under the mouse (real board index), or -1. */
+	private int squareAt(double mx, double my) {
+		if (mx < boardX || my < boardY || mx >= boardX + sq * 8 || my >= boardY + sq * 8) return -1;
+		int c = (int) ((mx - boardX) / sq), r = (int) ((my - boardY) / sq);
+		boolean w = Chess.game == null || Chess.game.iAmWhite;
+		return (w ? r : 7 - r) * 8 + (w ? c : 7 - c);
+	}
+
+	private int[] center(int real, boolean white) {
+		int r = real / 8, c = real % 8;
+		if (!white) { r = 7 - r; c = 7 - c; }
+		return new int[]{boardX + c * sq + sq / 2, boardY + r * sq + sq / 2};
+	}
+
+	/** A thick, see-through arrow from one square to another (like chess.com). */
+	private void arrow(DrawContext ctx, int from, int to, boolean white) {
+		int[] a = center(from, white), b = center(to, white);
+		double dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+		if (len < 1) return;
+		double ux = dx / len, uy = dy / len;
+		int col = 0xE0F0A030;
+		int half = Math.max(2, sq / 9);
+		double head = sq * 0.45;
+		// shaft: short overlapping squares along the line
+		for (double t = sq * 0.25; t < len - head + 1; t += 0.7) {
+			for (double s2 = -half; s2 <= half; s2 += 0.7) {
+				int x = (int) Math.round(a[0] + ux * t - uy * s2), y = (int) Math.round(a[1] + uy * t + ux * s2);
+				ctx.fill(x, y, x + 1, y + 1, col);
+			}
+		}
+		// head: a filled triangle, row by row
+		for (double t = 0; t < head; t += 0.7) {
+			double w = (head - t) * 0.75;
+			double cx = b[0] - ux * t, cy = b[1] - uy * t;
+			for (double s2 = -w; s2 <= w; s2 += 0.7) {
+				int x = (int) Math.round(cx - uy * s2), y = (int) Math.round(cy + ux * s2);
+				ctx.fill(x, y, x + 1, y + 1, col);
+			}
+		}
+	}
+
 	private void renderChess(DrawContext ctx) {
 		Chess.tickClock();
-		Chess.Game g = Chess.game;
+		Chess.Game live = Chess.game;
+		Chess.Game g = Chess.shown();
 		Identifier light = Identifier.ofVanilla("textures/block/birch_planks.png");
 		Identifier dark = Identifier.ofVanilla("textures/block/dark_oak_planks.png");
 		ctx.fill(boardX - 3, boardY - 3, boardX + sq * 8 + 3, boardY + sq * 8 + 3, 0xFF000000);
 		ctx.fill(boardX - 2, boardY - 2, boardX + sq * 8 + 2, boardY + sq * 8 + 2, 0xFF5A4028);
-		List<Integer> legal = g != null && Chess.selected >= 0 && Chess.myTurn() ? Chess.legal(g) : List.of();
+		List<Integer> legal = g != null && g == live && Chess.selected >= 0 && Chess.myTurn() ? Chess.legal(g) : List.of();
 		int checkSq = g != null && g.result == null ? Chess.kingInCheck(g) : -1;
 		long since = g == null ? 9999 : System.currentTimeMillis() - g.lastMoveAt;
 		boolean sliding = g != null && g.lastTo >= 0 && since < 160;
@@ -579,7 +686,12 @@ public class DeflinkScreen extends Screen {
 				int real = (g.iAmWhite ? r : 7 - r) * 8 + (g.iAmWhite ? c : 7 - c);
 				if (real == g.lastFrom || real == g.lastTo) ctx.fill(x, y, x + sq, y + sq, 0x50E89868);
 				if (real == checkSq) ctx.fill(x, y, x + sq, y + sq, 0x90FF3030);
-				if (real == Chess.selected) ctx.fill(x, y, x + sq, y + sq, 0x7055FFFF);
+				if (real == Chess.selected && g == live) ctx.fill(x, y, x + sq, y + sq, 0x7055FFFF);
+				if (g == live && (real == live.preFrom || real == live.preTo)) ctx.fill(x, y, x + sq, y + sq, 0x80D04040);
+				if (chessMarks.contains(real)) {
+					ctx.fill(x, y, x + sq, y + 2, 0xD0E84040); ctx.fill(x, y + sq - 2, x + sq, y + sq, 0xD0E84040);
+					ctx.fill(x, y, x + 2, y + sq, 0xD0E84040); ctx.fill(x + sq - 2, y, x + sq, y + sq, 0xD0E84040);
+				}
 				if (legal.contains(Chess.selected * 64 + real)) ctx.fill(x + sq / 2 - 2, y + sq / 2 - 2, x + sq / 2 + 2, y + sq / 2 + 2, 0xA0000000);
 				int p = g.b[real];
 				if (p != 0 && !(sliding && real == g.lastTo)) piece(ctx, Math.abs(p), p > 0, x, y);
@@ -595,12 +707,22 @@ public class DeflinkScreen extends Screen {
 			int p = g.b[g.lastTo];
 			if (p != 0) piece(ctx, Math.abs(p), p > 0, x, y);
 		}
+		// arrows drawn with right-drag
+		for (int[] a : chessArrows) arrow(ctx, a[0], a[1], g == null || g.iAmWhite);
+		if (g != null && rightFrom >= 0 && hoverSq >= 0 && hoverSq != rightFrom) arrow(ctx, rightFrom, hoverSq, g.iAmWhite);
 		int sx = boardX + sq * 8 + 12, sw = px + pw - 8 - sx;
 		if (g == null) {
 			ctx.drawText(textRenderer, "Chess", sx, boardY, ACC, true);
-			ctx.drawText(textRenderer, "Play the bot or invite a teammate.", sx, boardY + 14, MUT, false);
+			ctx.drawText(textRenderer, "Pick a bot (by strength) or invite a teammate.", sx, boardY + 14, MUT, false);
+			ctx.drawText(textRenderer, textRenderer.trimToWidth("Right-drag = arrow · ← → = review", sw), sx, boardY + 26, DIM, false);
+			for (int i = 0; i < Chess.BOTS.length; i++) {
+				ItemStack icon = itemOf((String) Chess.BOTS[i][2]);
+				int bw2 = (sw - 2) / 2;
+				ctx.drawItem(icon, sx + (i % 2) * (bw2 + 2) + 3, botButtonsY + (i / 2) * 21 + 2);
+			}
 			return;
 		}
+		g = live;
 		clock(ctx, sx, boardY, sw, g.opponentName, g.iAmWhite ? g.blackMs : g.whiteMs, g.result == null && g.whiteToMove != g.iAmWhite);
 		clock(ctx, sx, boardY + sq * 8 - 24, sw, "You", g.iAmWhite ? g.whiteMs : g.blackMs, g.result == null && g.whiteToMove == g.iAmWhite);
 		well(ctx, sx, boardY + 28, sx + sw, boardY + sq * 8 - 58);
@@ -610,8 +732,10 @@ public class DeflinkScreen extends Screen {
 			ctx.drawText(textRenderer, line, sx + 4, my, TXT, false);
 			my += 10;
 		}
-		if (g.result != null) ctx.drawText(textRenderer, g.result, sx + 4, boardY + sq * 8 - 72, ACC, true);
+		if (Chess.viewPly >= 0) ctx.drawText(textRenderer, "Reviewing move " + Chess.viewPly + "  (→ to go back)", sx + 4, boardY + sq * 8 - 72, 0xFFFFD24A, false);
+		else if (g.result != null) ctx.drawText(textRenderer, g.result, sx + 4, boardY + sq * 8 - 72, ACC, true);
 		else if (Chess.myTurn()) ctx.drawText(textRenderer, "Your move", sx + 4, boardY + sq * 8 - 72, 0xFF55FF55, false);
+		else if (g.preFrom >= 0) ctx.drawText(textRenderer, "Premove set (right-click to cancel)", sx + 4, boardY + sq * 8 - 72, 0xFFE07070, false);
 	}
 
 	private void clock(DrawContext ctx, int x, int y, int w, String name, long ms, boolean active) {
@@ -624,7 +748,23 @@ public class DeflinkScreen extends Screen {
 		ctx.drawText(textRenderer, t, x + w - tw, y + 7, active ? 0xFF141416 : TXT, false);
 	}
 
+	private static final int[] PIECE_SIZES = {32, 40, 52, 64, 80, 104};
+
 	private void piece(DrawContext ctx, int type, boolean white, int x, int y) {
+		if (cfg().chessClassic) {
+			// detailed pieces, drawn from the size closest to the real pixels on screen (stays sharp)
+			double gs = client.getWindow().getScaleFactor();
+			int need = (int) Math.round(sq * gs), size = PIECE_SIZES[PIECE_SIZES.length - 1];
+			for (int s : PIECE_SIZES) if (s >= need * 0.95) { size = s; break; }
+			Identifier id = Identifier.of(DeflinkClient.MOD_ID, "textures/chess/" + (white ? "w" : "b") + "?pnbrqk".charAt(type) + "_" + size + ".png");
+			var m = ctx.getMatrices();
+			m.pushMatrix();
+			m.translate(x, y);
+			m.scale(sq / (float) size, sq / (float) size);
+			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, id, 0, 0, 0f, 0f, size, size, size, size);
+			m.popMatrix();
+			return;
+		}
 		String[] rows = PIECES[type];
 		int scale = Math.max(1, sq / 13);
 		int ox = x + (sq - 10 * scale) / 2, oy = y + (sq - 7 * scale) / 2;
@@ -889,31 +1029,20 @@ public class DeflinkScreen extends Screen {
 			toggle(x, y, 160, (String) r[0], () -> a.on, v -> a.on = v);
 			if ("hp".equals(r[2])) slider(x + 164, y, 110, 1, 19, a.threshold, v -> "Below " + Math.round(v) + " hp", v -> a.threshold = Math.round(v));
 			if ("armor".equals(r[2])) slider(x + 164, y, 110, 0.05, 0.5, a.threshold, v -> "Below " + Math.round(v * 100) + "%", v -> a.threshold = (float) v);
-			button(x + w - 128, y, 104, "Sound: " + Warnings.soundName(a.sound), () -> { a.sound = Warnings.nextSound(a.sound); Config.save(); reopen(); });
+			button(x + w - 128, y, 104, "Sound: " + Warnings.soundName(a.sound), () -> client.setScreen(new SoundPickerScreen(this, a.sound, id -> { a.sound = id; Config.save(); })));
 			button(x + w - 20, y, 20, "▶", () -> Warnings.playId(a.sound));
 			y += 21;
 		}
 		y += 6;
-		cycle(x, y, 120, "Above heads", Config.CardStyle.values(), () -> c.cardStyle, v -> c.cardStyle = v, DeflinkScreen::pretty);
-		slider(x + 124, y, 110, 0.5, 2.0, c.cardSize, v -> "Size: " + Math.round(v * 100) + "%", v -> c.cardSize = (float) v);
-		slider(x + 238, y, 120, 0, 0.9, c.cardBackground, v -> "Background: " + Math.round(v * 100) + "%", v -> c.cardBackground = (float) v);
-		slider(x + 362, y, w - 362, 0.2, 2.0, c.alertVolume, v -> "Volume: " + Math.round(v * 100) + "%", v -> c.alertVolume = (float) v);
-		y += 22;
-		String[] labels = {"Hearts", "Armor", "Effects", "Totems", "TNT carts", "Pearls", "Gapples", "Crystals", "Distance", "Hidden info"};
-		BooleanSupplier[] gets = {() -> c.cardHearts, () -> c.cardArmor, () -> c.cardEffects, () -> c.cardTotems, () -> c.cardCarts,
-				() -> c.cardPearls, () -> c.cardGapples, () -> c.cardCrystals, () -> c.cardDistance, () -> c.cardHidden};
-		@SuppressWarnings("unchecked") Consumer<Boolean>[] sets = new Consumer[]{v -> c.cardHearts = (Boolean) v, v -> c.cardArmor = (Boolean) v,
-				v -> c.cardEffects = (Boolean) v, v -> c.cardTotems = (Boolean) v, v -> c.cardCarts = (Boolean) v, v -> c.cardPearls = (Boolean) v,
-				v -> c.cardGapples = (Boolean) v, v -> c.cardCrystals = (Boolean) v, v -> c.cardDistance = (Boolean) v, v -> c.cardHidden = (Boolean) v};
-		int cw = (w - 8) / 5;
-		for (int i = 0; i < labels.length; i++) toggle(x + (i % 5) * (cw + 2), y + (i / 5) * 21, cw, labels[i], gets[i], sets[i]);
+		slider(x, y, 160, 0.2, 2.0, c.alertVolume, v -> "Volume: " + Math.round(v * 100) + "%", v -> c.alertVolume = (float) v);
+		button(x + 164, y, 200, "What you see above teammates...", () -> { tab = Tab.SETTINGS; page = Page.ABOVE; reopen(); });
 	}
 
 	// ------------------------------------------------------------------ settings
 
 	private void initSettings(int top) {
 		Page[] pages = Page.values();
-		String[] names = {"Team frames", "HUD layout", "Compass", "Marks, pings", "Chat wheel", "Shield", "Sounds", "Privacy", "Keybinds"};
+		String[] names = {"Team frames", "Above heads", "HUD layout", "Compass", "Marks, pings", "Chat wheel", "Shield", "Sounds", "Privacy", "Keybinds"};
 		for (int i = 0; i < pages.length; i++) {
 			Page p = pages[i];
 			ButtonWidget b = addDrawableChild(ButtonWidget.builder(Text.literal(names[i]), x -> { page = p; reopen(); })
@@ -946,6 +1075,29 @@ public class DeflinkScreen extends Screen {
 				for (int i = 0; i < labels.length; i++) toggle(x + (i % 3) * (cw + 2), y + (i / 3) * 21, cw, labels[i], g[i], s[i]);
 				y += 66;
 				slider(x, y, h2, 0, 120, c.deadKeepSeconds, v -> "Keep offline: " + Math.round(v) + "s", v -> c.deadKeepSeconds = (int) Math.round(v));
+			}
+			case ABOVE -> {
+				// left half: options; right half: a live preview
+				int lw = w - 128;
+				int hw = (lw - 4) / 2, xx2 = x + hw + 4;
+				cycle(x, y, lw, "Style", Config.CardStyle.values(), () -> c.cardStyle, v -> c.cardStyle = v, DeflinkScreen::pretty);
+				y += 22;
+				slider(x, y, hw, 0.5, 2.0, c.cardSize, v -> "Size: " + Math.round(v * 100) + "%", v -> c.cardSize = (float) v);
+				slider(xx2, y, hw, 0, 0.9, c.cardBackground, v -> "Background: " + Math.round(v * 100) + "%", v -> c.cardBackground = (float) v);
+				y += 22;
+				slider(x, y, lw, 0, 200, c.cardMaxDistance, v -> v < 1 ? "Show at any distance" : "Hide beyond " + Math.round(v) + "m", v -> c.cardMaxDistance = (int) Math.round(v));
+				y += 24;
+				String[] labels = {"Hearts", "Armor", "Durability %", "Effects", "Totems", "TNT carts", "Pearls", "Gapples", "Crystals", "Distance", "Hidden info"};
+				BooleanSupplier[] gets = {() -> c.cardHearts, () -> c.cardArmor, () -> c.cardDurability, () -> c.cardEffects, () -> c.cardTotems, () -> c.cardCarts,
+						() -> c.cardPearls, () -> c.cardGapples, () -> c.cardCrystals, () -> c.cardDistance, () -> c.cardHidden};
+				@SuppressWarnings("unchecked") Consumer<Boolean>[] sets = new Consumer[]{v -> c.cardHearts = (Boolean) v, v -> c.cardArmor = (Boolean) v,
+						v -> c.cardDurability = (Boolean) v, v -> c.cardEffects = (Boolean) v, v -> c.cardTotems = (Boolean) v, v -> c.cardCarts = (Boolean) v,
+						v -> c.cardPearls = (Boolean) v, v -> c.cardGapples = (Boolean) v, v -> c.cardCrystals = (Boolean) v, v -> c.cardDistance = (Boolean) v,
+						v -> c.cardHidden = (Boolean) v};
+				for (int i = 0; i < labels.length; i++) toggle(x + (i % 2) * (hw + 4), y + (i / 2) * 21, hw, labels[i], gets[i], sets[i]);
+				y += 6 * 21 + 2;
+				toggle(x, y, hw, "Frames: armor %", () -> c.frameDurability, v -> c.frameDurability = v);
+				toggle(xx2, y, hw, "My armor HUD", () -> c.armorHud, v -> c.armorHud = v);
 			}
 			case HUD -> {
 				button(x, y, w, "Open layout editor (drag & resize)", () -> client.setScreen(new LayoutEditorScreen(this)));
@@ -1089,6 +1241,29 @@ public class DeflinkScreen extends Screen {
 		}
 	}
 
+	private static MateState preview;
+
+	private static MateState previewMate() {
+		if (preview == null) {
+			MateState m = new MateState("preview");
+			m.name = "Steve";
+			m.maxHp = 20;
+			m.absorption = 4;
+			m.armor[0] = new ItemStack(net.minecraft.item.Items.NETHERITE_HELMET);
+			m.armor[1] = new ItemStack(net.minecraft.item.Items.DIAMOND_CHESTPLATE);
+			m.armor[2] = new ItemStack(net.minecraft.item.Items.NETHERITE_LEGGINGS);
+			m.armor[3] = new ItemStack(net.minecraft.item.Items.DIAMOND_BOOTS);
+			m.armor[1].setDamage(m.armor[1].getMaxDamage() * 7 / 10);
+			m.armor[3].setDamage(m.armor[3].getMaxDamage() / 4);
+			m.totems = 3; m.pearls = 12; m.carts = 0; m.gapples = 20; m.crystals = 32;
+			MateState.Effect e = new MateState.Effect();
+			e.id = "minecraft:speed"; e.amp = 1; e.dur = 600;
+			m.effects.add(e);
+			preview = m;
+		}
+		return preview;
+	}
+
 	private void renderSettings(DrawContext ctx) {
 		Config c = cfg();
 		int x = px + 112, top = py + 32;
@@ -1113,6 +1288,24 @@ public class DeflinkScreen extends Screen {
 				}
 			}
 			case PRIVACY -> ctx.drawText(textRenderer, "Teammates are told what you hide.", x, py + ph - 20, MUT, false);
+			case ABOVE -> {
+				// live preview on a dark "sky", the same drawing the game uses
+				int bx = px + pw - 132, by = top, bw = 124, bh = ph - 40;
+				ctx.fill(bx, by, bx + bw, by + bh, 0xFF000000);
+				ctx.fill(bx + 1, by + 1, bx + bw - 1, by + bh - 1, 0xFF20242C);
+				ctx.fill(bx + 1, by + bh - 40, bx + bw - 1, by + bh - 1, 0xFF2A3A22);
+				ctx.drawText(textRenderer, "Preview", bx + 4, by + 4, DIM, false);
+				MateState fake = previewMate();
+				long t = System.currentTimeMillis();
+				fake.hp = 8 + (float) (Math.sin(t / 900.0) * 6 + 6); // so you can see it change
+				if (c.cardStyle != Config.CardStyle.OFF) TeamHud.card(ctx, textRenderer, fake, new double[]{bx + bw / 2.0, by + bh - 70, 6}, c);
+				else ctx.drawCenteredTextWithShadow(textRenderer, "Off", bx + bw / 2, by + bh / 2, MUT);
+				// a little player-ish figure under the card
+				int fx = bx + bw / 2;
+				ctx.fill(fx - 4, by + bh - 66, fx + 4, by + bh - 58, 0xFFC8A07A);
+				ctx.fill(fx - 4, by + bh - 58, fx + 4, by + bh - 46, 0xFF3A8FB7);
+				ctx.fill(fx - 4, by + bh - 46, fx + 4, by + bh - 40, 0xFF3A3A9A);
+			}
 			case KEYS -> {
 				String[] lines = {"J  open Deflink", "G  ping  (hold = ping wheel)", "G G  danger  ·  sneak+G  loot", "B  (hold) talk to team", "R / X  answer item request", "More keys: Options > Controls"};
 				for (int i = 0; i < lines.length; i++) ctx.drawText(textRenderer, lines[i], x, top + i * 10, TXT, false);
@@ -1176,6 +1369,15 @@ public class DeflinkScreen extends Screen {
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
 		if (super.mouseClicked(click, doubled)) return true;
+		if (tab == Tab.CHESS) {
+			int s = squareAt(click.x(), click.y());
+			if (click.button() == 1) {
+				Chess.cancelPremove();
+				rightFrom = s;
+				return s >= 0;
+			}
+			if (click.button() == 0 && s >= 0) { chessArrows.clear(); chessMarks.clear(); }
+		}
 		if (click.button() != 0) return false;
 		for (int i = areas.size() - 1; i >= 0; i--) {
 			Area a = areas.get(i);

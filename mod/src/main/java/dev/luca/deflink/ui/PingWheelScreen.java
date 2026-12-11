@@ -43,7 +43,7 @@ public class PingWheelScreen extends Screen {
 
 	@Override
 	public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
-		ctx.fill(0, 0, width, height, 0x40000000);
+		ctx.fill(0, 0, width, height, 0x20000000);
 	}
 
 	private static int slotColor(Slot s) {
@@ -56,34 +56,35 @@ public class PingWheelScreen extends Screen {
 		int n = SLOTS.length;
 		int cx = width / 2, cy = height / 2;
 		float grow = Math.min(1f, (System.currentTimeMillis() - openedAt) / 90f);
-		int r1 = 24, r2 = (int) (24 + 66 * (0.6f + 0.4f * grow));
+		grow = 1 - (1 - grow) * (1 - grow);
+		int r2 = Math.round(Math.min(96, height / 2f - 20) * (0.85f + 0.15f * grow));
+		int r1 = Math.round(r2 * 0.42f);
 		double dx = mouseX - cx, dy = mouseY - cy;
-		hover = Math.hypot(dx, dy) < r1 * 0.8 ? -1
-				: Math.floorMod((int) Math.round((Math.toDegrees(Math.atan2(dx, -dy)) + 360) / (360.0 / n)), n);
-		for (int deg = 0; deg < 360; deg += 2) {
-			int seg = Math.floorMod((int) Math.round(deg / (360.0 / n)), n);
-			boolean edge = Math.abs(((deg + 180.0 / n) % (360.0 / n))) < 2;
-			int c = slotColor(SLOTS[seg]) & 0xFFFFFF;
-			int col = edge ? 0xE0000000 : seg == hover ? (0xC0 << 24) | c : 0xD81C1C1F;
-			double a = Math.toRadians(deg);
-			for (int rr = r1; rr < r2; rr += 2) {
-				int x = (int) (cx + Math.sin(a) * rr), y = (int) (cy - Math.cos(a) * rr);
-				ctx.fill(x - 1, y - 1, x + 2, y + 2, col);
-			}
-			// a thin colored rim on the outside, so each slot reads at a glance
-			int x = (int) (cx + Math.sin(a) * r2), y = (int) (cy - Math.cos(a) * r2);
-			if (!edge) ctx.fill(x - 1, y - 1, x + 2, y + 2, 0xFF000000 | c);
-		}
+		double dist = Math.hypot(dx, dy);
+		float deg = (float) ((Math.toDegrees(Math.atan2(dx, -dy)) + 360) % 360);
+		hover = dist < r1 * 0.6 ? -1 : Math.floorMod(Math.round(deg / (360f / n)), n);
+		int[] colors = new int[n];
+		for (int i = 0; i < n; i++) colors[i] = slotColor(SLOTS[i]);
+		Ring.draw(ctx, cx, cy, r1, r2, n, hover, colors, dist < r1 * 0.6 ? Float.NaN : deg);
 		for (int i = 0; i < n; i++) {
 			double a = Math.toRadians(i * 360.0 / n);
-			int rr = (r1 + r2) / 2 + 3;
-			int x = (int) (cx + Math.sin(a) * rr), y = (int) (cy - Math.cos(a) * rr);
-			ctx.drawItem(SLOTS[i].icon, x - 8, y - 15);
-			ctx.drawCenteredTextWithShadow(textRenderer, SLOTS[i].label, x, y + 3, i == hover ? 0xFFFFFFFF : 0xFFCCCCCC);
+			int rr = (r1 + r2) / 2;
+			int x = (int) Math.round(cx + Math.sin(a) * rr), y = (int) Math.round(cy - Math.cos(a) * rr);
+			boolean h = i == hover;
+			var m = ctx.getMatrices();
+			m.pushMatrix();
+			m.translate(x, y - 5);
+			float sc = h ? 1.15f : 1f;
+			m.scale(sc, sc);
+			ctx.drawItem(SLOTS[i].icon, -8, -8);
+			m.popMatrix();
+			ctx.drawCenteredTextWithShadow(textRenderer, SLOTS[i].label, x, y + 6, h ? 0xFFFFFFFF : 0xFFB8BAC0);
 		}
-		ctx.fill(cx - r1 + 4, cy - 6, cx + r1 - 4, cy + 6, 0xE00E0E10);
-		ctx.drawCenteredTextWithShadow(textRenderer, hover < 0 ? "×" : "Ping", cx, cy - 4, hover < 0 ? 0xFF888888 : 0xFFE89868);
-		ctx.drawCenteredTextWithShadow(textRenderer, "Point and let go  ·  middle = cancel", cx, cy - r2 - 14, 0xFFDDDDDD);
+		// center: what you're about to send
+		String mid = hover < 0 ? "Cancel" : SLOTS[hover].label;
+		int mc = hover < 0 ? 0xFF8A8C92 : slotColor(SLOTS[hover]);
+		ctx.drawCenteredTextWithShadow(textRenderer, mid.toUpperCase(java.util.Locale.ROOT), cx, cy - 4, mc);
+		ctx.drawCenteredTextWithShadow(textRenderer, "let go of G to send", cx, cy + r2 + 8, 0xFF9A9CA2);
 	}
 
 	@Override

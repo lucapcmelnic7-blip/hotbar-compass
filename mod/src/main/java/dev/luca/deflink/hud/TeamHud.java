@@ -36,10 +36,11 @@ public final class TeamHud {
 	public static void render(DrawContext ctx, RenderTickCounter tc) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		Config cfg = Config.get();
-		if (mc.player == null || cfg.panicHidden) return;
-		if (mc.options.hudHidden) return;
+		if (mc.player == null) return;
 		TextRenderer tr = mc.textRenderer;
 		int w = ctx.getScaledWindowWidth(), h = ctx.getScaledWindowHeight();
+		liveBanners(ctx, tr, w); // always shown, even with everything hidden
+		if (cfg.panicHidden || mc.options.hudHidden) return;
 		TeamStore ts = TeamStore.get();
 		String myDim = mc.world == null ? "" : mc.world.getRegistryKey().getValue().toString();
 		String mySrv = dev.luca.deflink.team.StateSender.currentServer(mc);
@@ -75,6 +76,7 @@ public final class TeamHud {
 		}
 
 		if (cfg.framesEnabled) frames(ctx, tr, w, h, cfg, ts, mc);
+		if (cfg.armorHud) armorHud(ctx, tr, w, h, mc);
 		toasts(ctx, tr, w, h, cfg, ts);
 		if (!ts.notice.isEmpty() && System.currentTimeMillis() - ts.noticeTime < 5000) {
 			ctx.drawCenteredTextWithShadow(tr, ts.notice, w / 2, h - 75, 0xFFE89868);
@@ -104,45 +106,86 @@ public final class TeamHud {
 		};
 	}
 
+	static ItemStack pingIcon(String kind) {
+		return new ItemStack(switch (kind) {
+			case "enemy" -> Items.IRON_SWORD;
+			case "danger" -> Items.TNT;
+			case "loot" -> Items.CHEST;
+			case "defend" -> Items.SHIELD;
+			case "help" -> Items.GOLDEN_APPLE;
+			default -> Items.COMPASS;
+		});
+	}
+
+	/**
+	 * A CS2-style ping: a round badge with an icon and a colored ring, a small pin pointing at the exact
+	 * spot, rings pulsing out of it, the type above and the distance below. Off screen it sits on the edge
+	 * with an arrow.
+	 */
 	private static void ping(DrawContext ctx, TextRenderer tr, TeamStore.Ping p, int w, int h, Config cfg) {
 		long now = System.currentTimeMillis();
 		long age = now - p.time;
 		long life = cfg.pingSeconds * 1000L;
 		if (age > life) return;
 		double[] s = Project.toScreenOrEdge(p.pos, w, h, 18);
-		int col = pingColor(p.kind);
-		// fade out during the last second
+		int col = pingColor(p.kind) & 0xFFFFFF;
 		float fade = Math.min(1f, (life - age) / 1000f);
 		int a = (int) (255 * fade);
-		int colA = (a << 24) | (col & 0xFFFFFF);
-		int x = (int) s[0], y = (int) s[1];
+		float x = (float) s[0], y = (float) s[1];
 		String dist = Math.round(s[2]) + "m";
+		boolean danger = p.kind.equals("danger") || p.kind.equals("enemy");
+		// pops in: grows past full size, then settles
+		float t = Math.min(1f, age / 220f);
+		float pop = t < 1 ? (float) (1 + Math.sin(t * Math.PI) * 0.35) * t : 1f;
+		float R = 8.5f * pop;
 		if (s[3] == 1) {
-			// drops in from above, then a ring pulses out from it every second
-			float drop = Math.min(1f, age / 180f);
-			int dy = (int) ((1 - drop) * (1 - drop) * -22);
-			float ring = (age % 1000) / 1000f;
-			int r = (int) (4 + ring * 12);
-			int ra = (int) (a * (1 - ring) * 0.8f);
-			if (ra > 4) outline(ctx, x - r, y - r + dy, x + r + 1, y + r + 1 + dy, (ra << 24) | (col & 0xFFFFFF));
-			boolean danger = p.kind.equals("danger") || p.kind.equals("enemy");
-			if (danger && (age / 250) % 2 == 0 && age < 1500) outline(ctx, x - 7, y - 7 + dy, x + 8, y + 8 + dy, colA);
-			diamond(ctx, x, y + dy, 5, colA);
-			ctx.fill(x, y + dy + 6, x + 1, y + dy + 14, (a / 2 << 24) | (col & 0xFFFFFF));
-			String label = pingLabel(p.kind) + "  " + dist;
+			float cy = y - 14; // badge floats above the exact spot; the pin points down to it
+			// pulse rings from the spot (two, offset), faster for danger
+			int period = danger ? 700 : 1100;
+			for (int k = 0; k < 2; k++) {
+				float ph = ((age + k * period / 2) % period) / (float) period;
+				int ra = (int) (a * (1 - ph) * 0.7f);
+				Circles.ring(ctx, x, y, 3 + ph * 16, 1.2f, (ra << 24) | col);
+			}
+			Circles.disc(ctx, x, y, 1.6f, (a << 24) | col);
+			// the pin: a thin line from the badge down to the spot
+			ctx.fill((int) x, (int) (cy + R - 1), (int) x + 1, (int) y - 2, ((a * 3 / 4) << 24) | col);
+			// badge: soft shadow, dark glass, colored ring, icon
+			Circles.disc(ctx, x, cy + 1, R + 1.5f, ((a / 3) << 24));
+			Circles.disc(ctx, x, cy, R, ((a * 0xD0 / 255) << 24) | 0x15161A);
+			Circles.ring(ctx, x, cy, R, 1.6f, (a << 24) | col);
+			if (danger && age < 1600 && (age / 200) % 2 == 0) Circles.ring(ctx, x, cy, R + 3, 1f, ((a / 2) << 24) | col);
+			if (a > 40) {
+				var m = ctx.getMatrices();
+				m.pushMatrix();
+				m.translate(x, cy);
+				float ic = 0.62f * pop;
+				m.scale(ic, ic);
+				ctx.drawItem(pingIcon(p.kind), -8, -8);
+				m.popMatrix();
+			}
+			// label pill above, distance and who below
+			String label = pingLabel(p.kind) + (p.target != null && !p.target.isEmpty() ? " · " + p.target : "");
 			int tw = tr.getWidth(label);
-			ctx.fill(x - tw / 2 - 3, y + dy - 22, x + tw / 2 + 3, y + dy - 11, (Math.min(a, 0x90) << 24));
-			ctx.drawText(tr, label, x - tw / 2, y + dy - 20, colA, false);
-			String who = (p.target != null ? p.target + " · " : "") + p.name;
-			ctx.drawCenteredTextWithShadow(tr, who, x, y + dy + 16, (a << 24) | 0xBBBBBB);
+			int ly = (int) (cy - R - 13);
+			ctx.fill((int) x - tw / 2 - 4, ly - 2, (int) x + tw / 2 + 4, ly + 9, (Math.min(a, 0xA0) << 24) | 0x0E0E10);
+			ctx.fill((int) x - tw / 2 - 4, ly + 9, (int) x + tw / 2 + 4, ly + 10, (a << 24) | col);
+			ctx.drawText(tr, label, (int) x - tw / 2, ly, (a << 24) | 0xFFFFFF, false);
+			ctx.drawCenteredTextWithShadow(tr, dist + "  " + p.name, (int) x, (int) y + 5, (a << 24) | 0xC8C8CC);
 		} else {
-			// off screen: an arrow on the edge pointing at it
+			// off screen: the badge on the edge with an arrow pointing toward it
 			double ang = s[4];
-			int ax = (int) (x - Math.cos(ang) * 4), ay = (int) (y - Math.sin(ang) * 4);
-			arrowHead(ctx, ax, ay, ang, colA);
-			int lx = (int) (x - Math.cos(ang) * 16), ly = (int) (y - Math.sin(ang) * 16);
-			String label = pingLabel(p.kind).charAt(0) + " " + dist;
-			ctx.drawCenteredTextWithShadow(tr, label, lx, ly - 4, colA);
+			float bx = (float) (x - Math.cos(ang) * 10), by = (float) (y - Math.sin(ang) * 10);
+			arrowHead(ctx, (int) x, (int) y, ang, (a << 24) | col);
+			Circles.disc(ctx, bx, by, 7, ((a * 0xD0 / 255) << 24) | 0x15161A);
+			Circles.ring(ctx, bx, by, 7, 1.4f, (a << 24) | col);
+			var m = ctx.getMatrices();
+			m.pushMatrix();
+			m.translate(bx, by);
+			m.scale(0.5f, 0.5f);
+			ctx.drawItem(pingIcon(p.kind), -8, -8);
+			m.popMatrix();
+			ctx.drawCenteredTextWithShadow(tr, dist, (int) bx, (int) by + 9, (a << 24) | col);
 		}
 	}
 
@@ -200,7 +243,7 @@ public final class TeamHud {
 
 	// ------------------------------------------------------------------ cards
 
-	private static void card(DrawContext ctx, TextRenderer tr, MateState ms, double[] s, Config cfg) {
+	public static void card(DrawContext ctx, TextRenderer tr, MateState ms, double[] s, Config cfg) {
 		double dist = s[2];
 		float scale = (float) (cfg.cardSize * MathHelper.clamp(10.0 / Math.max(dist, 1), 0.55, 1.0));
 		Matrix3x2fStack m = ctx.getMatrices();
@@ -208,7 +251,39 @@ public final class TeamHud {
 		m.translate((float) s[0], (float) s[1]);
 		m.scale(scale, scale);
 		int bgA = (int) (MathHelper.clamp(cfg.cardBackground, 0f, 0.9f) * 255) << 24;
-		if (cfg.cardStyle == Config.CardStyle.COMPACT) {
+		if (cfg.cardStyle == Config.CardStyle.MINIMAL) {
+			// just a heart and the health number, colored by how hurt they are
+			String hp = hpText(ms);
+			int tw = tr.getWidth(hp) + 12;
+			float f = ms.maxHp <= 0 ? 1 : Math.min(1f, (ms.hp + ms.absorption) / ms.maxHp);
+			int col = f > 0.6f ? 0xFFFFFFFF : f > 0.3f ? 0xFFFFD24A : 0xFFFF5555;
+			if (bgA != 0) ctx.fill(-tw / 2 - 2, -13, tw / 2 + 2, -2, bgA);
+			ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, HEART_F, -tw / 2, -12, 9, 9);
+			ctx.drawText(tr, hp, -tw / 2 + 11, -11, col, true);
+		} else if (cfg.cardStyle == Config.CardStyle.BAR) {
+			// a slim health bar (absorption in gold) with totems at the end
+			int w = 60, x0 = -w / 2, y0 = -9;
+			float max = Math.max(1f, ms.maxHp);
+			int hpW = Math.round(w * Math.min(1f, ms.hp / max));
+			int absW = Math.round(w * Math.min(1f, ms.absorption / max));
+			ctx.fill(x0 - 1, y0 - 1, x0 + w + 1, y0 + 5, 0xC0000000);
+			float f = ms.hp / max;
+			int col = f > 0.6f ? 0xFF4CD94C : f > 0.3f ? 0xFFFFD24A : 0xFFFF4A4A;
+			ctx.fill(x0, y0, x0 + hpW, y0 + 4, col);
+			ctx.fill(x0, y0, x0 + hpW, y0 + 1, 0x50FFFFFF);
+			if (absW > 0) ctx.fill(x0, y0 + 3, x0 + absW, y0 + 4, 0xFFFFD24A);
+			if (ms.hurtAt > 0 && System.currentTimeMillis() - ms.hurtAt < 300) ctx.fill(x0, y0, x0 + w, y0 + 4, 0x60FFFFFF);
+			if (cfg.cardTotems && ms.totems >= 0) {
+				Matrix3x2fStack mm = ctx.getMatrices();
+				mm.pushMatrix();
+				mm.translate(x0 + w + 3, y0 - 4);
+				mm.scale(0.75f, 0.75f);
+				ctx.drawItem(new ItemStack(Items.TOTEM_OF_UNDYING), 0, 0);
+				mm.popMatrix();
+				ctx.drawText(tr, String.valueOf(ms.totems), x0 + w + 16, y0 - 1, ms.totems == 0 ? 0xFFFF5555 : 0xFFFFFFFF, true);
+			}
+			ctx.drawText(tr, hpText(ms), x0 - 3 - tr.getWidth(hpText(ms)), y0 - 2, 0xFFFFFFFF, true);
+		} else if (cfg.cardStyle == Config.CardStyle.COMPACT) {
 			int w = 56;
 			int x0 = -w / 2, y0 = -14;
 			ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, HEART_F, x0 + 2, y0 + 2, 9, 9);
@@ -229,7 +304,7 @@ public final class TeamHud {
 			if (cfg.cardCrystals && ms.crystals > 0) counters.add(new ItemStack(Items.END_CRYSTAL, Math.min(ms.crystals, 99)));
 			int w = 118;
 			int rows = (cfg.cardHearts && !ms.hidden.contains("health") ? 11 : 0)
-					+ (cfg.cardArmor && !ms.hidden.contains("armor") ? 20 : 0)
+					+ (cfg.cardArmor && !ms.hidden.contains("armor") ? (cfg.cardDurability ? 26 : 20) : 0)
 					+ (!counters.isEmpty() ? 18 : 0) + 6;
 			int x0 = -w / 2, y0 = -rows - 2;
 			ctx.fill(x0 + 1, y0, x0 + w - 1, y0 + rows, bgA);
@@ -247,6 +322,7 @@ public final class TeamHud {
 					if (a.isEmpty()) continue;
 					ctx.drawItem(a, x0 + 3 + i * 17, y);
 					ctx.drawStackOverlay(tr, a, x0 + 3 + i * 17, y);
+					if (cfg.cardDurability && a.isDamageable()) durability(ctx, tr, a, x0 + 3 + i * 17 + 8, y + 16);
 				}
 				if (cfg.cardEffects) {
 					int ex = x0 + 74;
@@ -258,7 +334,7 @@ public final class TeamHud {
 						ex += 14;
 					}
 				}
-				y += 20;
+				y += cfg.cardDurability ? 26 : 20;
 			}
 			int cx = x0 + 3;
 			for (ItemStack st : counters) {
@@ -274,6 +350,68 @@ public final class TeamHud {
 			ctx.drawCenteredTextWithShadow(tr, "hides: " + String.join(", ", ms.hidden), 0, cfg.cardDistance && dist > 8 ? 12 : 2, 0xFFFFAA00);
 		}
 		m.popMatrix();
+	}
+
+	/** "You're live" and "X is controlling you" banners at the top. */
+	private static void liveBanners(DrawContext ctx, TextRenderer tr, int w) {
+		TeamStore ts = TeamStore.get();
+		long now = System.currentTimeMillis();
+		int y = 3;
+		if (dev.luca.deflink.team.RemoteControl.isControlled()) {
+			String t = ts.nameOf(dev.luca.deflink.team.RemoteControl.controlledBy) + " is controlling your game  ·  Esc = stop";
+			int tw = tr.getWidth(t);
+			ctx.fill(w / 2 - tw / 2 - 8, y, w / 2 + tw / 2 + 8, y + 14, 0xD0300808);
+			ctx.fill(w / 2 - tw / 2 - 8, y + 13, w / 2 + tw / 2 + 8, y + 14, 0xFFFF4A4A);
+			ctx.drawText(tr, t, w / 2 - tw / 2, y + 3, 0xFFFFFFFF, false);
+			y += 17;
+		}
+		if (dev.luca.deflink.team.ScreenShare.isSharing()) {
+			List<String> names = new ArrayList<>();
+			for (String u : dev.luca.deflink.team.ScreenShare.watchers.keySet()) names.add(ts.nameOf(u));
+			String t = "LIVE  " + String.join(", ", names) + " watching";
+			int tw = tr.getWidth(t) + 8;
+			ctx.fill(w / 2 - tw / 2 - 4, y, w / 2 + tw / 2 + 4, y + 12, 0xA0000000);
+			Circles.disc(ctx, w / 2f - tw / 2f + 3, y + 6, 2.5f, (now / 500) % 2 == 0 ? 0xFFFF3030 : 0xFF801818);
+			ctx.drawText(tr, t, w / 2 - tw / 2 + 8, y + 2, 0xFFFFFFFF, false);
+		}
+	}
+
+	/** Your own armor and held item with durability, left of the hotbar. */
+	private static void armorHud(DrawContext ctx, TextRenderer tr, int w, int h, MinecraftClient mc) {
+		if (mc.player == null || mc.options.hudHidden) return;
+		java.util.List<ItemStack> items = new ArrayList<>();
+		for (net.minecraft.entity.EquipmentSlot slot : new net.minecraft.entity.EquipmentSlot[]{
+				net.minecraft.entity.EquipmentSlot.HEAD, net.minecraft.entity.EquipmentSlot.CHEST,
+				net.minecraft.entity.EquipmentSlot.LEGS, net.minecraft.entity.EquipmentSlot.FEET,
+				net.minecraft.entity.EquipmentSlot.MAINHAND, net.minecraft.entity.EquipmentSlot.OFFHAND}) {
+			ItemStack st = mc.player.getEquippedStack(slot);
+			if (!st.isEmpty() && st.isDamageable()) items.add(st);
+		}
+		int x = w / 2 - 91 - 26 - items.size() * 0, y = h - 22 - items.size() * 18;
+		for (ItemStack st : items) {
+			ctx.drawItem(st, x, y);
+			int pct = durabilityPercent(st);
+			ctx.drawText(tr, pct + "%", x - 2 - tr.getWidth(pct + "%"), y + 4, pct > 50 ? 0xFF7CE07C : pct > 20 ? 0xFFFFD24A : 0xFFFF5555, true);
+			y += 18;
+		}
+	}
+
+	/** Durability % in small text, centered on x, colored green to red. */
+	public static void durability(DrawContext ctx, TextRenderer tr, ItemStack st, int x, int y) {
+		int pct = durabilityPercent(st);
+		String t = pct + "%";
+		int col = pct > 50 ? 0xFF7CE07C : pct > 20 ? 0xFFFFD24A : 0xFFFF5555;
+		Matrix3x2fStack m = ctx.getMatrices();
+		m.pushMatrix();
+		m.translate(x, y);
+		m.scale(0.6f, 0.6f);
+		ctx.drawText(tr, t, -tr.getWidth(t) / 2, 0, col, true);
+		m.popMatrix();
+	}
+
+	public static int durabilityPercent(ItemStack st) {
+		if (!st.isDamageable() || st.getMaxDamage() <= 0) return 100;
+		return Math.round(100f * (st.getMaxDamage() - st.getDamage()) / st.getMaxDamage());
 	}
 
 	static String hpText(MateState ms) {
@@ -411,6 +549,15 @@ public final class TeamHud {
 		if (cfg.frameArmor && !ms.hidden.contains("armor")) {
 			int low = ms.lowestArmorPercent();
 			if (low < 100) ctx.fill(x + 129, y + 20, x + 132, y + 22, low > 50 ? 0xFF55FF55 : low > 25 ? 0xFFFFFF55 : 0xFFFF5555);
+			if (cfg.frameDurability && low < 100) {
+				String t = "armor " + low + "%";
+				Matrix3x2fStack m = ctx.getMatrices();
+				m.pushMatrix();
+				m.translate(x + 127, y + 19.5f);
+				m.scale(0.6f, 0.6f);
+				ctx.drawText(tr, t, -tr.getWidth(t), 0, low > 50 ? 0xFF7CE07C : low > 20 ? 0xFFFFD24A : 0xFFFF5555, true);
+				m.popMatrix();
+			}
 		}
 		if (cfg.frameHidden && !ms.hidden.isEmpty()) ctx.fill(x, y + 20, x + 3, y + 22, 0xFFFFAA00);
 	}
@@ -434,8 +581,9 @@ public final class TeamHud {
 		long now = System.currentTimeMillis();
 		for (TeamStore.Toast t : new ArrayList<>(ts.toasts)) {
 			if (t.request != null && t.request.dismissed) continue;
+			if (t.answered) continue;
 			float age = (now - t.time) / 250f;
-			long life = t.request != null ? 15_000 : 6_000;
+			long life = t.request != null || t.yes != null ? 15_000 : 6_000;
 			long left = life - (now - t.time);
 			// slide in from the side, slide out the same way at the end
 			int slide = age < 1 ? (int) ((1 - age) * 30) : left < 250 ? (int) ((1 - Math.max(0, left) / 250f) * 30) : 0;

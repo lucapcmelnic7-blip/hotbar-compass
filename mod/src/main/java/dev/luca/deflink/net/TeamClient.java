@@ -81,6 +81,12 @@ public final class TeamClient {
 	}
 
 	/** Queue a message for the host. Never blocks the game; dropped when not connected. */
+	/** Bytes still waiting to go out. */
+	public long queuedBytes() {
+		Outbox o = outbox;
+		return o == null ? 0 : o.queued();
+	}
+
 	public void send(JsonObject m) {
 		Outbox o = outbox;
 		if (o == null || status != Status.ONLINE) return;

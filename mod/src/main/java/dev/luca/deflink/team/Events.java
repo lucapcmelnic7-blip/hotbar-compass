@@ -8,7 +8,14 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.sound.SoundInstance;
+import net.minecraft.block.BlockState;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.item.Item;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
@@ -34,10 +41,16 @@ public final class Events {
 		float tp = mc.getRenderTickCounter().getTickProgress(true);
 		Vec3d eye = p.getCameraPosVec(tp);
 		Vec3d look = p.getRotationVec(tp);
+		// what's under the crosshair: a block first (walls stop mob/item pings)
+		HitResult hit = p.raycast(256, tp, false);
+		boolean blockHit = hit != null && hit.getType() == HitResult.Type.BLOCK;
+		double wall = blockHit ? hit.getPos().distanceTo(eye) : 256;
+
 		String target = null;
 		Vec3d at = null;
+		String auto = "go";
 		double best = 256;
-		TeamStore ts = TeamStore.get();
+		// enemy players: forgiving aim, even through walls (like before)
 		for (AbstractClientPlayerEntity o : mc.world.getPlayers()) {
 			if (o == p || isTeammate(o.getName().getString())) continue;
 			Vec3d to = o.getBoundingBox().getCenter().subtract(eye);
@@ -48,17 +61,44 @@ public final class Events {
 				best = along;
 				target = o.getName().getString();
 				at = o.getEntityPos().add(0, o.getHeight(), 0);
+				auto = "enemy";
 			}
 		}
-		String kind;
-		if (target != null) {
-			kind = force == null || "go".equals(force) ? "enemy" : force;
-		} else {
-			HitResult hit = p.raycast(256, tp, false);
-			if (hit == null || hit.getType() == HitResult.Type.MISS) at = eye.add(look.multiply(64));
-			else at = hit.getPos();
-			kind = force != null ? force : "go";
+		// mobs and dropped items: what the crosshair is on, in front of any wall
+		if (target == null) {
+			Vec3d end = eye.add(look.multiply(Math.min(wall + 0.5, 128)));
+			for (Entity e : mc.world.getEntities()) {
+				if (e == p || e instanceof PlayerEntity) continue;
+				boolean mob = e instanceof Monster;
+				boolean item = e instanceof ItemEntity;
+				if (!mob && !item && !(e instanceof LivingEntity)) continue;
+				var box = e.getBoundingBox().expand(item ? 0.4 : 0.25);
+				var cross = box.raycast(eye, end);
+				if (cross.isEmpty()) continue;
+				double d = cross.get().distanceTo(eye);
+				if (d >= best) continue;
+				best = d;
+				at = e.getEntityPos().add(0, e.getHeight() + (item ? 0.3 : 0), 0);
+				target = item ? ((ItemEntity) e).getStack().getName().getString() : e.getName().getString();
+				auto = mob ? "enemy" : item ? "loot" : "go";
+			}
 		}
+		// blocks: chests and valuable ores are loot
+		if (target == null) {
+			if (!blockHit) at = eye.add(look.multiply(64));
+			else {
+				at = hit.getPos();
+				BlockPos bp = ((BlockHitResult) hit).getBlockPos();
+				BlockState st = mc.world.getBlockState(bp);
+				String id = Registries.BLOCK.getId(st.getBlock()).getPath();
+				if (mc.world.getBlockEntity(bp) instanceof net.minecraft.inventory.Inventory || id.contains("chest") || id.contains("barrel")
+						|| id.contains("shulker_box") || id.matches(".*(diamond|emerald|ancient_debris|gold)_?ore.*|ancient_debris|spawner|trial_spawner|vault")) {
+					auto = "loot";
+					target = st.getBlock().getName().getString();
+				}
+			}
+		}
+		String kind = force == null ? auto : force;
 		JsonObject d = new JsonObject();
 		d.addProperty("pk", kind);
 		d.addProperty("x", at.x);
@@ -67,8 +107,10 @@ public final class Events {
 		if (target != null) d.addProperty("target", target);
 		d.addProperty("dim", mc.world.getRegistryKey().getValue().toString());
 		d.addProperty("srv", StateSender.currentServer(mc));
-		ts.sendEvent("ping", d);
+		ts().sendEvent("ping", d);
 	}
+
+	private static TeamStore ts() { return TeamStore.get(); }
 
 	public static boolean isTeammate(String name) {
 		for (TeamStore.Member m : TeamStore.get().members.values()) if (m.name.equalsIgnoreCase(name)) return true;

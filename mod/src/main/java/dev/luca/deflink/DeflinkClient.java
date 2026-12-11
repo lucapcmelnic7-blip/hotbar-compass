@@ -115,6 +115,8 @@ public class DeflinkClient implements ClientModInitializer {
 		Safe.run("sharing", StateSender::tick);
 		Safe.run("voice", Voice::tick);
 		Safe.run("screenshots", Images::tick);
+		Safe.run("screen share", dev.luca.deflink.team.ScreenShare::tick);
+		Safe.run("remote control", () -> dev.luca.deflink.team.RemoteControl.tick(mc));
 		Safe.run("keys", () -> keys(mc));
 	}
 
@@ -159,6 +161,12 @@ public class DeflinkClient implements ClientModInitializer {
 			prevX = xDown;
 			if (!r && !x) return;
 			for (TeamStore.Toast t : TeamStore.get().toasts) {
+				if (t.yes != null) {
+					if (t.answered || System.currentTimeMillis() - t.time > 15_000) continue;
+					t.answered = true;
+					if (r) t.yes.run(); else if (t.no != null) t.no.run();
+					break;
+				}
 				if (t.request == null || t.request.dismissed) continue;
 				if (r) Events.onMyWay(t.request);
 				else if (x) t.request.dismissed = true;

@@ -73,7 +73,9 @@ public final class Warnings {
 
 	public static String soundName(String id) {
 		for (String[] s : SOUNDS) if (s[1].equals(id)) return s[0];
-		return "Custom";
+		if (id == null) return "None";
+		String n = id.substring(id.lastIndexOf('.') + 1).replace('_', ' ');
+		return n.isEmpty() ? id : Character.toUpperCase(n.charAt(0)) + n.substring(1);
 	}
 
 	public static String nextSound(String id) {

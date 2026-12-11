@@ -21,7 +21,7 @@ public class Config {
 	public enum Swing { OFF, LOW, MEDIUM, HIGH }
 	public enum Position { NEXT_TO_HOTBAR, TOP_LEFT, TOP_RIGHT, BOTTOM_RIGHT }
 	public enum MarkAnimation { NONE, BOB, SPIN, BOB_AND_SPIN }
-	public enum CardStyle { FULL, COMPACT, OFF }
+	public enum CardStyle { FULL, COMPACT, MINIMAL, BAR, OFF }
 	public enum FrameStyle { HEARTS, BAR }
 	public enum FrameSort { LOWEST_HP, NAME, DISTANCE }
 
@@ -125,6 +125,16 @@ public class Config {
 	public float cardBackground = 0.2f;
 	public boolean cardHearts = true, cardArmor = true, cardEffects = true, cardTotems = true, cardCarts = true,
 			cardPearls = true, cardGapples = false, cardCrystals = false, cardDistance = true, cardHidden = true;
+	/** Armor durability as a % under each piece (cards), and lowest armor % (frames). */
+	public boolean cardDurability = true, frameDurability = false;
+	/** Your own armor with durability, above the hotbar. */
+	public boolean armorHud = false;
+	/** Chess: detailed pieces (true) or the old pixel ones. */
+	public boolean chessClassic = true;
+	/** Let teammates watch my screen without asking each time. */
+	public boolean shareScreenNoAsk = false;
+	/** Chess: minutes per side for new games. */
+	public int chessMinutes = 10;
 	public int cardMaxDistance = 0;
 
 	// --- Team frames (HUD list of teammates)

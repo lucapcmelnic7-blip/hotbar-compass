@@ -48,31 +48,23 @@ public class ChatWheelScreen extends Screen {
 		List<String> opts = Config.get().wheel;
 		int n = opts.size();
 		int cx = width / 2, cy = height / 2;
-		int r1 = 26, r2 = 92;
+		int r2 = (int) Math.min(100, height / 2f - 20), r1 = Math.round(r2 * 0.42f);
 		double dx = mouseX - cx, dy = mouseY - cy;
-		double d = Math.hypot(dx, dy);
-		hover = d < r1 * 0.8 ? -1 : (int) Math.floorMod((int) Math.round((Math.toDegrees(Math.atan2(dx, -dy)) + 360) / (360.0 / n)), n);
-		// ring, drawn as thin wedges of fills (one per degree)
-		for (int deg = 0; deg < 360; deg += 2) {
-			int seg = Math.floorMod((int) Math.round(deg / (360.0 / n)), n);
-			boolean edge = Math.abs(((deg + 180.0 / n) % (360.0 / n))) < 2;
-			int col = edge ? 0xE0000000 : seg == hover ? 0xB4E89868 : 0xD81C1C1F;
-			double a = Math.toRadians(deg);
-			for (int rr = r1; rr < r2; rr += 2) {
-				int x = (int) (cx + Math.sin(a) * rr), y = (int) (cy - Math.cos(a) * rr);
-				ctx.fill(x - 1, y - 1, x + 2, y + 2, col);
-			}
-		}
+		double dist = Math.hypot(dx, dy);
+		float deg = (float) ((Math.toDegrees(Math.atan2(dx, -dy)) + 360) % 360);
+		hover = dist < r1 * 0.6 ? -1 : Math.floorMod(Math.round(deg / (360f / n)), n);
+		int[] colors = new int[n];
+		java.util.Arrays.fill(colors, 0xFFE89868);
+		Ring.draw(ctx, cx, cy, r1, r2, n, hover, colors, dist < r1 * 0.6 ? Float.NaN : deg);
 		for (int i = 0; i < n; i++) {
 			double a = Math.toRadians(i * 360.0 / n);
-			int rr = (r1 + r2) / 2 + 4;
-			int x = (int) (cx + Math.sin(a) * rr), y = (int) (cy - Math.cos(a) * rr);
-			ctx.drawItem(ICONS[i % ICONS.length], x - 8, y - 16);
-			ctx.drawCenteredTextWithShadow(textRenderer, opts.get(i), x, y + 2, i == hover ? 0xFFFFFFA0 : 0xFFFFFFFF);
+			int rr = (r1 + r2) / 2;
+			int x = (int) Math.round(cx + Math.sin(a) * rr), y = (int) Math.round(cy - Math.cos(a) * rr);
+			ctx.drawItem(ICONS[i % ICONS.length], x - 8, y - 13);
+			ctx.drawCenteredTextWithShadow(textRenderer, textRenderer.trimToWidth(opts.get(i), r2 - r1 + 10), x, y + 5, i == hover ? 0xFFFFFFFF : 0xFFB8BAC0);
 		}
-		ctx.fill(cx - r1 + 3, cy - 6, cx + r1 - 3, cy + 6, 0xE00E0E10);
-		ctx.drawCenteredTextWithShadow(textRenderer, "Team", cx, cy - 4, 0xFFE89868);
-		ctx.drawCenteredTextWithShadow(textRenderer, clickMode ? "Click to send  ·  Esc = cancel" : "Release to send  ·  Right-click = ping", cx, cy - r2 - 14, 0xFFDDDDDD);
+		ctx.drawCenteredTextWithShadow(textRenderer, hover < 0 ? "TEAM" : "SEND", cx, cy - 4, hover < 0 ? 0xFF8A8C92 : 0xFFE89868);
+		ctx.drawCenteredTextWithShadow(textRenderer, clickMode ? "Click to send  ·  Esc = cancel" : "Release to send  ·  Right-click = ping", cx, cy + r2 + 8, 0xFF9A9CA2);
 	}
 
 	@Override

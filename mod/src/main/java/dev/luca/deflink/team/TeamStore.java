@@ -90,6 +90,18 @@ public final class TeamStore {
 		public int color;
 		public long time;
 		public Request request;
+		/** A yes/no question (R = yes, X = no), e.g. "Luca wants to watch your screen". */
+		public Runnable yes, no;
+		public boolean answered;
+	}
+
+	/** Ask something answerable with R / X without opening any menu. */
+	public void ask(String text, String sub, String item, Runnable yes, Runnable no) {
+		Toast t = new Toast();
+		t.text = text; t.sub = sub; t.item = item; t.color = 0xFFE89868; t.time = System.currentTimeMillis();
+		t.yes = yes; t.no = no;
+		toasts.add(t);
+		while (toasts.size() > 4) toasts.remove(0);
 	}
 
 	public String teamName = "";
@@ -225,6 +237,8 @@ public final class TeamStore {
 				}
 			}
 			case "disconnected" -> {
+				ScreenShare.stopAll();
+				RemoteControl.stopAll("Disconnected");
 				for (Member mem : members.values()) mem.online = false;
 				for (MateState ms : mates.values()) ms.offline = true;
 				pendingList.clear();
@@ -273,6 +287,8 @@ public final class TeamStore {
 			case "chess" -> Chess.receive(m);
 			case "voice" -> Voice.receive(m);
 			case "image" -> Images.receive(m);
+			case "share" -> ScreenShare.receive(m);
+			case "ctl" -> RemoteControl.receive(m);
 			case "merge_back" -> {
 				long since = TeamClient.get().takeoverTime();
 				JsonArray mine = new JsonArray();

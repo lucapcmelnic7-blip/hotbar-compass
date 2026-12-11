@@ -33,11 +33,18 @@ public final class Chess {
 		public final java.util.Map<String, Integer> seen = new java.util.HashMap<>();
 		/** When the last move was made, for the little slide animation. */
 		public long lastMoveAt;
+		/** Bot strength (elo) when playing the bot. */
+		public int botElo = 1200;
+		/** Every position so far (for reviewing with the arrow keys). Index 0 = start. */
+		public final List<Game> history = new ArrayList<>();
+		/** A move queued while waiting for the opponent (premove), -1 = none. */
+		public int preFrom = -1, preTo = -1;
 
 		Game copy() {
 			Game g = new Game();
 			System.arraycopy(b, 0, g.b, 0, 64);
 			g.whiteToMove = whiteToMove; g.wK = wK; g.wQ = wQ; g.bK = bK; g.bQ = bQ; g.ep = ep;
+			g.lastFrom = lastFrom; g.lastTo = lastTo;
 			return g;
 		}
 	}
@@ -65,8 +72,42 @@ public final class Chess {
 		g.iAmWhite = white;
 		g.whiteMs = g.blackMs = minutes * 60_000L;
 		g.incMs = 0;
+		g.history.add(g.copy());
 		game = g;
 		selected = -1;
+		viewPly = -1;
+		botThinking = false;
+	}
+
+	/** Bot levels: elo, name, item shown on the button. */
+	public static final Object[][] BOTS = {
+			{400, "Chicken", "minecraft:egg"}, {800, "Zombie", "minecraft:rotten_flesh"}, {1200, "Villager", "minecraft:emerald"},
+			{1600, "Pillager", "minecraft:crossbow"}, {2000, "Warden", "minecraft:sculk_shrieker"}};
+
+	public static void newBot(int elo, String name, int minutes) {
+		newGame("bot", name + " (" + elo + ")", RND.nextBoolean(), minutes);
+		game.botElo = elo;
+	}
+
+	/** -1 = live board; otherwise the move number being reviewed. */
+	public static int viewPly = -1;
+
+	/** The position to draw: live, or the one being reviewed. */
+	public static Game shown() {
+		Game g = game;
+		if (g == null || viewPly < 0 || viewPly >= g.history.size()) return g;
+		return g.history.get(viewPly);
+	}
+
+	/** Arrow keys: step back/forward through the game. */
+	public static void review(int step) {
+		Game g = game;
+		if (g == null || g.history.isEmpty()) return;
+		int last = g.history.size() - 1;
+		int cur = viewPly < 0 ? last : viewPly;
+		cur = Math.max(0, Math.min(last, cur + step));
+		viewPly = cur == last ? -1 : cur;
+		if (step == Integer.MIN_VALUE / 2) viewPly = 0;
 	}
 
 	// ------------------------------------------------------------------ rules
@@ -246,8 +287,21 @@ public final class Chess {
 
 	/** A square was clicked (board coords as we see them). */
 	public static void click(int sq) {
-		if (!myTurn()) return;
 		Game g = game;
+		if (g == null || g.result != null) return;
+		if (viewPly >= 0) { viewPly = -1; return; } // clicking while reviewing goes back to the live game
+		if (!myTurn()) {
+			// premove: pick one of your pieces, then where it should go once it's your turn
+			if (selected >= 0 && sq != selected && g.b[selected] != 0 && white(g.b[selected]) == g.iAmWhite) {
+				g.preFrom = selected;
+				g.preTo = sq;
+				selected = -1;
+				return;
+			}
+			g.preFrom = g.preTo = -1;
+			selected = g.b[sq] != 0 && white(g.b[sq]) == g.iAmWhite ? sq : -1;
+			return;
+		}
 		if (selected >= 0) {
 			int mv = selected * 64 + sq;
 			if (legal(g).contains(mv)) {
@@ -258,6 +312,13 @@ public final class Chess {
 			}
 		}
 		selected = g.b[sq] != 0 && white(g.b[sq]) == g.iAmWhite ? sq : -1;
+	}
+
+	/** Drop the queued premove. */
+	public static void cancelPremove() {
+		Game g = game;
+		if (g != null) g.preFrom = g.preTo = -1;
+		selected = -1;
 	}
 
 	static void move(int from, int to, boolean mine) {
@@ -283,17 +344,26 @@ public final class Chess {
 			san += "+";
 		}
 		g.moves.add(san);
+		g.history.add(g.copy());
 		if (g.result == null && insufficient(g)) g.result = "Draw (not enough pieces to mate)";
 		if (g.result == null) {
 			String key = java.util.Arrays.toString(g.b) + g.whiteToMove + g.wK + g.wQ + g.bK + g.bQ + g.ep;
 			if (g.seen.merge(key, 1, Integer::sum) >= 3) g.result = "Draw by repetition";
 		}
-		if (!mine) botWait = System.currentTimeMillis();
+		if (!mine) {
+			botWait = System.currentTimeMillis();
+			// play the premove right away if it's still legal
+			if (g.result == null && g.preFrom >= 0 && g.whiteToMove == g.iAmWhite) {
+				int pf = g.preFrom, pt = g.preTo;
+				g.preFrom = g.preTo = -1;
+				if (legal(g).contains(pf * 64 + pt)) { move(pf, pt, true); return; }
+			}
+		}
 		if (mine && !"bot".equals(g.opponent)) {
 			JsonObject m = Wire.msg("chess");
 			m.addProperty("to", g.opponent);
 			m.addProperty("op", "move");
-			m.addProperty("from", from);
+			m.addProperty("fs", from); // ("from" is taken: the host fills it with the sender)
 			m.addProperty("sq", to);
 			TeamClient.get().send(m);
 		}
@@ -303,8 +373,76 @@ public final class Chess {
 	public static void tickClock() {
 		updateClock();
 		Game g = game;
-		if (g != null && g.result == null && "bot".equals(g.opponent) && g.whiteToMove != g.iAmWhite
-				&& System.currentTimeMillis() - botWait > 500) botMove();
+		if (g == null || g.result != null || !"bot".equals(g.opponent) || g.whiteToMove == g.iAmWhite) return;
+		int ply = g.moves.size();
+		if (!botThinking && botPly != ply) {
+			botThinking = true;
+			botPly = ply;
+			botResult = -1;
+			Game copy = g.copy();
+			int elo = g.botElo;
+			Thread t = new Thread(() -> {
+				int mv = -1;
+				try { mv = think(copy, elo); } catch (Throwable ignored) {}
+				botResult = mv;
+				botThinking = false;
+			}, "Deflink chess bot");
+			t.setDaemon(true);
+			t.start();
+		}
+		// play it once it's ready (and not instantly, so it feels like a person)
+		if (!botThinking && botResult >= 0 && botPly == ply && System.currentTimeMillis() - botWait > 450) {
+			int mv = botResult;
+			botResult = -1;
+			if (legal(g).contains(mv)) move(mv / 64, mv % 64, false);
+		}
+	}
+
+	private static volatile boolean botThinking;
+	private static volatile int botResult = -1;
+	private static volatile int botPly = -1;
+	private static long botWait;
+
+	/**
+	 * The bot's move at a given strength. Weaker bots look less far ahead, add "noise" to how they
+	 * judge moves and sometimes just blunder.
+	 */
+	static int think(Game g, int elo) {
+		List<Integer> moves = legal(g);
+		if (moves.isEmpty()) return -1;
+		java.util.Collections.shuffle(moves, RND); // some variety between games
+		int depth, noise, budgetMs;
+		double blunder;
+		if (elo <= 400) { depth = 1; noise = 350; blunder = 0.30; budgetMs = 100; }
+		else if (elo <= 800) { depth = 1; noise = 160; blunder = 0.12; budgetMs = 150; }
+		else if (elo <= 1200) { depth = 2; noise = 60; blunder = 0.04; budgetMs = 300; }
+		else if (elo <= 1600) { depth = 3; noise = 20; blunder = 0.0; budgetMs = 700; }
+		else { depth = 5; noise = 0; blunder = 0.0; budgetMs = 1500; }
+		if (RND.nextDouble() < blunder) return moves.get(RND.nextInt(moves.size()));
+		order(g, moves);
+		long deadline = System.nanoTime() + budgetMs * 1_000_000L;
+		int best = moves.get(0);
+		int[] noiseOf = new int[moves.size()];
+		for (int i = 0; i < noiseOf.length; i++) noiseOf[i] = noise == 0 ? 0 : RND.nextInt(noise * 2 + 1) - noise;
+		// look 1 move ahead, then 2, ... while there's time; keep the answer of the deepest finished search
+		for (int d = 1; d <= depth; d++) {
+			int alpha = -1_000_000, bestHere = best;
+			boolean finished = true;
+			// search the previous best first: better cut-offs
+			moves.remove((Integer) best);
+			moves.add(0, best);
+			for (int i = 0; i < moves.size(); i++) {
+				int mv = moves.get(i);
+				Game c = g.copy();
+				apply(c, mv / 64, mv % 64);
+				int score = -search(c, d - 1, -1_000_000, -alpha + noise, deadline) + noiseOf[i];
+				if (score > alpha) { alpha = score; bestHere = mv; }
+				if (System.nanoTime() > deadline && d > 1) { finished = false; break; }
+			}
+			if (finished || d == 1) best = bestHere;
+			if (System.nanoTime() > deadline) break;
+		}
+		return best;
 	}
 
 	/** Only the clocks (never makes a move, so it's safe to call from move()). */
@@ -320,26 +458,7 @@ public final class Chess {
 		if (g.blackMs <= 0) { g.blackMs = 0; g.result = "White wins on time"; }
 	}
 
-	private static long botWait;
 	private static final Random RND = new Random();
-
-	static void botMove() {
-		Game g = game;
-		List<Integer> moves = legal(g);
-		if (moves.isEmpty()) return;
-		java.util.Collections.shuffle(moves, RND); // some variety between games
-		order(g, moves);
-		int best = moves.get(0);
-		int alpha = -1_000_000;
-		long deadline = System.nanoTime() + 120_000_000L; // never hold the game up for long
-		for (int mv : moves) {
-			Game c = g.copy();
-			apply(c, mv / 64, mv % 64);
-			int score = -search(c, 2, -1_000_000, -alpha, deadline);
-			if (score > alpha) { alpha = score; best = mv; }
-		}
-		move(best / 64, best % 64, false);
-	}
 
 	static final int[] VAL = {0, 100, 300, 320, 500, 900, 0};
 
@@ -443,7 +562,7 @@ public final class Chess {
 				ts.toast(ts.nameOf(from) + " accepted", "You are white. Open Deflink > Chess", "minecraft:clock", 0xFF55FF55, null);
 			}
 			case "move" -> {
-				if (game != null && from.equals(game.opponent) && game.result == null) move(Wire.num(m, "from", 0), Wire.num(m, "sq", 0), false);
+				if (game != null && from.equals(game.opponent) && game.result == null) move(Wire.num(m, "fs", -1), Wire.num(m, "sq", -1), false);
 			}
 			case "resign" -> { if (game != null && from.equals(game.opponent)) game.result = (game.iAmWhite ? "White" : "Black") + " wins (resigned)"; }
 			case "draw" -> { if (game != null && from.equals(game.opponent)) { game.drawOffered = true; ts.notice(ts.nameOf(from) + " offers a draw"); } }

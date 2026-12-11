@@ -302,8 +302,8 @@ public final class HostServer {
 		volatile boolean closed;
 		/** Told why they can't join; the line is hung up a moment later so the reason arrives. */
 		volatile boolean denied;
-		// flood protection: 120 burst, 60 per second
-		double tokens = 120;
+		// flood protection: 300 burst, 150 per second (voice + screen share + remote control fit easily)
+		double tokens = 300;
 		long lastRefill = System.nanoTime();
 
 		Conn(Pipe p) { this.socket = p; }
@@ -327,7 +327,7 @@ public final class HostServer {
 
 		boolean allow() {
 			long now = System.nanoTime();
-			tokens = Math.min(120, tokens + (now - lastRefill) / 1e9 * 60);
+			tokens = Math.min(300, tokens + (now - lastRefill) / 1e9 * 150);
 			lastRefill = now;
 			if (tokens < 1) return false;
 			tokens -= 1;
@@ -438,7 +438,7 @@ public final class HostServer {
 		if (me == null) { c.close(); return; }
 		String t = Wire.str(m, "t", "");
 		switch (t) {
-			case "state", "voice", "typing" -> {
+			case "state", "voice", "typing", "share", "ctl" -> {
 				m.addProperty("from", c.uuid);
 				String to = Wire.str(m, "to", null);
 				if (to != null) sendTo(to, m); else broadcast(m, c.uuid);
