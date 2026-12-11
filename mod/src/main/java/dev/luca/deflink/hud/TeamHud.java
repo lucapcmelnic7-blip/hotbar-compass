@@ -54,15 +54,7 @@ public final class TeamHud {
 		}
 		for (TeamStore.Ping p : ts.pings) {
 			if (!sameWorld(p.dim, p.server, myDim, mySrv)) continue;
-			double[] s = Project.toScreen(p.pos, w, h);
-			if (s == null) continue;
-			int col = switch (p.kind) { case "enemy" -> 0xFFFF5555; case "loot" -> 0xFFFFD24A; default -> 0xFF55FFFF; };
-			String what = switch (p.kind) { case "enemy" -> "ENEMY"; case "loot" -> "LOOT"; default -> "GO HERE"; };
-			int x = (int) s[0], y = (int) s[1];
-			ctx.fill(x - 1, y - 14, x + 2, y - 2, col);
-			ctx.fill(x - 4, y - 18, x + 5, y - 13, col);
-			label(ctx, tr, x, y - 30, what + "  " + Math.round(s[2]) + "m", col);
-			ctx.drawCenteredTextWithShadow(tr, (p.target != null ? p.target + " · " : "") + p.name, x, y - 41, 0xFFAAAAAA);
+			ping(ctx, tr, p, w, h, cfg);
 		}
 
 		// --- cards over teammates' heads
@@ -86,6 +78,95 @@ public final class TeamHud {
 		toasts(ctx, tr, w, h, cfg, ts);
 		if (!ts.notice.isEmpty() && System.currentTimeMillis() - ts.noticeTime < 5000) {
 			ctx.drawCenteredTextWithShadow(tr, ts.notice, w / 2, h - 75, 0xFFE89868);
+		}
+	}
+
+	// ------------------------------------------------------------------ pings (CS2 style)
+
+	public static int pingColor(String kind) {
+		return switch (kind) {
+			case "enemy", "danger" -> 0xFFFF4A4A;
+			case "loot" -> 0xFFFFD24A;
+			default -> 0xFF55FFFF;
+		};
+	}
+
+	static String pingLabel(String kind) {
+		return switch (kind) {
+			case "enemy" -> "ENEMY";
+			case "danger" -> "DANGER";
+			case "loot" -> "LOOT";
+			default -> "GO HERE";
+		};
+	}
+
+	private static void ping(DrawContext ctx, TextRenderer tr, TeamStore.Ping p, int w, int h, Config cfg) {
+		long now = System.currentTimeMillis();
+		long age = now - p.time;
+		long life = cfg.pingSeconds * 1000L;
+		if (age > life) return;
+		double[] s = Project.toScreenOrEdge(p.pos, w, h, 18);
+		int col = pingColor(p.kind);
+		// fade out during the last second
+		float fade = Math.min(1f, (life - age) / 1000f);
+		int a = (int) (255 * fade);
+		int colA = (a << 24) | (col & 0xFFFFFF);
+		int x = (int) s[0], y = (int) s[1];
+		String dist = Math.round(s[2]) + "m";
+		if (s[3] == 1) {
+			// drops in from above, then a ring pulses out from it every second
+			float drop = Math.min(1f, age / 180f);
+			int dy = (int) ((1 - drop) * (1 - drop) * -22);
+			float ring = (age % 1000) / 1000f;
+			int r = (int) (4 + ring * 12);
+			int ra = (int) (a * (1 - ring) * 0.8f);
+			if (ra > 4) outline(ctx, x - r, y - r + dy, x + r + 1, y + r + 1 + dy, (ra << 24) | (col & 0xFFFFFF));
+			boolean danger = p.kind.equals("danger") || p.kind.equals("enemy");
+			if (danger && (age / 250) % 2 == 0 && age < 1500) outline(ctx, x - 7, y - 7 + dy, x + 8, y + 8 + dy, colA);
+			diamond(ctx, x, y + dy, 5, colA);
+			ctx.fill(x, y + dy + 6, x + 1, y + dy + 14, (a / 2 << 24) | (col & 0xFFFFFF));
+			String label = pingLabel(p.kind) + "  " + dist;
+			int tw = tr.getWidth(label);
+			ctx.fill(x - tw / 2 - 3, y + dy - 22, x + tw / 2 + 3, y + dy - 11, (Math.min(a, 0x90) << 24));
+			ctx.drawText(tr, label, x - tw / 2, y + dy - 20, colA, false);
+			String who = (p.target != null ? p.target + " · " : "") + p.name;
+			ctx.drawCenteredTextWithShadow(tr, who, x, y + dy + 16, (a << 24) | 0xBBBBBB);
+		} else {
+			// off screen: an arrow on the edge pointing at it
+			double ang = s[4];
+			int ax = (int) (x - Math.cos(ang) * 4), ay = (int) (y - Math.sin(ang) * 4);
+			arrowHead(ctx, ax, ay, ang, colA);
+			int lx = (int) (x - Math.cos(ang) * 16), ly = (int) (y - Math.sin(ang) * 16);
+			String label = pingLabel(p.kind).charAt(0) + " " + dist;
+			ctx.drawCenteredTextWithShadow(tr, label, lx, ly - 4, colA);
+		}
+	}
+
+	private static void outline(DrawContext ctx, int x1, int y1, int x2, int y2, int c) {
+		ctx.fill(x1, y1, x2, y1 + 1, c);
+		ctx.fill(x1, y2 - 1, x2, y2, c);
+		ctx.fill(x1, y1 + 1, x1 + 1, y2 - 1, c);
+		ctx.fill(x2 - 1, y1 + 1, x2, y2 - 1, c);
+	}
+
+	/** A small pixel diamond, like a map marker. */
+	private static void diamond(DrawContext ctx, int x, int y, int r, int c) {
+		for (int i = -r; i <= r; i++) {
+			int half = r - Math.abs(i);
+			ctx.fill(x - half, y + i, x + half + 1, y + i + 1, c);
+		}
+		ctx.fill(x - 1, y - 1, x + 2, y + 2, 0xFFFFFFFF & ((c >>> 24) << 24 | 0xFFFFFF));
+	}
+
+	/** A pixel arrow head pointing along the angle. */
+	private static void arrowHead(DrawContext ctx, int x, int y, double ang, int c) {
+		double cos = Math.cos(ang), sin = Math.sin(ang);
+		for (int d = 0; d < 7; d++) {
+			int half = d / 2;
+			for (int o = -half; o <= half; o++) {
+				int px = (int) Math.round(x - cos * d - sin * o), py = (int) Math.round(y - sin * d + cos * o);
+				ctx.fill(px, py, px + 1, py + 1, c);
+			}
 		}
 	}
 

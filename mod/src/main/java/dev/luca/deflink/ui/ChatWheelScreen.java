@@ -81,7 +81,7 @@ public class ChatWheelScreen extends Screen {
 		if (click.button() == 1) {
 			done = true;
 			close();
-			Events.ping(false);
+			Events.ping(null);
 			return true;
 		}
 		return super.mouseClicked(click, doubled);

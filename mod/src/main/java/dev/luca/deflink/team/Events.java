@@ -26,8 +26,8 @@ public final class Events {
 
 	// ------------------------------------------------------------------ pings
 
-	/** Ping what we're looking at: an enemy player, or a spot. Sneak = "loot". */
-	public static void ping(boolean loot) {
+	/** Ping what we're looking at: an enemy player, or a spot. kind null = automatic, or "loot"/"danger". */
+	public static void ping(String force) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		ClientPlayerEntity p = mc.player;
 		if (p == null || mc.world == null) return;
@@ -52,12 +52,12 @@ public final class Events {
 		}
 		String kind;
 		if (target != null) {
-			kind = "enemy";
+			kind = "danger".equals(force) ? "danger" : "enemy";
 		} else {
 			HitResult hit = p.raycast(256, tp, false);
 			if (hit == null || hit.getType() == HitResult.Type.MISS) at = eye.add(look.multiply(64));
 			else at = hit.getPos();
-			kind = loot ? "loot" : "go";
+			kind = force != null ? force : "go";
 		}
 		JsonObject d = new JsonObject();
 		d.addProperty("pk", kind);
@@ -205,9 +205,9 @@ public final class Events {
 				p.time = System.currentTimeMillis();
 				ts.pings.removeIf(o -> o.from.equals(p.from));
 				ts.pings.add(p);
-				if (!mine && cfg.pingSound) {
-					if (p.kind.equals("enemy")) Warnings.play(cfg.alertEnemyPing);
-					else Warnings.playId("minecraft:block.note_block.bit");
+				if (cfg.pingSound) {
+					if (p.kind.equals("enemy") || p.kind.equals("danger")) { if (!mine) Warnings.play(cfg.alertEnemyPing); }
+					else Warnings.playId("minecraft:block.note_block.pling"); // the little CS2-style "ping"
 				}
 			}
 			case "death" -> {

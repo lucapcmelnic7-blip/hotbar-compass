@@ -71,7 +71,7 @@ public class DeflinkClient implements ClientModInitializer {
 				TeamStore ts = TeamStore.get();
 				HostServer.start(false, ts.myUuid(), ts.myName());
 			}
-			if (HostServer.isRunning() || !cfg.teamAddress.isBlank()) TeamClient.get().start();
+			if (HostServer.isRunning() || !cfg.teamAddress.isBlank() || dev.luca.deflink.net.Link.isTeamCode(cfg.inviteCode)) TeamClient.get().start();
 		}));
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
 			Safe.run("voice stop", Voice::stop);
@@ -92,6 +92,7 @@ public class DeflinkClient implements ClientModInitializer {
 	}
 
 	private static boolean prevR, prevX;
+	private static long lastPingPress;
 
 	private static void keys(MinecraftClient mc) {
 		while (openKey.wasPressed()) {
@@ -104,7 +105,12 @@ public class DeflinkClient implements ClientModInitializer {
 			Config.save();
 		}
 		while (pingKey.wasPressed()) {
-			if (mc.currentScreen == null) Events.ping(mc.player != null && mc.player.isSneaking());
+			if (mc.currentScreen != null || mc.player == null) continue;
+			// like CS2: press = "go here" (on a player = enemy), double press = danger, sneak = loot
+			long now = System.currentTimeMillis();
+			boolean doubleTap = now - lastPingPress < 350;
+			lastPingPress = doubleTap ? 0 : now;
+			Events.ping(doubleTap ? "danger" : mc.player.isSneaking() ? "loot" : null);
 		}
 		while (shotKey.wasPressed()) Images.sendScreenshot("team");
 		if (wheelKey.isPressed() && mc.currentScreen == null && mc.player != null) {

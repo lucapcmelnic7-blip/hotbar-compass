@@ -160,6 +160,17 @@ public final class TeamStore {
 		while (toasts.size() > 4) toasts.remove(0);
 	}
 
+	private long reconnectAt;
+
+	/** Keep the code we join with in sync with the team's current code. Returns true if it changed. */
+	private boolean rememberCode(Config cfg) {
+		if (dev.luca.deflink.net.Link.isTeamCode(code) && !code.equals(cfg.inviteCode) && cfg.teamAddress.isBlank()) {
+			cfg.inviteCode = code;
+			return true;
+		}
+		return false;
+	}
+
 	/** One message from the host (game thread). */
 	public void handle(JsonObject m) {
 		String t = Wire.str(m, "t", "");
@@ -180,6 +191,7 @@ public final class TeamStore {
 				if (m.has("stats")) for (Map.Entry<String, JsonElement> e : m.getAsJsonObject("stats").entrySet()) stats.put(e.getKey(), e.getValue().getAsJsonObject());
 				Config cfg = Config.get();
 				cfg.teamName = teamName;
+				rememberCode(cfg);
 				Config.save();
 				if (isAdmin() && cfg.backupHost && !cfg.publicAddress.isBlank() && !isHost()) {
 					JsonObject b = Wire.msg("admin");
@@ -194,6 +206,13 @@ public final class TeamStore {
 				role = Wire.str(m, "role", role);
 				code = Wire.str(m, "code", code);
 				readMembers(m);
+				if (rememberCode(Config.get())) Config.save();
+			}
+			case "code_changed" -> {
+				code = Wire.str(m, "code", code);
+				if (rememberCode(Config.get())) Config.save();
+				notice("The team code changed. You're moved over automatically.");
+				reconnectAt = System.currentTimeMillis() + 1500;
 			}
 			case "presence" -> {
 				String u = Wire.str(m, "uuid", "");
@@ -380,5 +399,9 @@ public final class TeamStore {
 		requests.removeIf(r -> now - r.time > 120_000);
 		mates.values().removeIf(ms -> ms.offline && now - ms.receivedAt > cfg.deadKeepSeconds * 1000L);
 		typing.values().removeIf(v -> now - (Long) v[1] > 5000);
+		if (reconnectAt > 0 && now > reconnectAt) {
+			reconnectAt = 0;
+			TeamClient.get().reconnect();
+		}
 	}
 }

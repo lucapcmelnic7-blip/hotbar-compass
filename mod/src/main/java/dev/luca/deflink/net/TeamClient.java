@@ -12,6 +12,7 @@ import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.util.ArrayList;
@@ -31,7 +32,7 @@ public final class TeamClient {
 	public static TeamClient get() { return INSTANCE; }
 
 	private final ConcurrentLinkedQueue<JsonObject> inbound = new ConcurrentLinkedQueue<>();
-	private volatile Socket socket;
+	private volatile Pipe pipe;
 	private volatile Outbox outbox;
 	private volatile Status status = Status.OFF;
 	private volatile String detail = "";
@@ -73,8 +74,8 @@ public final class TeamClient {
 	}
 
 	private void closeSocket() {
-		Socket s = socket;
-		if (s != null) try { s.close(); } catch (Exception ignored) {}
+		Pipe p = pipe;
+		if (p != null) p.close();
 	}
 
 	/** Queue a message for the host. Never blocks the game; dropped when not connected. */
@@ -97,26 +98,44 @@ public final class TeamClient {
 		backupDuty();
 	}
 
-	private List<String> addresses() {
+	/** One way to reach the host: a direct TCP address, or the team code through the brokers. */
+	private record Endpoint(String label, String tcp, String code, boolean backupBox) {}
+
+	private List<Endpoint> endpoints() {
 		Config cfg = Config.get();
-		LinkedHashSet<String> list = new LinkedHashSet<>();
+		List<Endpoint> list = new ArrayList<>();
 		HostServer h = HostServer.running();
-		if (h != null) list.add("127.0.0.1:" + h.port());
-		if (!cfg.teamAddress.isBlank()) list.add(cfg.teamAddress.trim());
-		for (String b : cfg.backupAddresses) if (!b.isBlank() && !b.equalsIgnoreCase(cfg.publicAddress)) list.add(b.trim());
-		return new ArrayList<>(list);
+		if (h != null) list.add(new Endpoint("this PC", "127.0.0.1:" + h.port(), null, false));
+		if (!cfg.teamAddress.isBlank()) {
+			// advanced: direct connection (playit.gg etc.)
+			LinkedHashSet<String> addrs = new LinkedHashSet<>();
+			addrs.add(cfg.teamAddress.trim());
+			for (String b : cfg.backupAddresses) if (!b.isBlank() && !b.equalsIgnoreCase(cfg.publicAddress)) addrs.add(b.trim());
+			for (String a : addrs) list.add(new Endpoint(a, a, null, false));
+		} else if (Link.isTeamCode(cfg.inviteCode)) {
+			String code = Link.normalize(cfg.inviteCode);
+			list.add(new Endpoint("the team", null, code, false));
+			if (h == null) list.add(new Endpoint("the backup host", null, code, true));
+		}
+		return list;
+	}
+
+	private boolean linkMode() {
+		Config cfg = Config.get();
+		return cfg.teamAddress.isBlank() && Link.isTeamCode(cfg.inviteCode);
 	}
 
 	private void loop() {
 		int delay = 2;
 		while (wanted) {
 			boolean any = false;
-			for (String addr : addresses()) {
+			for (Endpoint e : endpoints()) {
 				if (!wanted) break;
 				status = Status.CONNECTING;
-				detail = "Connecting to " + addr;
+				detail = e.tcp != null ? "Connecting to " + e.label + "..." : "Looking for " + e.label + "...";
 				try {
-					runSession(addr);
+					if (e.tcp != null) runTcp(e);
+					else runLink(e);
 					any = true;
 					delay = 2;
 				} catch (DeniedException d) {
@@ -125,13 +144,13 @@ public final class TeamClient {
 					wanted = false;
 					TeamStore.get().notice(detail);
 					return;
-				} catch (Exception e) {
-					DeflinkClient.LOGGER.debug("Team connection to {} failed: {}", addr, e.toString());
+				} catch (Exception ex) {
+					DeflinkClient.LOGGER.debug("Team connection to {} failed: {}", e.label, ex.toString());
 				} finally {
 					Outbox ob = outbox;
 					if (ob != null) ob.close();
 					closeSocket();
-					socket = null;
+					pipe = null;
 					outbox = null;
 					connectedTo = "";
 					if (status == Status.ONLINE || status == Status.WAITING_APPROVAL) {
@@ -141,35 +160,67 @@ public final class TeamClient {
 				if (any) break;
 			}
 			if (!wanted) break;
-			if (addresses().isEmpty()) {
+			if (endpoints().isEmpty()) {
 				status = Status.OFF;
-				detail = "No team address set";
+				detail = "Not in a team yet";
 			} else {
 				status = Status.CONNECTING;
-				detail = "Can't reach the team host, retrying...";
+				detail = linkMode() ? "The host isn't online right now (their Minecraft must be open). Retrying..."
+						: "Can't reach the team host, retrying...";
 				if (failingSince == 0) failingSince = System.currentTimeMillis();
 			}
 			sleep(delay * 1000L);
-			delay = Math.min(delay * 2, 30);
+			delay = Math.min(delay * 2, 20);
 		}
 		status = Status.OFF;
 	}
 
-	private void runSession(String addr) throws Exception {
-		String host = addr;
+	private void runTcp(Endpoint e) throws Exception {
+		String host = e.tcp;
 		int port = 25590;
-		int colon = addr.lastIndexOf(':');
+		int colon = host.lastIndexOf(':');
 		if (colon > 0) {
-			host = addr.substring(0, colon);
-			port = Integer.parseInt(addr.substring(colon + 1).trim());
+			port = Integer.parseInt(host.substring(colon + 1).trim());
+			host = host.substring(0, colon);
 		}
 		Socket s = new Socket();
-		socket = s;
+		pipe = Pipe.of(s);
 		s.connect(new InetSocketAddress(host, port), 8000);
 		s.setTcpNoDelay(true);
-		s.setSoTimeout(40_000); // the host sends a keepalive every 10s; silence means it's gone
-		DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream()));
-		DataOutputStream o = new DataOutputStream(new BufferedOutputStream(s.getOutputStream()));
+		session(pipe, e.label, 40_000);
+	}
+
+	/** Through the brokers: try each until the host answers. */
+	private void runLink(Endpoint e) throws Exception {
+		boolean reachedAny = false;
+		for (String broker : Mqtt.brokers()) {
+			if (!wanted) return;
+			Pipe p;
+			try {
+				p = Link.connect(e.code, e.backupBox, broker);
+			} catch (Exception ex) {
+				continue; // this broker is down or blocked here
+			}
+			reachedAny = true;
+			pipe = p;
+			try {
+				session(p, e.label, 8_000);
+				return;
+			} catch (NoAnswer na) {
+				p.close();
+			}
+		}
+		if (!reachedAny) throw new IOException("no broker reachable");
+		throw new IOException("no answer");
+	}
+
+	/** Nobody answered at all (host not there). */
+	private static final class NoAnswer extends Exception {}
+
+	private void session(Pipe p, String label, int firstReplyMs) throws Exception {
+		p.timeout(firstReplyMs);
+		DataInputStream in = new DataInputStream(new BufferedInputStream(p.in()));
+		DataOutputStream o = new DataOutputStream(new BufferedOutputStream(p.out()));
 
 		MinecraftClient mc = MinecraftClient.getInstance();
 		Session session = mc.getSession();
@@ -178,11 +229,22 @@ public final class TeamClient {
 		hello.addProperty("proto", Wire.PROTOCOL);
 		hello.addProperty("name", session.getUsername());
 		hello.addProperty("uuid", uuid == null ? "" : uuid.toString().replace("-", ""));
-		hello.addProperty("code", Config.get().inviteCode.trim());
+		hello.addProperty("code", Link.normalize(Config.get().inviteCode));
 		Wire.write(o, hello);
 
+		boolean answered = false;
 		while (wanted) {
-			JsonObject m = Wire.read(in);
+			JsonObject m;
+			try {
+				m = Wire.read(in);
+			} catch (java.net.SocketTimeoutException te) {
+				if (!answered) throw new NoAnswer();
+				throw te;
+			}
+			if (!answered) {
+				answered = true;
+				p.timeout(40_000); // the host sends a keepalive every 10s; silence means it's gone
+			}
 			String t = Wire.str(m, "t", "");
 			switch (t) {
 				case Wire.KEEPALIVE -> {}
@@ -204,7 +266,7 @@ public final class TeamClient {
 				case "welcome" -> {
 					status = Status.ONLINE;
 					detail = "Connected";
-					connectedTo = addr;
+					connectedTo = label;
 					failingSince = 0;
 					inbound.add(m);
 					if (takeoverTime > 0 && HostServer.running() == null) {
@@ -236,20 +298,24 @@ public final class TeamClient {
 		if (h != null && h.isBackupMode()) {
 			if (now - lastProbe > 30_000) {
 				lastProbe = now;
-				String primary = cfg.teamAddress.trim();
-				new Thread(() -> {
-					if (reachable(primary)) {
+				boolean link = linkMode();
+				String primary = cfg.teamAddress.trim(), code = cfg.inviteCode;
+				Thread t = new Thread(() -> {
+					if (link ? probeLink(code) : reachable(primary)) {
 						MinecraftClient.getInstance().execute(() -> {
 							DeflinkClient.LOGGER.info("Team host is back, handing over");
 							HostServer.stop();
 							reconnect();
 						});
 					}
-				}, "Deflink probe").start();
+				}, "Deflink probe");
+				t.setDaemon(true);
+				t.start();
 			}
 			return;
 		}
-		if (h == null && ts.isAdmin() && cfg.backupHost && !cfg.publicAddress.isBlank()
+		boolean canBackup = linkMode() || !cfg.publicAddress.isBlank();
+		if (h == null && ts.isAdmin() && cfg.backupHost && canBackup
 				&& failingSince > 0 && now - failingSince > 20_000 && status != Status.ONLINE) {
 			failingSince = 0;
 			String err = HostServer.start(true, ts.myUuid(), ts.myName());
@@ -259,6 +325,25 @@ public final class TeamClient {
 				reconnect();
 			}
 		}
+	}
+
+	/** Is the real host answering on the team code? */
+	private static boolean probeLink(String code) {
+		for (String broker : Mqtt.brokers()) {
+			Pipe p = null;
+			try {
+				p = Link.connect(code, false, broker);
+				p.timeout(6000);
+				DataOutputStream o = new DataOutputStream(new BufferedOutputStream(p.out()));
+				Wire.write(o, Wire.msg("probe"));
+				JsonObject r = Wire.read(new DataInputStream(new BufferedInputStream(p.in())));
+				if ("here".equals(Wire.str(r, "t", ""))) return true;
+			} catch (Exception ignored) {
+			} finally {
+				if (p != null) p.close();
+			}
+		}
+		return false;
 	}
 
 	public long takeoverTime() { return takeoverTime; }

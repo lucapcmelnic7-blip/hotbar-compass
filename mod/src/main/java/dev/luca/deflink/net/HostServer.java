@@ -43,8 +43,8 @@ import java.util.regex.Pattern;
 
 /**
  * The team server that runs inside the host's (or a backup admin's) Minecraft.
- * Teammates connect over TCP (through a playit.gg tunnel). Everything it knows is
- * saved in config/deflink/team/.
+ * Teammates reach it with just the team code (through free public brokers, see {@link Link}),
+ * or directly over TCP if someone set up playit.gg. Everything it knows is saved in config/deflink/team/.
  *
  * Threading: each connection has a reader thread and a writer ({@link Outbox}). All team state
  * is only touched on one "host" thread, so nothing can be changed by two people at once.
@@ -95,6 +95,8 @@ public final class HostServer {
 		return t;
 	});
 	private ServerSocket server;
+	private int boundPort;
+	private Link.HostListener link;
 	private volatile boolean stopping;
 	private boolean dirty;
 	private final SecureRandom rnd = new SecureRandom();
@@ -108,7 +110,10 @@ public final class HostServer {
 	public static HostServer running() { return running; }
 	public static boolean isRunning() { return running != null && !running.stopping; }
 	public boolean isBackupMode() { return backupMode; }
-	public int port() { return port; }
+	public int port() { return boundPort; }
+	/** Team-code mode: on how many public brokers teammates can reach us (0 = only direct). */
+	public int brokersUp() { Link.HostListener l = link; return l == null ? 0 : l.brokersUp(); }
+	public boolean usesTeamCode() { return link != null; }
 	public int onlineCount() { return online.size(); }
 	public TeamData data() { return data; }
 
@@ -127,22 +132,33 @@ public final class HostServer {
 			DeflinkClient.LOGGER.warn("Could not load team data", e);
 			return "Could not read the saved team data (see log)";
 		}
+		boolean teamCode = Link.isTeamCode(h.data.code);
 		try {
 			h.server = new ServerSocket();
 			h.server.setReuseAddress(true);
 			h.server.bind(new InetSocketAddress(h.port));
-		} catch (BindException e) {
-			return "Port " + port + " is already used by another program";
 		} catch (Exception e) {
-			DeflinkClient.LOGGER.warn("Could not start team host", e);
-			return "Could not open port " + port + ": " + e.getMessage();
+			// With a team code the port only matters for direct connections; any free one works for us.
+			try { h.server.close(); } catch (Exception ignored) {}
+			if (!teamCode) {
+				if (e instanceof BindException) return "Port " + port + " is already used by another program";
+				DeflinkClient.LOGGER.warn("Could not start team host", e);
+				return "Could not open port " + port + ": " + e.getMessage();
+			}
+			try {
+				h.server = new ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress());
+			} catch (Exception e2) {
+				return "Could not start: " + e2.getMessage();
+			}
 		}
+		h.boundPort = h.server.getLocalPort();
 		running = h;
 		Thread t = new Thread(h::acceptLoop, "Deflink host accept");
 		t.setDaemon(true);
 		t.start();
+		if (teamCode) h.link = new Link.HostListener(h.data.code, backup, h::startConn);
 		h.host.scheduleWithFixedDelay(h::flush, 5, 5, TimeUnit.SECONDS);
-		DeflinkClient.LOGGER.info("Team host started on port {} (backup={})", h.port, backup);
+		DeflinkClient.LOGGER.info("Team host started on port {} (backup={}, team code={})", h.boundPort, backup, teamCode);
 		return null;
 	}
 
@@ -152,6 +168,7 @@ public final class HostServer {
 		h.stopping = true;
 		running = null;
 		try { h.server.close(); } catch (Exception ignored) {}
+		if (h.link != null) h.link.stop();
 		try {
 			// save and say goodbye on the host thread, but don't wait forever
 			h.host.submit(() -> {
@@ -206,7 +223,8 @@ public final class HostServer {
 			data.name = ownerName + "'s team";
 		}
 		if (!backupMode) data.members.put(ownerUuid, new Member(ownerUuid, ownerName, Role.HOST));
-		if (data.code == null || data.code.isEmpty()) data.code = newCode();
+		if (!backupMode && !Link.isTeamCode(data.code)) data.code = Link.newCode();
+		if (data.code == null) data.code = "";
 		Path hf = dir.resolve("history.json");
 		if (Files.exists(hf)) {
 			try {
@@ -250,12 +268,6 @@ public final class HostServer {
 		}
 	}
 
-	private String newCode() {
-		String abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-		StringBuilder sb = new StringBuilder("TEAM-");
-		for (int i = 0; i < 4; i++) sb.append(abc.charAt(rnd.nextInt(abc.length())));
-		return sb.toString();
-	}
 
 	// --------------------------------------------------------------- networking
 
@@ -265,19 +277,25 @@ public final class HostServer {
 				Socket s = server.accept();
 				if (online.size() + pending.size() > 64) { s.close(); continue; }
 				s.setTcpNoDelay(true);
-				s.setSoTimeout(30_000);
-				Conn c = new Conn(s);
-				Thread t = new Thread(c::run, "Deflink host conn");
-				t.setDaemon(true);
-				t.start();
+				startConn(Pipe.of(s));
 			} catch (Exception e) {
 				if (!stopping) DeflinkClient.LOGGER.debug("accept failed", e);
 			}
 		}
 	}
 
+	/** A new teammate connection (TCP or through a broker). */
+	private void startConn(Pipe p) {
+		if (stopping || online.size() + pending.size() > 64) { p.close(); return; }
+		try { p.timeout(30_000); } catch (Exception ignored) {}
+		Conn c = new Conn(p);
+		Thread t = new Thread(c::run, "Deflink host conn");
+		t.setDaemon(true);
+		t.start();
+	}
+
 	private final class Conn {
-		final Socket socket;
+		final Pipe socket;
 		Outbox outbox;
 		String uuid, name, serverId, code;
 		volatile boolean authed;
@@ -288,7 +306,7 @@ public final class HostServer {
 		double tokens = 120;
 		long lastRefill = System.nanoTime();
 
-		Conn(Socket s) { this.socket = s; }
+		Conn(Pipe p) { this.socket = p; }
 
 		void send(JsonObject m) {
 			Outbox o = outbox;
@@ -304,7 +322,7 @@ public final class HostServer {
 			closed = true;
 			Outbox o = outbox;
 			if (o != null) o.close();
-			try { socket.close(); } catch (Exception ignored) {}
+			socket.close();
 		}
 
 		boolean allow() {
@@ -318,8 +336,8 @@ public final class HostServer {
 
 		void run() {
 			try {
-				DataInputStream in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
-				outbox = new Outbox(new DataOutputStream(new BufferedOutputStream(socket.getOutputStream())), "Deflink host send", this::close);
+				DataInputStream in = new DataInputStream(new BufferedInputStream(socket.in()));
+				outbox = new Outbox(new DataOutputStream(new BufferedOutputStream(socket.out())), "Deflink host send", this::close);
 				while (!stopping && !closed) {
 					JsonObject m = Wire.read(in, authed ? Wire.MAX_FRAME : Wire.MAX_FRAME_UNAUTHED);
 					String t = Wire.str(m, "t", "");
@@ -362,10 +380,16 @@ public final class HostServer {
 				c.send(ch);
 				return true;
 			}
+			case "probe" -> { // "is the host there?" from a backup host
+				c.send(Wire.msg("here"));
+				c.denied = true;
+				host.schedule(c::close, 500, TimeUnit.MILLISECONDS);
+				return false;
+			}
 			case "auth" -> {
 				if (c.uuid == null) { deny(c, "Log in first"); return false; }
 				boolean ok = verify(c.name, c.serverId, c.uuid);
-				c.socket.setSoTimeout(40_000); // the other side sends a keepalive every 10s
+				c.socket.timeout(40_000); // the other side sends a keepalive every 10s
 				exec(() -> finishAuth(c, ok));
 				return true;
 			}
@@ -529,7 +553,7 @@ public final class HostServer {
 		w.addProperty("team", data.name);
 		w.addProperty("role", mem.role.name());
 		w.addProperty("backup", backupMode);
-		if (mem.role != Role.MEMBER) w.addProperty("code", data.code);
+		w.addProperty("code", data.code);
 		w.add("members", membersJson());
 		JsonArray b = new JsonArray();
 		for (String a : data.backups.values()) b.add(a);
@@ -653,8 +677,20 @@ public final class HostServer {
 				membersChanged();
 			}
 			case "newcode" -> {
-				data.code = newCode();
+				if (backupMode) return;
+				String next = Link.newCode();
+				data.code = next;
 				dirty = true;
+				flush();
+				// everyone online gets the new code and reconnects with it; anyone removed can't
+				JsonObject cc = Wire.msg("code_changed");
+				cc.addProperty("code", next);
+				broadcast(cc, null);
+				if (link != null) {
+					Link.HostListener old = link;
+					link = new Link.HostListener(next, false, this::startConn);
+					host.schedule(old::stop, 3, TimeUnit.SECONDS);
+				}
 				membersChanged();
 			}
 			case "rename" -> {
@@ -683,7 +719,7 @@ public final class HostServer {
 		for (Conn c : online.values()) {
 			Member m = data.members.get(c.uuid);
 			JsonObject copy = u.deepCopy();
-			if (m != null && m.role != Role.MEMBER) copy.addProperty("code", data.code);
+			copy.addProperty("code", data.code);
 			if (m != null) copy.addProperty("role", m.role.name());
 			c.send(copy);
 			if (m != null && m.role != Role.MEMBER) {

@@ -6,6 +6,7 @@ import dev.luca.deflink.hud.Project;
 import dev.luca.deflink.hud.TeamHud;
 import dev.luca.deflink.marks.MarkStyle;
 import dev.luca.deflink.net.HostServer;
+import dev.luca.deflink.net.Link;
 import dev.luca.deflink.net.TeamClient;
 import dev.luca.deflink.sound.CustomSounds;
 import dev.luca.deflink.team.Chess;
@@ -80,7 +81,18 @@ public class DeflinkScreen extends Screen {
 	public DeflinkScreen(Screen parent) {
 		super(Text.literal("Deflink"));
 		this.parent = parent;
-		if (!(net.minecraft.client.MinecraftClient.getInstance().currentScreen instanceof DeflinkScreen)) openedAt = System.currentTimeMillis();
+		if (!(net.minecraft.client.MinecraftClient.getInstance().currentScreen instanceof DeflinkScreen)) {
+			openedAt = System.currentTimeMillis();
+			if (!inTeam()) tab = Tab.HOST; // first thing to do: join or create a team
+		}
+	}
+
+	/** In a team = connected, connecting with a code/address, or hosting. */
+	private static boolean inTeam() {
+		Config c = Config.get();
+		return HostServer.isRunning() || TeamClient.get().isOnline()
+				|| (TeamClient.get().status() != TeamClient.Status.OFF && TeamClient.get().status() != TeamClient.Status.DENIED
+				&& (!c.inviteCode.isBlank() || !c.teamAddress.isBlank()));
 	}
 
 	@Override
@@ -103,7 +115,7 @@ public class DeflinkScreen extends Screen {
 		ph = Math.min(height - 16, 280);
 		px = (width - pw) / 2;
 		py = (height - ph) / 2;
-		String[] names = {"Chats", "Team", "Chess", "Host", "Alerts", "Settings"};
+		String[] names = {"Chats", "Team", "Chess", inTeam() ? "Members" : "Join", "Alerts", "Settings"};
 		int total = 0;
 		int[] ws = new int[names.length];
 		for (int i = 0; i < names.length; i++) { ws[i] = textRenderer.getWidth(names[i]) + 12; total += ws[i] + 2; }
@@ -612,66 +624,95 @@ public class DeflinkScreen extends Screen {
 	// ------------------------------------------------------------------ host
 
 	private TextFieldWidget addrField, codeField, portField, publicField, nameField;
+	private static boolean advanced = false;
+	private int hostMembersTop, pendingTop;
 
+	/**
+	 * The Join / Members tab. Kept as simple as possible:
+	 * paste a code and press Join, or press Create team. Everything else is optional.
+	 */
 	private void initHost(int top) {
 		Config c = cfg();
 		TeamStore ts = ts();
 		int x = px + 10, w = pw - 20;
-		int y = top + 12;
-		addrField = field(x, y, 190, c.teamAddress, "Team address (host:port)");
-		codeField = field(x + 194, y, 80, c.inviteCode, "Invite code");
-		boolean on = TeamClient.get().status() != TeamClient.Status.OFF;
-		button(x + 278, y - 1, 70, on ? "Reconnect" : "Connect", () -> {
-			c.teamAddress = addrField.getText().trim();
-			c.inviteCode = codeField.getText().trim();
-			Config.save();
-			TeamClient.get().start();
-			reopen();
-		});
-		if (on) button(x + 352, y - 1, 60, "Leave", () -> { TeamClient.get().stop(); reopen(); });
-		y += 40;
-		if (!HostServer.isRunning()) {
+		TeamClient.Status st = TeamClient.get().status();
+		boolean hosting = HostServer.isRunning();
+
+		if (!inTeam() && !advanced) {
+			// ---------------- not in a team: join with a code, or create one
+			int y = top + 34;
+			codeField = field(x, y, 200, Link.isTeamCode(c.inviteCode) ? c.inviteCode : "", "DFL-XXXX-XXXX-XXXX");
+			codeField.setMaxLength(24);
+			button(x + 204, y - 1, 46, "Paste", () -> codeField.setText(Link.normalize(client.keyboard.getClipboard())));
+			button(x + 254, y - 1, 70, "Join", () -> join(codeField.getText()));
+			int y2 = y + 58;
+			button(x, y2, 140, "Create a team", this::createTeam);
+			button(x + w - 150, py + ph - 24, 150, "Advanced (playit.gg)", () -> { advanced = true; reopen(); });
+			return;
+		}
+		if (!inTeam()) {
+			// ---------------- advanced: direct address (playit.gg)
+			int y = top + 34;
+			addrField = field(x, y, 190, c.teamAddress, "Address (host:port)");
+			codeField = field(x + 194, y, 110, c.inviteCode, "Invite code");
+			button(x + 308, y - 1, 70, "Connect", () -> {
+				c.teamAddress = addrField.getText().trim();
+				c.inviteCode = codeField.getText().trim();
+				Config.save();
+				TeamClient.get().start();
+				reopen();
+			});
+			y += 56;
 			portField = field(x, y, 60, String.valueOf(c.hostPort), "Port");
 			publicField = field(x + 64, y, 200, c.publicAddress, "Your playit.gg address");
-			button(x + 268, y - 1, 120, "Host a team here", () -> {
+			button(x + 268, y - 1, 110, "Host with playit", () -> {
 				saveHostFields();
-				String err = HostServer.start(false, ts.myUuid(), ts.myName());
-				if (err != null) ts.notice(err);
-				else { c.hostOnStart = true; Config.save(); TeamClient.get().start(); }
-				reopen();
+				createTeam();
 			});
-		} else {
-			HostServer h = HostServer.running();
-			publicField = field(x, y, 200, c.publicAddress, "Your playit.gg address");
-			button(x + 204, y - 1, 40, "Save", this::saveHostFields);
-			button(x + 248, y - 1, 40, "Copy", () -> client.keyboard.setClipboard(c.publicAddress));
-			button(x + w - 90, y - 1, 90, h.isBackupMode() ? "Stop backup" : "Stop hosting", () -> {
-				HostServer.stop();
-				c.hostOnStart = false;
-				Config.save();
-				TeamClient.get().reconnect();
-				reopen();
-			});
+			button(x + w - 150, py + ph - 24, 150, "Back to simple", () -> { advanced = false; reopen(); });
+			return;
 		}
-		y += 30;
+
+		// ---------------- in a team
+		int y = top + 4;
+		if (st == TeamClient.Status.ONLINE || hosting) {
+			button(x + w - 70, y - 2, 70, hosting ? "Stop hosting" : "Leave team", hosting ? this::stopHosting : this::leaveTeam);
+		} else {
+			button(x + w - 70, y - 2, 70, "Cancel", this::leaveTeam);
+		}
+		y += 34;
+		button(x + w - 70, y - 2, 70, "Copy code", () -> {
+			client.keyboard.setClipboard(ts.code.isEmpty() ? c.inviteCode : ts.code);
+			ts.notice("Team code copied. Send it to your teammates.");
+		});
+		if (ts.isAdmin() && TeamClient.get().isOnline()) {
+			button(x + w - 144, y - 2, 70, "New code", () -> client.setScreen(new net.minecraft.client.gui.screen.ConfirmScreen(yes -> {
+				if (yes) ts.admin("newcode", null, null, null);
+				reopen();
+			}, Text.literal("Make a new team code?"),
+					Text.literal("Teammates online now are moved over automatically. Anyone offline (or removed) needs the new code."))));
+		}
+		y += 28;
 		if (ts.isAdmin() && TeamClient.get().isOnline()) {
 			nameField = field(x, y, 140, ts.teamName, "Team name");
-			button(x + 144, y - 1, 50, "Rename", () -> ts.admin("rename", null, "name", nameField.getText()));
-			button(x + 200, y - 1, 70, "Copy code", () -> client.keyboard.setClipboard(ts.code));
-			button(x + 274, y - 1, 60, "New code", () -> ts.admin("newcode", null, null, null));
-			if (!ts.isHost()) toggle(x + 338, y - 1, w - 338, "Backup host", () -> c.backupHost, v -> {
+			button(x + 144, y - 1, 56, "Rename", () -> ts.admin("rename", null, "name", nameField.getText()));
+			if (!ts.isHost()) toggle(x + 206, y - 1, w - 206, "Stand in when host is off", () -> c.backupHost, v -> {
 				c.backupHost = v;
-				ts.admin("backup", null, "address", v ? c.publicAddress : "");
+				Config.save();
+				if (!c.publicAddress.isBlank()) ts.admin("backup", null, "address", v ? c.publicAddress : "");
 			});
 			y += 26;
+			pendingTop = y;
 			for (var p : new ArrayList<>(ts.pendingList)) {
 				String u = dev.luca.deflink.net.Wire.str(p, "uuid", "");
-				button(x + w - 110, y, 52, "Accept", () -> { ts.admin("approve", u, null, null); });
-				button(x + w - 54, y, 54, "Deny", () -> { ts.admin("deny", u, null, null); });
+				button(x + w - 110, y, 52, "Accept", () -> ts.admin("approve", u, null, null));
+				button(x + w - 54, y, 54, "Deny", () -> ts.admin("deny", u, null, null));
 				y += 22;
 			}
-			hostMembersTop = y + 12;
-			int my = hostMembersTop;
+		}
+		hostMembersTop = y + 14;
+		int my = hostMembersTop;
+		if (ts.isAdmin() && TeamClient.get().isOnline()) {
 			for (TeamStore.Member m : ts.members.values()) {
 				if (my > py + ph - 24) break;
 				if (!m.role.equals("HOST") && !m.uuid.equals(ts.myUuid())) {
@@ -683,7 +724,60 @@ public class DeflinkScreen extends Screen {
 		}
 	}
 
-	private int hostMembersTop;
+	private void join(String raw) {
+		Config c = cfg();
+		String code = Link.normalize(raw);
+		if (!Link.isTeamCode(code)) {
+			ts().notice("That doesn't look like a team code (DFL-XXXX-XXXX-XXXX)");
+			return;
+		}
+		c.inviteCode = code;
+		c.teamAddress = "";
+		Config.save();
+		TeamClient.get().start();
+		tab = Tab.HOST;
+		reopen();
+	}
+
+	private void createTeam() {
+		Config c = cfg();
+		TeamStore ts = ts();
+		if (!advanced) c.teamAddress = "";
+		String err = HostServer.start(false, ts.myUuid(), ts.myName());
+		if (err != null) { ts.notice(err); return; }
+		HostServer h = HostServer.running();
+		c.hostOnStart = true;
+		if (h != null && Link.isTeamCode(h.data().code)) c.inviteCode = h.data().code;
+		Config.save();
+		TeamClient.get().start();
+		client.keyboard.setClipboard(c.inviteCode);
+		ts.notice("Team created. Your team code is copied: send it to your teammates.");
+		reopen();
+	}
+
+	private void stopHosting() {
+		client.setScreen(new net.minecraft.client.gui.screen.ConfirmScreen(yes -> {
+			if (yes) {
+				Config c = cfg();
+				HostServer.stop();
+				c.hostOnStart = false;
+				Config.save();
+				TeamClient.get().reconnect();
+			}
+			reopen();
+		}, Text.literal("Stop hosting?"),
+				Text.literal("Teammates can't chat or see each other until you host again (or an admin stands in). Your team, members and history stay saved on this PC.")));
+	}
+
+	private void leaveTeam() {
+		Config c = cfg();
+		TeamClient.get().stop();
+		c.inviteCode = "";
+		c.teamAddress = "";
+		Config.save();
+		advanced = false;
+		reopen();
+	}
 
 	private void saveHostFields() {
 		Config c = cfg();
@@ -694,30 +788,62 @@ public class DeflinkScreen extends Screen {
 
 	private void renderHost(DrawContext ctx) {
 		TeamStore ts = ts();
-		int x = px + 10, top = py + 32;
-		ctx.drawText(textRenderer, "Join a team", x, top, TXT, true);
+		Config c = cfg();
+		int x = px + 10, w = pw - 20, top = py + 32;
 		TeamClient.Status st = TeamClient.get().status();
-		int col = switch (st) { case ONLINE -> 0xFF55FF55; case DENIED -> 0xFFFF5555; case WAITING_APPROVAL -> 0xFFFFFF55; default -> MUT; };
-		String s = st == TeamClient.Status.ONLINE ? "Connected to " + ts.teamName + (ts.hostIsBackup ? " (backup host)" : "") + "  ·  " + cap(ts.role) : TeamClient.get().detail();
-		ctx.drawText(textRenderer, s, x + 70, top, col, false);
-		int y = top + 40;
-		if (!HostServer.isRunning()) {
-			ctx.drawText(textRenderer, "Host a team on this PC", x, y - 12, TXT, true);
-			ctx.drawText(textRenderer, "1. Install playit.gg and make a TCP tunnel to port " + cfg().hostPort + ".", x, y + 22, MUT, false);
-			ctx.drawText(textRenderer, "2. Paste the address playit gives you above, then press Host.", x, y + 32, MUT, false);
-			ctx.drawText(textRenderer, "Chat history, members and stats are saved on this PC.", x, y + 42, DIM, false);
-		} else {
-			HostServer h = HostServer.running();
-			ctx.drawText(textRenderer, (h.isBackupMode() ? "Backup host" : "Hosting") + " on port " + h.port() + "  ·  " + h.onlineCount() + " online", x, y - 12, 0xFF55FF55, true);
+		boolean hosting = HostServer.isRunning();
+
+		if (!inTeam() && !advanced) {
+			ctx.drawText(textRenderer, "Join your team", x, top + 4, TXT, true);
+			ctx.drawText(textRenderer, "Paste the team code a teammate sent you, then press Join.", x, top + 18, MUT, false);
+			if (st == TeamClient.Status.DENIED) ctx.drawText(textRenderer, TeamClient.get().detail(), x, top + 52, 0xFFFF5555, false);
+			ctx.fill(x, top + 70, x + w, top + 71, 0xFF303036);
+			ctx.drawText(textRenderer, "No team yet?", x, top + 78, TXT, true);
+			ctx.drawText(textRenderer, "Create one: this PC becomes the host and you get a code to share.", x + 146, top + 96, MUT, false);
+			ctx.drawText(textRenderer, "Nothing else to install or set up.", x + 146, top + 106, MUT, false);
+			ctx.drawText(textRenderer, "The host's Minecraft has to be open for the team to talk (admins can stand in).", x, top + 130, DIM, false);
+			return;
 		}
+		if (!inTeam()) {
+			ctx.drawText(textRenderer, "Advanced: direct connection", x, top + 4, TXT, true);
+			ctx.drawText(textRenderer, "Only if you use playit.gg or port forwarding. Team codes don't need this.", x, top + 18, MUT, false);
+			ctx.drawText(textRenderer, "Host here: make a playit.gg TCP tunnel to the port, paste its address.", x, top + 78, MUT, false);
+			return;
+		}
+
+		// status line
+		int col = switch (st) { case ONLINE -> 0xFF55FF55; case WAITING_APPROVAL -> 0xFFFFFF55; case DENIED -> 0xFFFF5555; default -> MUT; };
+		String head;
+		if (hosting) {
+			HostServer h = HostServer.running();
+			head = (h.isBackupMode() ? "Standing in as host" : "You're hosting") + (ts.teamName.isEmpty() ? "" : " " + ts.teamName) + "  ·  " + h.onlineCount() + " online";
+			col = 0xFF55FF55;
+		} else if (st == TeamClient.Status.ONLINE) {
+			head = "In " + ts.teamName + (ts.hostIsBackup ? " (an admin is standing in for the host)" : "") + "  ·  " + cap(ts.role);
+		} else {
+			head = TeamClient.get().detail();
+		}
+		ctx.drawText(textRenderer, textRenderer.trimToWidth(head, w - 80), x, top + 6, col, true);
+		if (hosting) {
+			HostServer h = HostServer.running();
+			String reach = h.usesTeamCode() ? (h.brokersUp() > 0 ? "Teammates can reach you with the code" : "Connecting to the internet relay...")
+					: "Direct connections on port " + h.port();
+			ctx.drawText(textRenderer, reach, x, top + 18, h.brokersUp() > 0 || !h.usesTeamCode() ? MUT : 0xFFFFFF55, false);
+		}
+
+		// the code, big and copyable
+		String code = ts.code.isEmpty() ? c.inviteCode : ts.code;
+		ctx.drawText(textRenderer, "Team code", x, top + 34, MUT, false);
+		ctx.drawText(textRenderer, code.isEmpty() ? "-" : code, x + 60, top + 34, ACC, true);
+
 		if (ts.isAdmin() && TeamClient.get().isOnline()) {
-			int yy = y + 30;
-			ctx.drawText(textRenderer, "Invite code: " + ts.code, x, yy + 22, ACC, false);
-			int py2 = yy + 26;
+			int py2 = pendingTop;
 			for (var p : ts.pendingList) {
 				ctx.drawText(textRenderer, dev.luca.deflink.net.Wire.str(p, "name", "?") + " wants to join", x, py2 + 6, 0xFFFFFF55, false);
 				py2 += 22;
 			}
+		}
+		if (!ts.members.isEmpty()) {
 			ctx.drawText(textRenderer, "Members", x, hostMembersTop - 11, TXT, true);
 			int my = hostMembersTop;
 			for (TeamStore.Member m : ts.members.values()) {
@@ -725,7 +851,7 @@ public class DeflinkScreen extends Screen {
 				TeamHud.head(ctx, m.uuid, x, my + 2, 12);
 				ctx.drawText(textRenderer, m.name, x + 16, my + 4, m.online ? TXT : MUT, false);
 				ctx.fill(x + 100, my + 6, x + 104, my + 10, m.online ? 0xFF55FF55 : 0xFF5A5A60);
-				if (m.role.equals("HOST") || m.uuid.equals(ts.myUuid())) ctx.drawText(textRenderer, cap(m.role), px + pw - 80, my + 4, ACC, false);
+				if (m.role.equals("HOST") || m.uuid.equals(ts.myUuid()) || !ts.isAdmin()) ctx.drawText(textRenderer, cap(m.role), px + pw - 80, my + 4, ACC, false);
 				my += 20;
 			}
 		}

@@ -201,7 +201,7 @@ public class CompassHud {
 		if (cfg.compassPings) {
 			for (dev.luca.deflink.team.TeamStore.Ping p : ts.pings) {
 				if (!p.dim.isEmpty() && !p.dim.equals(myDim)) continue;
-				int col = p.kind.equals("enemy") ? 0xFFFF5555 : p.kind.equals("loot") ? 0xFFFFD24A : 0xFF55FFFF;
+				int col = dev.luca.deflink.hud.TeamHud.pingColor(p.kind);
 				marker(ctx, cx, cy, dev.luca.deflink.hud.Project.bearing(me, p.pos), col, false);
 			}
 		}
