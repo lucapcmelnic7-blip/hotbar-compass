@@ -53,6 +53,12 @@ public final class TeamHud {
 			label(ctx, tr, (int) s[0], (int) s[1], d.name + " died  " + Math.round(s[2]) + "m", 0xFFDDDDEE);
 			ctx.drawItem(new ItemStack(Items.TOTEM_OF_UNDYING), (int) s[0] - 8, (int) s[1] - 28);
 		}
+		if (cfg.showWaypoints) {
+			for (TeamStore.Waypoint wp : ts.waypoints) {
+				if (!sameWorld(wp.dim, wp.server, myDim, mySrv)) continue;
+				waypoint(ctx, tr, wp, w, h, mc);
+			}
+		}
 		for (TeamStore.Ping p : ts.pings) {
 			if (!sameWorld(p.dim, p.server, myDim, mySrv)) continue;
 			ping(ctx, tr, p, w, h, cfg);
@@ -77,6 +83,7 @@ public final class TeamHud {
 
 		if (cfg.framesEnabled) frames(ctx, tr, w, h, cfg, ts, mc);
 		if (cfg.armorHud) armorHud(ctx, tr, w, h, mc);
+		if (cfg.killFeed) killFeed(ctx, tr, w, h, ts);
 		toasts(ctx, tr, w, h, cfg, ts);
 		if (!ts.notice.isEmpty() && System.currentTimeMillis() - ts.noticeTime < 5000) {
 			ctx.drawCenteredTextWithShadow(tr, ts.notice, w / 2, h - 75, 0xFFE89868);
@@ -350,6 +357,55 @@ public final class TeamHud {
 			ctx.drawCenteredTextWithShadow(tr, "hides: " + String.join(", ", ms.hidden), 0, cfg.cardDistance && dist > 8 ? 12 : 2, 0xFFFFAA00);
 		}
 		m.popMatrix();
+	}
+
+	/** A team waypoint: a small flag badge with its name and distance (fainter when far away). */
+	private static void waypoint(DrawContext ctx, TextRenderer tr, TeamStore.Waypoint wp, int w, int h, MinecraftClient mc) {
+		double[] s = Project.toScreen(wp.pos.add(0, 1.2, 0), w, h);
+		if (s == null) return;
+		float x = (float) s[0], y = (float) s[1];
+		int col = wp.color & 0xFFFFFF;
+		// near the crosshair = full detail, otherwise just the badge
+		double off = Math.hypot(x - w / 2.0, y - h / 2.0);
+		int a = off < 60 ? 0xFF : 0xB0;
+		Circles.disc(ctx, x, y, 5.5f, (0xC0 << 24) | 0x15161A);
+		Circles.ring(ctx, x, y, 5.5f, 1.3f, (a << 24) | col);
+		Circles.disc(ctx, x, y, 2f, (a << 24) | col);
+		String d = Math.round(s[2]) + "m";
+		if (off < 60) {
+			String t = wp.name + "  " + d;
+			int tw = tr.getWidth(t);
+			ctx.fill((int) x - tw / 2 - 3, (int) y - 19, (int) x + tw / 2 + 3, (int) y - 8, 0x90000000);
+			ctx.drawText(tr, t, (int) x - tw / 2, (int) y - 17, 0xFF000000 | col, false);
+		} else {
+			ctx.drawCenteredTextWithShadow(tr, d, (int) x, (int) y + 8, (a << 24) | 0xC8C8CC);
+		}
+	}
+
+	/** Kill feed on the right: teammates' kills in green, teammates dying in red. */
+	private static void killFeed(DrawContext ctx, TextRenderer tr, int w, int h, TeamStore ts) {
+		long now = System.currentTimeMillis();
+		int y = h / 3;
+		for (TeamStore.Kill k : new ArrayList<>(ts.kills)) {
+			long age = now - k.time;
+			if (age > 8000) continue;
+			int a = age > 7000 ? (int) (255 * (8000 - age) / 1000f) : 255;
+			if (a < 8) continue;
+			String sword = " ⚔ ";
+			int tw = tr.getWidth(k.killer) + tr.getWidth(sword) + tr.getWidth(k.victim);
+			int x = w - tw - 10;
+			int slide = age < 200 ? (int) ((1 - age / 200f) * 20) : 0;
+			int bg = k.teamDeath ? 0x60500000 : k.teamKill ? 0x60004010 : 0x60000000;
+			ctx.fill(x - 4 + slide, y - 2, w - 4 + slide, y + 10, (Math.min(a, 0x90) << 24) | (bg & 0xFFFFFF));
+			if (k.teamDeath || k.teamKill) ctx.fill(w - 6 + slide, y - 2, w - 4 + slide, y + 10, (a << 24) | (k.teamDeath ? 0xFF4A4A : 0x4CD94C));
+			int cx = x + slide;
+			ctx.drawText(tr, k.killer, cx, y, (a << 24) | (k.teamKill ? 0x7CE07C : 0xFF8080), true);
+			cx += tr.getWidth(k.killer);
+			ctx.drawText(tr, sword, cx, y, (a << 24) | 0xCCCCCC, true);
+			cx += tr.getWidth(sword);
+			ctx.drawText(tr, k.victim, cx, y, (a << 24) | (k.teamDeath ? 0x7CE07C : 0xFF8080), true);
+			y += 13;
+		}
 	}
 
 	/** "You're live" and "X is controlling you" banners at the top. */

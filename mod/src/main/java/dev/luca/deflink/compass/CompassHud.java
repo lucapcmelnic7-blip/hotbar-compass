@@ -205,6 +205,13 @@ public class CompassHud {
 				marker(ctx, cx, cy, dev.luca.deflink.hud.Project.bearing(me, p.pos), col, false);
 			}
 		}
+		if (cfg.showWaypoints) {
+			for (dev.luca.deflink.team.TeamStore.Waypoint wp : ts.waypoints) {
+				if (!wp.dim.isEmpty() && !wp.dim.equals(myDim)) continue;
+				if (!wp.server.isEmpty() && !wp.server.equalsIgnoreCase(mySrv)) continue;
+				marker(ctx, cx, cy, dev.luca.deflink.hud.Project.bearing(me, wp.pos), 0xFF000000 | wp.color, false);
+			}
+		}
 		if (cfg.compassDeaths) {
 			for (dev.luca.deflink.team.TeamStore.Death d : ts.deaths) {
 				if (!d.dim.isEmpty() && !d.dim.equals(myDim)) continue;

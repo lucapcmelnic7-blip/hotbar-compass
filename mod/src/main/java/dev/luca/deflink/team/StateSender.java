@@ -181,6 +181,10 @@ public final class StateSender {
 		String me = TeamStore.get().myName();
 		String killer = args[1] instanceof Text t ? t.getString() : String.valueOf(args[1]);
 		String victim = args[0] instanceof Text t ? t.getString() : String.valueOf(args[0]);
+		TeamStore ts = TeamStore.get();
+		// kill feed: anything involving the team; I report my own kills and deaths to teammates elsewhere
+		if (killer.equals(me) || victim.equals(me)) Events.kill(killer, victim);
+		else if (ts.isMateName(killer) || ts.isMateName(victim)) ts.addKill(killer, victim);
 		if (killer.equals(me) && !victim.equals(me)) {
 			Events.stat("kills");
 			Map<String, Config.Mark> marks = Config.get().marks;

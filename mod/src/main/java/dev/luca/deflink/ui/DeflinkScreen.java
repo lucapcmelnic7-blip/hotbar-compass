@@ -401,6 +401,11 @@ public class DeflinkScreen extends Screen {
 	private void initTeam(int top) {
 		TeamStore ts = ts();
 		List<TeamStore.Member> list = mates();
+		// team tools along the bottom of the list
+		int tb = py + ph - 26, tw3 = 38;
+		button(px + 8, tb, tw3, "Wayp.", () -> client.setScreen(new WaypointsScreen(this)));
+		button(px + 8 + tw3 + 1, tb, tw3, "Stash", () -> client.setScreen(new StashScreen(this)));
+		button(px + 8 + 2 * (tw3 + 1), tb, tw3, "Stats", () -> client.setScreen(new StatsScreen(this)));
 		if (selectedMate == null && !list.isEmpty()) selectedMate = list.get(0).uuid;
 		int y = top;
 		for (TeamStore.Member m : list) {
@@ -433,7 +438,7 @@ public class DeflinkScreen extends Screen {
 	private void renderTeam(DrawContext ctx) {
 		TeamStore ts = ts();
 		int top = py + 32;
-		well(ctx, px + 6, top - 2, px + 126, py + ph - 8);
+		well(ctx, px + 6, top - 2, px + 126, py + ph - 30);
 		int y = top;
 		for (TeamStore.Member m : mates()) {
 			MateState ms = ts.mates.get(m.uuid);
@@ -1110,6 +1115,9 @@ public class DeflinkScreen extends Screen {
 				y += 22;
 				toggle(x, y, h2, "Count totems", () -> c.countTotems, v -> c.countTotems = v);
 				toggle(x2, y, h2, "Count TNT carts", () -> c.countCarts, v -> c.countCarts = v);
+				y += 22;
+				toggle(x, y, h2, "Kill feed", () -> c.killFeed, v -> c.killFeed = v);
+				toggle(x2, y, h2, "Team waypoints", () -> c.showWaypoints, v -> c.showWaypoints = v);
 			}
 			case COMPASS -> {
 				toggle(x, y, h2, "Compass", () -> c.compassEnabled, v -> c.compassEnabled = v);
@@ -1217,6 +1225,12 @@ public class DeflinkScreen extends Screen {
 							if (l.isEmpty()) c.hideFrom.remove(u); else c.hideFrom.put(u, l);
 						});
 					}
+				}
+				if (privacyMate == null) {
+					int yy = y + 5 * 21 + 4;
+					toggle(x, yy, h2, "Share chests (stash)", () -> c.shareStash, v -> c.shareStash = v);
+					toggle(x2, yy, h2, "Watch without asking", () -> c.shareScreenNoAsk, v -> c.shareScreenNoAsk = v);
+					toggle(x, yy + 21, h2, "Share Litematica", () -> c.shareLitematica, v -> c.shareLitematica = v);
 				}
 			}
 			case KEYS -> button(x, y + 60, w, "Change keys in Minecraft's Controls", () -> client.setScreen(new KeybindsScreen(this, client.options)));

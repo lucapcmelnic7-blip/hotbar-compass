@@ -81,6 +81,7 @@ public class DeflinkClient implements ClientModInitializer {
 			if (overlay) return message;
 			try { return JoinLinks.decorate(message, ""); } catch (Exception e) { return message; }
 		});
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> Safe.run("leave", dev.luca.deflink.team.LitematicaShare::clear));
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> Safe.run("join", () -> {
 			TeamClient.get().retryNow(); // a world join often means the network is back
 			Config cfg = Config.get();
@@ -116,6 +117,8 @@ public class DeflinkClient implements ClientModInitializer {
 		Safe.run("voice", Voice::tick);
 		Safe.run("screenshots", Images::tick);
 		Safe.run("screen share", dev.luca.deflink.team.ScreenShare::tick);
+		Safe.run("stash", () -> dev.luca.deflink.team.StashTracker.tick(mc));
+		Safe.run("litematica", () -> dev.luca.deflink.team.LitematicaShare.tick(mc));
 		Safe.run("remote control", () -> dev.luca.deflink.team.RemoteControl.tick(mc));
 		Safe.run("keys", () -> keys(mc));
 	}

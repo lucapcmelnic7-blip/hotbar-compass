@@ -53,6 +53,14 @@ public final class JoinLinks {
 					ctx.getSource().sendFeedback(Text.literal("Invite copied. Paste it in chat: teammates with Deflink can click it.").formatted(Formatting.GOLD));
 					return 1;
 				}))
+				.then(literal("waypoint").then(argument("name", StringArgumentType.greedyString()).executes(ctx -> {
+					var mc = MinecraftClient.getInstance();
+					if (mc.player == null) return 0;
+					Events.addWaypoint(StringArgumentType.getString(ctx, "name"), mc.player.getEntityPos(), 0x55FFFF);
+					ctx.getSource().sendFeedback(Text.literal("Waypoint saved for the team").formatted(Formatting.AQUA));
+					return 1;
+				})))
+				.then(literal("stash").executes(ctx -> { DeflinkClient.openSoon(new dev.luca.deflink.ui.StashScreen(null)); return 1; }))
 				.then(literal("fix").executes(ctx -> { DeflinkClient.openSoon(new FixItScreen(null)); return 1; }))
 				.then(literal("setup").executes(ctx -> { DeflinkClient.openSoon(new WizardScreen(null)); return 1; })));
 	}

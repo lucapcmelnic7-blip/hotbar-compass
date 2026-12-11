@@ -114,6 +114,78 @@ public final class TeamStore {
 	public final Map<String, Integer> unread = new LinkedHashMap<>();
 	public final List<JsonObject> pendingList = new ArrayList<>();
 	public final List<Ping> pings = new ArrayList<>();
+
+	/** A team waypoint (saved by the host, shown in the world and on the compass). */
+	public static final class Waypoint {
+		public String id, name, dim, server, by;
+		public Vec3d pos;
+		public int color;
+	}
+
+	/** One line in the kill feed. */
+	public static final class Kill {
+		public String killer, victim;
+		public boolean teamKill, teamDeath;
+		public long time;
+	}
+
+	/** A chest a teammate looked in. */
+	public static final class Stash {
+		public String key, dim, server, block, by;
+		public int x, y, z;
+		public long time;
+		public final Map<String, Integer> items = new LinkedHashMap<>();
+	}
+
+	public final List<Waypoint> waypoints = new ArrayList<>();
+	public final List<Kill> kills = new ArrayList<>();
+	public final Map<String, Stash> stash = new LinkedHashMap<>();
+
+	public void readWaypoint(JsonObject o) {
+		String id = Wire.str(o, "id", "");
+		waypoints.removeIf(w -> w.id.equals(id));
+		if (o.has("remove")) return;
+		Waypoint w = new Waypoint();
+		w.id = id;
+		w.name = Wire.str(o, "name", "?");
+		w.pos = new Vec3d(Wire.dbl(o, "x", 0), Wire.dbl(o, "y", 0), Wire.dbl(o, "z", 0));
+		w.dim = Wire.str(o, "dim", "");
+		w.server = Wire.str(o, "srv", "");
+		w.by = Wire.str(o, "by", "");
+		w.color = Wire.num(o, "color", 0x55FFFF);
+		waypoints.add(w);
+	}
+
+	public void readStash(String key, JsonObject o) {
+		if (o == null || o.has("remove") || !o.has("items")) { stash.remove(key); return; }
+		Stash st = new Stash();
+		st.key = key;
+		st.x = Wire.num(o, "x", 0); st.y = Wire.num(o, "y", 0); st.z = Wire.num(o, "z", 0);
+		st.dim = Wire.str(o, "dim", ""); st.server = Wire.str(o, "srv", "");
+		st.block = Wire.str(o, "block", "Chest"); st.by = Wire.str(o, "by", "");
+		st.time = Wire.lng(o, "time", System.currentTimeMillis());
+		for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("items").entrySet()) {
+			try { st.items.put(e.getKey(), e.getValue().getAsInt()); } catch (Exception ignored) {}
+		}
+		stash.put(key, st);
+	}
+
+	public void addKill(String killer, String victim) {
+		Kill k = new Kill();
+		k.killer = killer; k.victim = victim; k.time = System.currentTimeMillis();
+		k.teamKill = isMateName(killer);
+		k.teamDeath = isMateName(victim);
+		// same kill reported by several teammates on the same server: show it once
+		for (Kill o : kills) if (o.killer.equals(killer) && o.victim.equals(victim) && k.time - o.time < 3000) return;
+		kills.add(k);
+		while (kills.size() > 6) kills.remove(0);
+	}
+
+	public boolean isMateName(String n) {
+		if (n.equalsIgnoreCase(myName())) return true;
+		for (Member m : members.values()) if (m.name.equalsIgnoreCase(n)) return true;
+		return false;
+	}
 	public final List<Death> deaths = new ArrayList<>();
 	public final List<Request> requests = new ArrayList<>();
 	public final List<Toast> toasts = new ArrayList<>();
@@ -201,6 +273,10 @@ public final class TeamStore {
 				for (JsonElement e : m.getAsJsonArray("history")) addChat(e.getAsJsonObject(), false);
 				if (m.has("marks")) for (JsonElement e : m.getAsJsonArray("marks")) applyMark(e.getAsJsonObject());
 				if (m.has("stats")) for (Map.Entry<String, JsonElement> e : m.getAsJsonObject("stats").entrySet()) stats.put(e.getKey(), e.getValue().getAsJsonObject());
+				waypoints.clear();
+				if (m.has("waypoints")) for (JsonElement e : m.getAsJsonArray("waypoints")) readWaypoint(e.getAsJsonObject());
+				stash.clear();
+				if (m.has("stash")) for (Map.Entry<String, JsonElement> e : m.getAsJsonObject("stash").entrySet()) readStash(e.getKey(), e.getValue().getAsJsonObject());
 				Config cfg = Config.get();
 				cfg.teamName = teamName;
 				rememberCode(cfg);
@@ -232,6 +308,7 @@ public final class TeamStore {
 				boolean on = Wire.bool(m, "online");
 				if (mem != null) mem.online = on;
 				if (!on) {
+					LitematicaShare.forget(u);
 					MateState ms = mates.get(u);
 					if (ms != null) ms.offline = true;
 				}
@@ -239,6 +316,7 @@ public final class TeamStore {
 			case "disconnected" -> {
 				ScreenShare.stopAll();
 				RemoteControl.stopAll("Disconnected");
+				LitematicaShare.clear();
 				for (Member mem : members.values()) mem.online = false;
 				for (MateState ms : mates.values()) ms.offline = true;
 				pendingList.clear();
@@ -289,6 +367,7 @@ public final class TeamStore {
 			case "image" -> Images.receive(m);
 			case "share" -> ScreenShare.receive(m);
 			case "ctl" -> RemoteControl.receive(m);
+			case "schem" -> LitematicaShare.receive(m);
 			case "merge_back" -> {
 				long since = TeamClient.get().takeoverTime();
 				JsonArray mine = new JsonArray();

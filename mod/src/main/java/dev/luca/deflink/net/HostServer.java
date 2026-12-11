@@ -70,6 +70,10 @@ public final class HostServer {
 		public Map<String, String> backups = new LinkedHashMap<>(); // admin uuid -> public address
 		public JsonArray marks = new JsonArray();
 		public JsonObject stats = new JsonObject();
+		/** Team waypoints: {id, name, x, y, z, dim, srv, by, color}. */
+		public JsonArray waypoints = new JsonArray();
+		/** Chests teammates opened: key (srv|dim|x,y,z) -> {x,y,z, dim, srv, block, by, time, items:{id:count}}. */
+		public JsonObject stash = new JsonObject();
 	}
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -218,6 +222,8 @@ public final class HostServer {
 		if (data.backups == null) data.backups = new LinkedHashMap<>();
 		if (data.marks == null) data.marks = new JsonArray();
 		if (data.stats == null) data.stats = new JsonObject();
+		if (data.waypoints == null) data.waypoints = new JsonArray();
+		if (data.stash == null) data.stash = new JsonObject();
 		if (!backupMode && (data.owner == null || data.owner.isEmpty())) {
 			data.owner = ownerUuid;
 			data.name = ownerName + "'s team";
@@ -438,7 +444,7 @@ public final class HostServer {
 		if (me == null) { c.close(); return; }
 		String t = Wire.str(m, "t", "");
 		switch (t) {
-			case "state", "voice", "typing", "share", "ctl" -> {
+			case "state", "voice", "typing", "share", "ctl", "schem" -> {
 				m.addProperty("from", c.uuid);
 				String to = Wire.str(m, "to", null);
 				if (to != null) sendTo(to, m); else broadcast(m, c.uuid);
@@ -560,6 +566,8 @@ public final class HostServer {
 		w.add("backups", b);
 		w.add("marks", data.marks.deepCopy());
 		w.add("stats", data.stats.deepCopy());
+		w.add("waypoints", data.waypoints.deepCopy());
+		w.add("stash", data.stash.deepCopy());
 		w.add("history", historyTail("team", Long.MAX_VALUE, 200, mem.uuid));
 		return w;
 	}
@@ -758,7 +766,61 @@ public final class HostServer {
 				m.add("stats", s.deepCopy());
 				dirty = true;
 			}
-			case "ping", "death", "pop", "onway" -> {}
+			case "wp" -> {
+				String id = Wire.str(m, "id", "");
+				if (!id.matches("[0-9a-f]{8,32}")) return false;
+				JsonArray keep = new JsonArray();
+				for (JsonElement e : data.waypoints) if (!Wire.str(e.getAsJsonObject(), "id", "").equals(id)) keep.add(e);
+				if (!m.has("remove")) {
+					String name = Wire.str(m, "name", "").trim();
+					if (name.isEmpty() || name.length() > 32) return false;
+					JsonObject wp = new JsonObject();
+					wp.addProperty("id", id);
+					wp.addProperty("name", name);
+					wp.addProperty("x", Wire.dbl(m, "x", 0));
+					wp.addProperty("y", Wire.dbl(m, "y", 0));
+					wp.addProperty("z", Wire.dbl(m, "z", 0));
+					wp.addProperty("dim", Wire.str(m, "dim", ""));
+					wp.addProperty("srv", Wire.str(m, "srv", ""));
+					wp.addProperty("color", Wire.num(m, "color", 0x55FFFF));
+					wp.addProperty("by", c.name);
+					keep.add(wp);
+				}
+				while (keep.size() > 200) keep.remove(0);
+				data.waypoints = keep;
+				dirty = true;
+			}
+			case "stash" -> {
+				String key = Wire.str(m, "srv", "") + "|" + Wire.str(m, "dim", "") + "|" + Wire.num(m, "x", 0) + "," + Wire.num(m, "y", 0) + "," + Wire.num(m, "z", 0);
+				if (key.length() > 200) return false;
+				if (m.has("remove") || !m.has("items") || !m.get("items").isJsonObject()) {
+					data.stash.remove(key);
+				} else {
+					JsonObject items = m.getAsJsonObject("items");
+					if (items.size() > 64) return false;
+					JsonObject st = new JsonObject();
+					for (String k : new String[]{"x", "y", "z"}) st.addProperty(k, Wire.num(m, k, 0));
+					st.addProperty("dim", Wire.str(m, "dim", ""));
+					st.addProperty("srv", Wire.str(m, "srv", ""));
+					st.addProperty("block", Wire.str(m, "block", "Chest"));
+					st.addProperty("by", c.name);
+					st.addProperty("time", System.currentTimeMillis());
+					st.add("items", items.deepCopy());
+					data.stash.add(key, st);
+					// keep it from growing forever: drop the oldest
+					while (data.stash.size() > 1000) {
+						String oldest = null; long t = Long.MAX_VALUE;
+						for (var e : data.stash.entrySet()) {
+							long tt = Wire.lng(e.getValue().getAsJsonObject(), "time", 0);
+							if (tt < t) { t = tt; oldest = e.getKey(); }
+						}
+						data.stash.remove(oldest);
+					}
+				}
+				m.addProperty("key", key);
+				dirty = true;
+			}
+			case "ping", "death", "pop", "onway", "kill" -> {}
 			default -> { return false; }
 		}
 		return true;

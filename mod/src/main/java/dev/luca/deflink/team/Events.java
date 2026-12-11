@@ -132,6 +132,38 @@ public final class Events {
 		stat("deaths");
 	}
 
+	/** Save a waypoint for the whole team at a spot. */
+	public static void addWaypoint(String name, Vec3d pos, int color) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.world == null) return;
+		JsonObject d = new JsonObject();
+		d.addProperty("id", Long.toHexString(new java.util.Random().nextLong() | 0x1000000000000000L));
+		d.addProperty("name", name.length() > 32 ? name.substring(0, 32) : name);
+		d.addProperty("x", Math.floor(pos.x) + 0.5);
+		d.addProperty("y", Math.floor(pos.y));
+		d.addProperty("z", Math.floor(pos.z) + 0.5);
+		d.addProperty("dim", mc.world.getRegistryKey().getValue().toString());
+		d.addProperty("srv", StateSender.currentServer(mc));
+		d.addProperty("color", color & 0xFFFFFF);
+		TeamStore.get().sendEvent("wp", d);
+	}
+
+	public static void removeWaypoint(String id) {
+		JsonObject d = new JsonObject();
+		d.addProperty("id", id);
+		d.addProperty("remove", true);
+		TeamStore.get().sendEvent("wp", d);
+	}
+
+	/** Tell the team about a kill I saw involving me (they may be on another server). */
+	static void kill(String killer, String victim) {
+		TeamStore.get().addKill(killer, victim);
+		JsonObject d = new JsonObject();
+		d.addProperty("killer", killer);
+		d.addProperty("victim", victim);
+		TeamStore.get().sendEvent("kill", d);
+	}
+
 	public static void stat(String what) {
 		if (!Config.get().shareStats) return;
 		JsonObject d = new JsonObject();
@@ -264,6 +296,9 @@ public final class Events {
 				if (cfg.deathBeacon) ts.deaths.add(d);
 				if (!mine) ts.toast(name + " died", "Beacon at their death spot", "minecraft:totem_of_undying", 0xFFFF5555, null);
 			}
+			case "wp" -> ts.readWaypoint(m);
+			case "stash" -> ts.readStash(Wire.str(m, "key", ""), m);
+			case "kill" -> { if (!mine) ts.addKill(Wire.str(m, "killer", "?"), Wire.str(m, "victim", "?")); }
 			case "mark" -> {
 				if (!mine) {
 					ts.applyMark(m);

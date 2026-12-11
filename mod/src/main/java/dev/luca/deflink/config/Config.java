@@ -133,6 +133,12 @@ public class Config {
 	public boolean chessClassic = true;
 	/** Let teammates watch my screen without asking each time. */
 	public boolean shareScreenNoAsk = false;
+	/** Share what's in chests I open with the team (team stash). */
+	public boolean shareStash = true;
+	/** Share my Litematica placements with the team (and show theirs). */
+	public boolean shareLitematica = true;
+	/** Show team waypoints in the world and the kill feed. */
+	public boolean showWaypoints = true, killFeed = true;
 	/** Chess: minutes per side for new games. */
 	public int chessMinutes = 10;
 	public int cardMaxDistance = 0;
