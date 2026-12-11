@@ -26,7 +26,7 @@ public final class Events {
 
 	// ------------------------------------------------------------------ pings
 
-	/** Ping what we're looking at: an enemy player, or a spot. kind null = automatic, or "loot"/"danger". */
+	/** Ping what we're looking at: an enemy player, or a spot. kind null = automatic, or go/enemy/loot/danger/defend/help. */
 	public static void ping(String force) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		ClientPlayerEntity p = mc.player;
@@ -52,7 +52,7 @@ public final class Events {
 		}
 		String kind;
 		if (target != null) {
-			kind = "danger".equals(force) ? "danger" : "enemy";
+			kind = force == null || "go".equals(force) ? "enemy" : force;
 		} else {
 			HitResult hit = p.raycast(256, tp, false);
 			if (hit == null || hit.getType() == HitResult.Type.MISS) at = eye.add(look.multiply(64));

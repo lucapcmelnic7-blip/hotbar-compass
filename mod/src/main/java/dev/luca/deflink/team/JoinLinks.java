@@ -1,0 +1,109 @@
+package dev.luca.deflink.team;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import dev.luca.deflink.DeflinkClient;
+import dev.luca.deflink.net.Link;
+import dev.luca.deflink.ui.DeflinkScreen;
+import dev.luca.deflink.ui.FixItScreen;
+import dev.luca.deflink.ui.WizardScreen;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.ConfirmScreen;
+import net.minecraft.text.ClickEvent;
+import net.minecraft.text.HoverEvent;
+import net.minecraft.text.MutableText;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.argument;
+import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal;
+
+/**
+ * Join with a link: a team code posted in Minecraft chat gets a clickable [Join team] after it,
+ * and /deflink join CODE works anywhere.
+ *   /deflink            open the menu
+ *   /deflink join CODE  join a team (asks first)
+ *   /deflink invite     copy an invite for your team
+ *   /deflink fix        run Fix-it
+ *   /deflink setup      run the setup again
+ */
+public final class JoinLinks {
+	private JoinLinks() {}
+
+	private static final Pattern CODE = Pattern.compile("DFL-[0-9A-Za-z]{4}-[0-9A-Za-z]{4}-[0-9A-Za-z]{4}");
+
+	public static void register(CommandDispatcher<FabricClientCommandSource> d) {
+		d.register(literal("deflink")
+				.executes(ctx -> { DeflinkClient.openSoon(new DeflinkScreen()); return 1; })
+				.then(literal("join").then(argument("code", StringArgumentType.greedyString()).executes(ctx -> {
+					askJoin(StringArgumentType.getString(ctx, "code"));
+					return 1;
+				})))
+				.then(literal("invite").executes(ctx -> {
+					String code = TeamActions.currentCode();
+					if (!Link.isTeamCode(code)) {
+						ctx.getSource().sendError(Text.literal("You're not in a team with a code yet."));
+						return 0;
+					}
+					MinecraftClient.getInstance().keyboard.setClipboard(TeamActions.invite(code));
+					ctx.getSource().sendFeedback(Text.literal("Invite copied. Paste it in chat: teammates with Deflink can click it.").formatted(Formatting.GOLD));
+					return 1;
+				}))
+				.then(literal("fix").executes(ctx -> { DeflinkClient.openSoon(new FixItScreen(null)); return 1; }))
+				.then(literal("setup").executes(ctx -> { DeflinkClient.openSoon(new WizardScreen(null)); return 1; })));
+	}
+
+	public static void askJoin(String raw) {
+		String code = Link.normalize(raw);
+		if (!Link.isTeamCode(code)) {
+			TeamStore.get().notice("That isn't a team code");
+			return;
+		}
+		if (code.equals(TeamActions.currentCode())) {
+			TeamStore.get().notice("You're already in this team");
+			return;
+		}
+		MinecraftClient mc = MinecraftClient.getInstance();
+		String from = TeamActions.seenCode.equals(code) && !TeamActions.seenFrom.isEmpty() ? " (posted by " + TeamActions.seenFrom + ")" : "";
+		DeflinkClient.openSoon(new ConfirmScreen(yes -> {
+			if (!yes) { mc.setScreen(null); return; }
+			String err = TeamActions.join(code);
+			if (err != null) TeamStore.get().notice(err);
+			mc.setScreen(new DeflinkScreen());
+		}, Text.literal("Join this Deflink team?"),
+				Text.literal(code + from + "\n\nThe team's host may need to accept you."
+						+ (TeamActions.currentCode().isEmpty() ? "" : " You'll leave your current team."))));
+	}
+
+	/** Finds a team code in a chat line, or null. */
+	static String find(String s) {
+		Matcher m = CODE.matcher(s);
+		return m.find() ? Link.normalize(m.group()) : null;
+	}
+
+	/** Adds a clickable [Join team] after a team code. Returns the same text if there's none. */
+	public static Text decorate(Text message, String sender) {
+		String code = find(message.getString());
+		if (code == null || !Link.isTeamCode(code)) return message;
+		if (code.equals(TeamActions.currentCode())) return message;
+		TeamActions.seenCode = code;
+		TeamActions.seenFrom = sender == null ? "" : sender;
+		MutableText out = message.copy();
+		out.append(Text.literal(" [Join team]").styled(s -> s
+				.withColor(Formatting.GOLD)
+				.withUnderline(true)
+				// fills in the chat box: press Enter and Deflink asks to confirm
+				.withClickEvent(new ClickEvent.SuggestCommand("/deflink join " + code))
+				.withHoverEvent(new HoverEvent.ShowText(Text.literal("Deflink team invite\nClick, then press Enter to join")))));
+		return out;
+	}
+
+	public static boolean hasCode(Text message) {
+		String code = find(message.getString());
+		return code != null && Link.isTeamCode(code) && !code.equals(TeamActions.currentCode());
+	}
+}

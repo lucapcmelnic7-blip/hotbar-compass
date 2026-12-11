@@ -13,6 +13,7 @@ import dev.luca.deflink.team.Chess;
 import dev.luca.deflink.team.Events;
 import dev.luca.deflink.team.Images;
 import dev.luca.deflink.team.MateState;
+import dev.luca.deflink.team.TeamActions;
 import dev.luca.deflink.team.TeamStore;
 import dev.luca.deflink.team.Voice;
 import dev.luca.deflink.team.Warnings;
@@ -40,6 +41,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
@@ -253,7 +255,7 @@ public class DeflinkScreen extends Screen {
 		chatScroll = Math.max(0, Math.min(chatScroll, Math.max(0, chatContent - chatView)));
 		List<String> typers = ts.typingIn(ts.openChat);
 		int yb = mBottom - 4 + chatScroll - (typers.isEmpty() ? 0 : 11);
-		SimpleDateFormat fmt = new SimpleDateFormat("HH:mm", Locale.ROOT);
+		SimpleDateFormat fmt = HHMM;
 		long now = System.currentTimeMillis();
 		for (int i = msgs.size() - 1; i >= 0 && yb > mTop - 400; i--) {
 			TeamStore.ChatMsg c = msgs.get(i);
@@ -281,6 +283,20 @@ public class DeflinkScreen extends Screen {
 		else ctx.drawText(textRenderer, "Hold B to talk", mx + mw - 4 - textRenderer.getWidth("Hold B to talk"), mTop + 4, DIM, false);
 	}
 
+	/** Wrapped text per message, kept between frames so long chats open and scroll instantly. */
+	private record Wrapped(int width, String text, List<OrderedText> lines) {}
+	private static final Map<TeamStore.ChatMsg, Wrapped> WRAP = new java.util.WeakHashMap<>();
+
+	private List<OrderedText> lines(TeamStore.ChatMsg c, int w) {
+		Wrapped cached = WRAP.get(c);
+		if (cached != null && cached.width == w && cached.text == c.text) return cached.lines;
+		List<OrderedText> l = textRenderer.wrapLines(Text.literal(c.text), w);
+		WRAP.put(c, new Wrapped(w, c.text, l));
+		return l;
+	}
+
+	private static final SimpleDateFormat HHMM = new SimpleDateFormat("HH:mm", Locale.ROOT);
+
 	private int messageHeight(TeamStore.ChatMsg c, int w) {
 		int h = 10;
 		if (c.kind.equals("image")) {
@@ -288,7 +304,7 @@ public class DeflinkScreen extends Screen {
 			return h + (img == null ? 10 : Math.min(90, img.h() * 140 / Math.max(1, img.w()))) + 2;
 		}
 		if (c.kind.equals("request")) return h + 26;
-		return h + textRenderer.wrapLines(Text.literal(c.text), w).size() * 10;
+		return h + lines(c, w).size() * 10;
 	}
 
 	private void drawMessage(DrawContext ctx, TeamStore.ChatMsg c, int x, int y, int w, SimpleDateFormat fmt, int mouseX, int mouseY) {
@@ -326,7 +342,7 @@ public class DeflinkScreen extends Screen {
 			}
 			case "wheel" -> ctx.drawText(textRenderer, "» " + c.text, x + 14, by, ACC, false);
 			default -> {
-				for (OrderedText line : textRenderer.wrapLines(Text.literal(c.text), w)) {
+				for (OrderedText line : lines(c, w)) {
 					ctx.drawText(textRenderer, line, x + 14, by, TXT, false);
 					by += 10;
 				}
@@ -645,8 +661,13 @@ public class DeflinkScreen extends Screen {
 			codeField.setMaxLength(24);
 			button(x + 204, y - 1, 46, "Paste", () -> codeField.setText(Link.normalize(client.keyboard.getClipboard())));
 			button(x + 254, y - 1, 70, "Join", () -> join(codeField.getText()));
+			if (!TeamActions.seenCode.isEmpty() && !TeamActions.seenCode.equals(codeField.getText())) {
+				String seen = TeamActions.seenCode;
+				button(x + 328, y - 1, w - 328, "Use code from chat", () -> join(seen));
+			}
 			int y2 = y + 58;
 			button(x, y2, 140, "Create a team", this::createTeam);
+			button(x, py + ph - 24, 110, "Fix-it", () -> client.setScreen(new FixItScreen(this)));
 			button(x + w - 150, py + ph - 24, 150, "Advanced (playit.gg)", () -> { advanced = true; reopen(); });
 			return;
 		}
@@ -680,13 +701,14 @@ public class DeflinkScreen extends Screen {
 		} else {
 			button(x + w - 70, y - 2, 70, "Cancel", this::leaveTeam);
 		}
+		button(x + w - 144, y - 2, 70, "Fix-it", () -> client.setScreen(new FixItScreen(this)));
 		y += 34;
-		button(x + w - 70, y - 2, 70, "Copy code", () -> {
-			client.keyboard.setClipboard(ts.code.isEmpty() ? c.inviteCode : ts.code);
-			ts.notice("Team code copied. Send it to your teammates.");
+		button(x + w - 70, y - 2, 70, "Copy invite", () -> {
+			client.keyboard.setClipboard(TeamActions.invite(TeamActions.currentCode()));
+			ts.notice("Invite copied. Paste it anywhere (Discord, MC chat...). With Deflink they just click it.");
 		});
 		if (ts.isAdmin() && TeamClient.get().isOnline()) {
-			button(x + w - 144, y - 2, 70, "New code", () -> client.setScreen(new net.minecraft.client.gui.screen.ConfirmScreen(yes -> {
+			button(x + w - 218, y - 2, 70, "New code", () -> client.setScreen(new net.minecraft.client.gui.screen.ConfirmScreen(yes -> {
 				if (yes) ts.admin("newcode", null, null, null);
 				reopen();
 			}, Text.literal("Make a new team code?"),
@@ -725,33 +747,28 @@ public class DeflinkScreen extends Screen {
 	}
 
 	private void join(String raw) {
-		Config c = cfg();
-		String code = Link.normalize(raw);
-		if (!Link.isTeamCode(code)) {
-			ts().notice("That doesn't look like a team code (DFL-XXXX-XXXX-XXXX)");
-			return;
-		}
-		c.inviteCode = code;
-		c.teamAddress = "";
-		Config.save();
-		TeamClient.get().start();
+		String err = TeamActions.join(raw);
+		if (err != null) { ts().notice(err); return; }
 		tab = Tab.HOST;
 		reopen();
 	}
 
 	private void createTeam() {
-		Config c = cfg();
-		TeamStore ts = ts();
-		if (!advanced) c.teamAddress = "";
-		String err = HostServer.start(false, ts.myUuid(), ts.myName());
-		if (err != null) { ts.notice(err); return; }
-		HostServer h = HostServer.running();
-		c.hostOnStart = true;
-		if (h != null && Link.isTeamCode(h.data().code)) c.inviteCode = h.data().code;
-		Config.save();
-		TeamClient.get().start();
-		client.keyboard.setClipboard(c.inviteCode);
-		ts.notice("Team created. Your team code is copied: send it to your teammates.");
+		if (advanced) {
+			// advanced hosting keeps its address settings; same steps otherwise
+			Config c = cfg();
+			TeamStore ts = ts();
+			String err = HostServer.start(false, ts.myUuid(), ts.myName());
+			if (err != null) { ts.notice(err); return; }
+			c.hostOnStart = true;
+			c.wizardDone = true;
+			Config.save();
+			TeamClient.get().start();
+			reopen();
+			return;
+		}
+		String err = TeamActions.create();
+		if (err != null) { ts().notice(err); return; }
 		reopen();
 	}
 
@@ -823,7 +840,7 @@ public class DeflinkScreen extends Screen {
 		} else {
 			head = TeamClient.get().detail();
 		}
-		ctx.drawText(textRenderer, textRenderer.trimToWidth(head, w - 80), x, top + 6, col, true);
+		ctx.drawText(textRenderer, textRenderer.trimToWidth(head, w - 152), x, top + 6, col, true);
 		if (hosting) {
 			HostServer h = HostServer.running();
 			String reach = h.usesTeamCode() ? (h.brokersUp() > 0 ? "Teammates can reach you with the code" : "Connecting to the internet relay...")
@@ -937,7 +954,7 @@ public class DeflinkScreen extends Screen {
 				toggle(x2, y, h2, "Hide with F3", () -> c.hideWithF3, v -> c.hideWithF3 = v);
 				y += 22;
 				toggle(x, y, h2, "Counters", () -> c.countersEnabled, v -> c.countersEnabled = v);
-				toggle(x2, y, h2, "Panic hide (F8)", () -> c.panicHidden, v -> c.panicHidden = v);
+				toggle(x2, y, h2, "Hide everything", () -> c.panicHidden, v -> c.panicHidden = v);
 				y += 22;
 				toggle(x, y, h2, "Count totems", () -> c.countTotems, v -> c.countTotems = v);
 				toggle(x2, y, h2, "Count TNT carts", () -> c.countCarts, v -> c.countCarts = v);
@@ -1097,7 +1114,7 @@ public class DeflinkScreen extends Screen {
 			}
 			case PRIVACY -> ctx.drawText(textRenderer, "Teammates are told what you hide.", x, py + ph - 20, MUT, false);
 			case KEYS -> {
-				String[] lines = {"J  open Deflink", "V  (hold) chat wheel", "G  ping (sneak = loot)", "B  (hold) talk to team", "F8  hide everything", "R / X  answer item request"};
+				String[] lines = {"J  open Deflink", "G  ping  (hold = ping wheel)", "G G  danger  ·  sneak+G  loot", "B  (hold) talk to team", "R / X  answer item request", "More keys: Options > Controls"};
 				for (int i = 0; i < lines.length; i++) ctx.drawText(textRenderer, lines[i], x, top + i * 10, TXT, false);
 			}
 			default -> {}
@@ -1108,8 +1125,8 @@ public class DeflinkScreen extends Screen {
 
 	@Override
 	public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-		// opening: the panel grows in quickly from 96%
-		float open = Math.min(1f, (System.currentTimeMillis() - openedAt) / 140f);
+		// opening: the panel grows in quickly from 96% (short, so the menu feels instant)
+		float open = Math.min(1f, (System.currentTimeMillis() - openedAt) / 70f);
 		float sc = 0.96f + 0.04f * (1 - (1 - open) * (1 - open));
 		var mat = ctx.getMatrices();
 		mat.pushMatrix();

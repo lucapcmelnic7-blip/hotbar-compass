@@ -23,7 +23,7 @@ import java.util.function.BiConsumer;
  */
 final class Mqtt implements AutoCloseable {
 	/** Public brokers, tried in this order. The host listens on all of them. */
-	static String[] brokers() {
+	public static String[] brokers() {
 		String test = System.getProperty("deflink.brokers");
 		if (test != null && !test.isBlank()) return test.split(",");
 		return new String[]{"broker.hivemq.com:1883", "broker.emqx.io:1883", "test.mosquitto.org:1883"};

@@ -69,6 +69,10 @@ public class Config {
 	public String teamAddress = "";
 	/** Invite code typed when joining. */
 	public String inviteCode = "";
+	/** The message relay that worked last time (tried first, for instant reconnect). */
+	public String lastBroker = "";
+	/** False until the first-time setup has been done or skipped. */
+	public boolean wizardDone = false;
 	/** Backup host addresses the host told us about. */
 	public List<String> backupAddresses = new ArrayList<>();
 	public String teamName = "";

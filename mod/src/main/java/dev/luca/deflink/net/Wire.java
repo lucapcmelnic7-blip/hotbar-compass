@@ -13,8 +13,8 @@ import java.nio.charset.StandardCharsets;
 public final class Wire {
 	private Wire() {}
 
-	/** Bumped when host and clients must update together (3: keepalives and queued sends). */
-	public static final int PROTOCOL = 3;
+	/** Bumped when host and clients must update together (4: Opus voice). */
+	public static final int PROTOCOL = 4;
 	public static final int MAX_FRAME = 12 * 1024 * 1024; // screenshots fit
 	/** Before someone has logged in they can't send anything big. */
 	public static final int MAX_FRAME_UNAUTHED = 64 * 1024;

@@ -16,11 +16,15 @@ import dev.luca.deflink.team.Voice;
 import dev.luca.deflink.team.Events;
 import dev.luca.deflink.ui.ChatWheelScreen;
 import dev.luca.deflink.ui.DeflinkScreen;
+import dev.luca.deflink.ui.PingWheelScreen;
+import dev.luca.deflink.ui.WizardScreen;
+import dev.luca.deflink.team.JoinLinks;
 import dev.luca.deflink.util.Safe;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -45,10 +49,11 @@ public class DeflinkClient implements ClientModInitializer {
 		Config.load();
 		KeyBinding.Category cat = KeyBinding.Category.create(Identifier.of(MOD_ID, "main"));
 		openKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, cat));
-		wheelKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.wheel", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, cat));
+		// only 3 keys by default: J menu, G ping (hold = wheel), B talk. The rest can be bound in Controls.
+		wheelKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.wheel", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		pingKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.ping", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, cat));
 		talkKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.talk", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, cat));
-		panicKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.panic", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F8, cat));
+		panicKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.panic", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		shotKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.screenshot", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 
 		CompassHud compass = new CompassHud();
@@ -61,6 +66,28 @@ public class DeflinkClient implements ClientModInitializer {
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("world effects", () -> WorldFx.render(ctx)));
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> MarkCommands.register(dispatcher));
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> JoinLinks.register(dispatcher));
+		// team codes posted in chat become clickable
+		ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, time) -> {
+			try {
+				if (!JoinLinks.hasCode(message)) return true;
+				MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(JoinLinks.decorate(message, ""));
+				return false;
+			} catch (Exception e) {
+				return true;
+			}
+		});
+		ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) -> {
+			if (overlay) return message;
+			try { return JoinLinks.decorate(message, ""); } catch (Exception e) { return message; }
+		});
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> Safe.run("join", () -> {
+			TeamClient.get().retryNow(); // a world join often means the network is back
+			Config cfg = Config.get();
+			if (!cfg.wizardDone && !setUpAlready()) {
+				TeamStore.get().toast("Press J to set up Deflink", "Takes 20 seconds", "minecraft:spyglass", 0xFFE89868, null);
+			}
+		}));
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			if (!overlay) Safe.run("chat watcher", () -> StateSender.onGameMessage(message));
 		});
@@ -95,23 +122,28 @@ public class DeflinkClient implements ClientModInitializer {
 	private static long lastPingPress;
 
 	private static void keys(MinecraftClient mc) {
+		if (pendingScreen != null) {
+			net.minecraft.client.gui.screen.Screen s = pendingScreen;
+			pendingScreen = null;
+			mc.setScreen(s);
+		}
 		while (openKey.wasPressed()) {
-			if (mc.currentScreen == null) mc.setScreen(new DeflinkScreen());
+			if (mc.currentScreen != null) continue;
+			Config cfg = Config.get();
+			if (!cfg.wizardDone && setUpAlready()) {
+				cfg.wizardDone = true; // people who set up before the wizard existed
+				Config.save();
+			}
+			mc.setScreen(cfg.wizardDone ? new DeflinkScreen() : new WizardScreen(null));
 		}
 		while (panicKey.wasPressed()) {
 			Config cfg = Config.get();
 			cfg.panicHidden = !cfg.panicHidden;
-			TeamStore.get().notice(cfg.panicHidden ? "Deflink hidden (F8 to show)" : "Deflink visible");
+			TeamStore.get().notice(cfg.panicHidden ? "Deflink hidden (Settings or your hide key to show)" : "Deflink visible");
 			Config.save();
 		}
-		while (pingKey.wasPressed()) {
-			if (mc.currentScreen != null || mc.player == null) continue;
-			// like CS2: press = "go here" (on a player = enemy), double press = danger, sneak = loot
-			long now = System.currentTimeMillis();
-			boolean doubleTap = now - lastPingPress < 350;
-			lastPingPress = doubleTap ? 0 : now;
-			Events.ping(doubleTap ? "danger" : mc.player.isSneaking() ? "loot" : null);
-		}
+		while (pingKey.wasPressed()) {} // handled below by watching the key itself
+		pingKey(mc);
 		while (shotKey.wasPressed()) Images.sendScreenshot("team");
 		if (wheelKey.isPressed() && mc.currentScreen == null && mc.player != null) {
 			mc.setScreen(new ChatWheelScreen());
@@ -133,6 +165,40 @@ public class DeflinkClient implements ClientModInitializer {
 				break;
 			}
 		}
+	}
+
+	private static net.minecraft.client.gui.screen.Screen pendingScreen;
+
+	/** Open a screen on the next tick (used by commands, so the chat box closing doesn't undo it). */
+	public static void openSoon(net.minecraft.client.gui.screen.Screen s) {
+		pendingScreen = s;
+	}
+
+	private static boolean setUpAlready() {
+		Config c = Config.get();
+		return c.hostOnStart || !c.teamAddress.isBlank() || dev.luca.deflink.net.Link.isTeamCode(c.inviteCode);
+	}
+
+	private static boolean pingDown, wheelOpened;
+	private static long pingDownAt;
+
+	/** Like CS2: tap = ping ("go here", on a player = enemy), double tap = danger, sneak = loot, hold = ping wheel. */
+	private static void pingKey(MinecraftClient mc) {
+		boolean down = mc.player != null && held(pingKey) && (mc.currentScreen == null || mc.currentScreen instanceof PingWheelScreen);
+		long now = System.currentTimeMillis();
+		if (down && !pingDown) {
+			if (mc.currentScreen != null) return; // still the old wheel closing
+			pingDownAt = now;
+			wheelOpened = false;
+		} else if (down && !wheelOpened && now - pingDownAt >= 220 && mc.currentScreen == null) {
+			wheelOpened = true;
+			mc.setScreen(new PingWheelScreen());
+		} else if (!down && pingDown && !wheelOpened && mc.currentScreen == null && mc.player != null) {
+			boolean doubleTap = now - lastPingPress < 350;
+			lastPingPress = doubleTap ? 0 : now;
+			Events.ping(doubleTap ? "danger" : mc.player.isSneaking() ? "loot" : null);
+		}
+		pingDown = down;
 	}
 
 	/** True if a key/mouse binding is physically held (works while a screen is open). */

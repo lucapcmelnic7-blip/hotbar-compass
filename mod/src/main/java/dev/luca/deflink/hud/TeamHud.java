@@ -87,6 +87,8 @@ public final class TeamHud {
 		return switch (kind) {
 			case "enemy", "danger" -> 0xFFFF4A4A;
 			case "loot" -> 0xFFFFD24A;
+			case "defend" -> 0xFF5A8CFF;
+			case "help" -> 0xFFFF9A3C;
 			default -> 0xFF55FFFF;
 		};
 	}
@@ -96,6 +98,8 @@ public final class TeamHud {
 			case "enemy" -> "ENEMY";
 			case "danger" -> "DANGER";
 			case "loot" -> "LOOT";
+			case "defend" -> "DEFEND";
+			case "help" -> "HELP";
 			default -> "GO HERE";
 		};
 	}

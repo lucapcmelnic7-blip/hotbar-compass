@@ -342,8 +342,10 @@ public final class Link {
 		}
 
 		private void keepConnected(String broker) {
+			int wait = 1;
 			while (!stopped) {
 				Mqtt[] holder = new Mqtt[1];
+				long began = System.currentTimeMillis();
 				try {
 					Object lock = new Object();
 					holder[0] = new Mqtt(broker, (t, payload) -> onMessage(holder, payload), () -> { synchronized (lock) { lock.notifyAll(); } });
@@ -360,7 +362,9 @@ public final class Link {
 						synchronized (conns) { conns.remove(holder[0]); }
 					}
 				}
-				if (!stopped) sleep(15_000);
+				// came back quickly before: retry fast; a broker that keeps failing waits longer (max 15s)
+				wait = System.currentTimeMillis() - began > 60_000 ? 1 : Math.min(wait * 2, 15);
+				if (!stopped) sleep(wait * 1000L);
 			}
 		}
 

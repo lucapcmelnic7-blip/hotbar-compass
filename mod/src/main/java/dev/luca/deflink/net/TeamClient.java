@@ -55,6 +55,7 @@ public final class TeamClient {
 		wanted = true;
 		if (worker != null && worker.isAlive()) {
 			closeSocket();
+			retryNow();
 			return;
 		}
 		worker = new Thread(this::loop, "Deflink team");
@@ -71,6 +72,7 @@ public final class TeamClient {
 
 	public void reconnect() {
 		closeSocket();
+		retryNow();
 	}
 
 	private void closeSocket() {
@@ -126,7 +128,7 @@ public final class TeamClient {
 	}
 
 	private void loop() {
-		int delay = 2;
+		int delay = 1;
 		while (wanted) {
 			boolean any = false;
 			for (Endpoint e : endpoints()) {
@@ -137,7 +139,7 @@ public final class TeamClient {
 					if (e.tcp != null) runTcp(e);
 					else runLink(e);
 					any = true;
-					delay = 2;
+					delay = 1; // we were connected: come back right away
 				} catch (DeniedException d) {
 					status = Status.DENIED;
 					detail = d.getMessage();
@@ -169,8 +171,8 @@ public final class TeamClient {
 						: "Can't reach the team host, retrying...";
 				if (failingSince == 0) failingSince = System.currentTimeMillis();
 			}
-			sleep(delay * 1000L);
-			delay = Math.min(delay * 2, 20);
+			sleepUnlessKicked(delay * 1000L);
+			delay = Math.min(delay * 2, 15);
 		}
 		status = Status.OFF;
 	}
@@ -187,27 +189,85 @@ public final class TeamClient {
 		pipe = Pipe.of(s);
 		s.connect(new InetSocketAddress(host, port), 8000);
 		s.setTcpNoDelay(true);
-		session(pipe, e.label, 40_000);
+		session(pipe, e.label, 40_000, null);
 	}
 
-	/** Through the brokers: try each until the host answers. */
+	/**
+	 * Through the brokers. All of them are dialed at the same time (a dead one can't slow us down);
+	 * the one that worked last time is tried first, then the rest in the order they came up.
+	 */
 	private void runLink(Endpoint e) throws Exception {
+		List<String> brokers = java.util.Arrays.asList(Mqtt.brokers());
+		java.util.concurrent.LinkedBlockingQueue<Object[]> ready = new java.util.concurrent.LinkedBlockingQueue<>();
+		for (String b : brokers) {
+			Thread t = new Thread(() -> {
+				try {
+					ready.add(new Object[]{b, Link.connect(e.code, e.backupBox, b)});
+				} catch (Exception ex) {
+					ready.add(new Object[]{b, null});
+				}
+			}, "Deflink dial");
+			t.setDaemon(true);
+			t.start();
+		}
+		String last = Config.get().lastBroker;
+		java.util.Map<String, Pipe> early = new java.util.LinkedHashMap<>();
+		java.util.Set<String> tried = new java.util.HashSet<>();
+		int answered = 0;
 		boolean reachedAny = false;
-		for (String broker : Mqtt.brokers()) {
-			if (!wanted) return;
-			Pipe p;
-			try {
-				p = Link.connect(e.code, e.backupBox, broker);
-			} catch (Exception ex) {
-				continue; // this broker is down or blocked here
+		long deadline = System.currentTimeMillis() + 12_000;
+		try {
+			while (wanted && tried.size() < brokers.size()) {
+				// pick the next pipe to try: the last good broker if it's up, else whichever is ready
+				String pick = null;
+				if (early.containsKey(last) && !tried.contains(last)) pick = last;
+				else for (String b : early.keySet()) if (!tried.contains(b)) { pick = b; break; }
+				// wait a moment for the last good broker before settling for another one
+				if (pick != null && !pick.equals(last) && brokers.contains(last) && !tried.contains(last) && !early.containsKey(last)
+						&& answered < brokers.size()) {
+					Object[] r = ready.poll(400, java.util.concurrent.TimeUnit.MILLISECONDS);
+					if (r != null) { answered++; if (r[1] != null) early.put((String) r[0], (Pipe) r[1]); else tried.add((String) r[0]); }
+					else last = ""; // too slow today; take what we have
+					continue;
+				}
+				if (pick == null) {
+					if (answered >= brokers.size()) break;
+					long left = deadline - System.currentTimeMillis();
+					if (left <= 0) break;
+					Object[] r = ready.poll(left, java.util.concurrent.TimeUnit.MILLISECONDS);
+					if (r == null) break;
+					answered++;
+					if (r[1] != null) early.put((String) r[0], (Pipe) r[1]);
+					else tried.add((String) r[0]);
+					continue;
+				}
+				tried.add(pick);
+				Pipe p = early.remove(pick);
+				reachedAny = true;
+				pipe = p;
+				try {
+					session(p, e.label, 5_000, pick);
+					return;
+				} catch (NoAnswer na) {
+					p.close();
+				}
 			}
-			reachedAny = true;
-			pipe = p;
-			try {
-				session(p, e.label, 8_000);
-				return;
-			} catch (NoAnswer na) {
-				p.close();
+		} finally {
+			// close the spare connections, including ones that finish dialing later
+			for (Pipe p : early.values()) p.close();
+			int left = brokers.size() - answered;
+			if (left > 0) {
+				Thread t = new Thread(() -> {
+					for (int i = 0; i < left; i++) {
+						try {
+							Object[] r = ready.poll(20, java.util.concurrent.TimeUnit.SECONDS);
+							if (r == null) return;
+							if (r[1] != null) ((Pipe) r[1]).close();
+						} catch (InterruptedException ignored) { return; }
+					}
+				}, "Deflink dial cleanup");
+				t.setDaemon(true);
+				t.start();
 			}
 		}
 		if (!reachedAny) throw new IOException("no broker reachable");
@@ -217,7 +277,7 @@ public final class TeamClient {
 	/** Nobody answered at all (host not there). */
 	private static final class NoAnswer extends Exception {}
 
-	private void session(Pipe p, String label, int firstReplyMs) throws Exception {
+	private void session(Pipe p, String label, int firstReplyMs, String broker) throws Exception {
 		p.timeout(firstReplyMs);
 		DataInputStream in = new DataInputStream(new BufferedInputStream(p.in()));
 		DataOutputStream o = new DataOutputStream(new BufferedOutputStream(p.out()));
@@ -243,6 +303,10 @@ public final class TeamClient {
 			}
 			if (!answered) {
 				answered = true;
+				if (broker != null && !broker.equals(Config.get().lastBroker)) {
+					Config.get().lastBroker = broker;
+					Config.save();
+				}
 				p.timeout(40_000); // the host sends a keepalive every 10s; silence means it's gone
 			}
 			String t = Wire.str(m, "t", "");
@@ -280,6 +344,22 @@ public final class TeamClient {
 	}
 
 	private com.mojang.authlib.minecraft.MinecraftSessionService sessionService;
+
+	/** Checks the Minecraft login with Mojang. Returns null if fine, else what's wrong. */
+	public String checkSession() {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		Session session = mc.getSession();
+		UUID uuid = session.getUuidOrNull();
+		if (uuid == null) return "No Minecraft account (offline mode)";
+		try {
+			sessionService().joinServer(uuid, session.getAccessToken(), Long.toHexString(new java.util.Random().nextLong()));
+			return null;
+		} catch (com.mojang.authlib.exceptions.InvalidCredentialsException e) {
+			return "login expired";
+		} catch (Exception e) {
+			return "couldn't check (" + e.getClass().getSimpleName() + ")";
+		}
+	}
 
 	private synchronized com.mojang.authlib.minecraft.MinecraftSessionService sessionService() {
 		if (sessionService == null) {
@@ -329,21 +409,25 @@ public final class TeamClient {
 
 	/** Is the real host answering on the team code? */
 	private static boolean probeLink(String code) {
-		for (String broker : Mqtt.brokers()) {
-			Pipe p = null;
-			try {
-				p = Link.connect(code, false, broker);
-				p.timeout(6000);
-				DataOutputStream o = new DataOutputStream(new BufferedOutputStream(p.out()));
-				Wire.write(o, Wire.msg("probe"));
-				JsonObject r = Wire.read(new DataInputStream(new BufferedInputStream(p.in())));
-				if ("here".equals(Wire.str(r, "t", ""))) return true;
-			} catch (Exception ignored) {
-			} finally {
-				if (p != null) p.close();
-			}
-		}
+		for (String broker : Mqtt.brokers()) if (probe(code, broker)) return true;
 		return false;
+	}
+
+	/** Is the team's host answering through this broker? (Doesn't join, just asks "are you there?") */
+	public static boolean probe(String code, String broker) {
+		Pipe p = null;
+		try {
+			p = Link.connect(code, false, broker);
+			p.timeout(6000);
+			DataOutputStream o = new DataOutputStream(new BufferedOutputStream(p.out()));
+			Wire.write(o, Wire.msg("probe"));
+			JsonObject r = Wire.read(new DataInputStream(new BufferedInputStream(p.in())));
+			return "here".equals(Wire.str(r, "t", ""));
+		} catch (Exception ignored) {
+			return false;
+		} finally {
+			if (p != null) p.close();
+		}
 	}
 
 	public long takeoverTime() { return takeoverTime; }
@@ -360,6 +444,20 @@ public final class TeamClient {
 		} catch (Exception e) {
 			return false;
 		}
+	}
+
+	private final Object kick = new Object();
+
+	/** Wait before retrying, but wake up at once when something changes (network back, Fix-it, new code). */
+	private void sleepUnlessKicked(long ms) {
+		synchronized (kick) {
+			try { kick.wait(ms); } catch (InterruptedException ignored) {}
+		}
+	}
+
+	/** Retry right now instead of waiting. */
+	public void retryNow() {
+		synchronized (kick) { kick.notifyAll(); }
 	}
 
 	private static void sleep(long ms) {

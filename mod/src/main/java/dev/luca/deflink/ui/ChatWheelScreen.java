@@ -22,8 +22,16 @@ public class ChatWheelScreen extends Screen {
 	private int hover = -1;
 	private boolean done;
 
+	/** Opened from the ping wheel: no key to hold, so click to pick (Esc closes). */
+	private final boolean clickMode;
+
 	public ChatWheelScreen() {
+		this(false);
+	}
+
+	public ChatWheelScreen(boolean clickMode) {
 		super(Text.literal("Chat wheel"));
+		this.clickMode = clickMode;
 	}
 
 	@Override
@@ -64,12 +72,12 @@ public class ChatWheelScreen extends Screen {
 		}
 		ctx.fill(cx - r1 + 3, cy - 6, cx + r1 - 3, cy + 6, 0xE00E0E10);
 		ctx.drawCenteredTextWithShadow(textRenderer, "Team", cx, cy - 4, 0xFFE89868);
-		ctx.drawCenteredTextWithShadow(textRenderer, "Release to send  ·  Right-click = ping", cx, cy - r2 - 14, 0xFFDDDDDD);
+		ctx.drawCenteredTextWithShadow(textRenderer, clickMode ? "Click to send  ·  Esc = cancel" : "Release to send  ·  Right-click = ping", cx, cy - r2 - 14, 0xFFDDDDDD);
 	}
 
 	@Override
 	public void tick() {
-		if (!done && !DeflinkClient.held(DeflinkClient.wheelKey)) {
+		if (!clickMode && !done && !DeflinkClient.held(DeflinkClient.wheelKey)) {
 			done = true;
 			if (hover >= 0) TeamStore.get().sendChat("team", "wheel", Config.get().wheel.get(hover), null);
 			close();
@@ -78,6 +86,12 @@ public class ChatWheelScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
+		if (clickMode && click.button() == 0 && !done) {
+			done = true;
+			if (hover >= 0) TeamStore.get().sendChat("team", "wheel", Config.get().wheel.get(hover), null);
+			close();
+			return true;
+		}
 		if (click.button() == 1) {
 			done = true;
 			close();

@@ -1,10 +1,16 @@
 package dev.luca.deflink.team;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.luca.deflink.DeflinkClient;
 import dev.luca.deflink.config.Config;
 import dev.luca.deflink.net.TeamClient;
 import dev.luca.deflink.net.Wire;
+import dev.luca.deflink.opus.OpusApplication;
+import dev.luca.deflink.opus.OpusDecoder;
+import dev.luca.deflink.opus.OpusEncoder;
+import dev.luca.deflink.opus.OpusSignal;
 import net.minecraft.client.MinecraftClient;
 
 import javax.sound.sampled.AudioFormat;
@@ -15,19 +21,47 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Push-to-talk team voice (hold the talk key). 16 kHz mono, sent through the host. */
+/**
+ * Push-to-talk team voice (hold the talk key).
+ * Recorded at 48 kHz (full quality) and compressed with Opus, the codec Discord uses:
+ * about 5 KB per second instead of 43, so it gets through fast even on slow connections.
+ */
 public final class Voice {
 	private Voice() {}
 
-	private static final AudioFormat FORMAT = new AudioFormat(16000f, 16, 1, true, false);
-	private static final int CHUNK = 1280; // 40 ms
+	private static final int RATE = 48_000;
+	private static final int FRAME = 960;         // 20 ms
+	private static final int FRAMES_PER_MSG = 2;  // send every 40 ms
+	private static final int BITRATE = 40_000;    // clear voice, still tiny
+	private static final AudioFormat OUT = new AudioFormat(RATE, 16, 1, true, false);
+
 	private static TargetDataLine mic;
 	private static Thread micThread;
 	private static volatile boolean talking;
-	private static final Map<String, SourceDataLine> speakers = new ConcurrentHashMap<>();
+	private static final Map<String, Speaker> speakers = new ConcurrentHashMap<>();
 	public static final Map<String, Long> speaking = new ConcurrentHashMap<>();
+	private static final Map<String, Long> lastHeard = new ConcurrentHashMap<>();
 	public static String to = "team";
 	public static String error = "";
+
+	/** One teammate's voice: their decoder and our speaker for them. */
+	private static final class Speaker {
+		final OpusDecoder decoder;
+		final SourceDataLine line;
+		long lastSeq = -1;
+		final short[] pcm = new short[FRAME * 6];
+		final byte[] bytes = new byte[FRAME * 6 * 2];
+
+		Speaker() throws Exception {
+			decoder = new OpusDecoder(RATE, 1);
+			line = AudioSystem.getSourceDataLine(OUT);
+			line.open(OUT, FRAME * 2 * 16); // ~320 ms room
+			line.start();
+			// a little silence first so small network hiccups don't cut the sound
+			byte[] lead = new byte[FRAME * 2 * 3];
+			line.write(lead, 0, lead.length);
+		}
+	}
 
 	public static boolean isTalking() { return talking; }
 
@@ -42,50 +76,75 @@ public final class Voice {
 		// close speakers of people who stopped talking a while ago (frees the audio device)
 		lastHeard.entrySet().removeIf(e -> {
 			if (now - e.getValue() < 30_000) return false;
-			SourceDataLine l = speakers.remove(e.getKey());
-			if (l != null) try { l.close(); } catch (Exception ignored) {}
+			Speaker s = speakers.remove(e.getKey());
+			if (s != null) try { s.line.close(); } catch (Exception ignored) {}
 			return true;
 		});
 	}
 
-	private static final Map<String, Long> lastHeard = new ConcurrentHashMap<>();
-
 	private static synchronized void startTalking() {
 		// still finishing the last push-to-talk: let it end first
 		if (micThread != null && micThread.isAlive()) return;
-		try {
-			// the microphone is opened only while you hold the key, so the system mic light
-			// is off the rest of the time
-			mic = AudioSystem.getTargetDataLine(FORMAT);
-			mic.open(FORMAT, CHUNK * 8);
-			mic.start();
-			talking = true;
-			error = "";
-			TargetDataLine line = mic;
-			micThread = new Thread(() -> capture(line), "Deflink mic");
-			micThread.setDaemon(true);
-			micThread.start();
-		} catch (Exception e) {
-			error = "No microphone found";
-			DeflinkClient.LOGGER.warn("Microphone unavailable", e);
-			if (mic != null) try { mic.close(); } catch (Exception ignored) {}
-			mic = null;
+		// the microphone is opened only while you hold the key, so the system mic light is off otherwise
+		for (int rate : new int[]{RATE, 16_000}) {
+			try {
+				AudioFormat f = new AudioFormat(rate, 16, 1, true, false);
+				mic = AudioSystem.getTargetDataLine(f);
+				mic.open(f, rate / 50 * 2 * 8);
+				mic.start();
+				talking = true;
+				error = "";
+				TargetDataLine line = mic;
+				micThread = new Thread(() -> capture(line, rate), "Deflink mic");
+				micThread.setDaemon(true);
+				micThread.start();
+				return;
+			} catch (Exception e) {
+				if (mic != null) try { mic.close(); } catch (Exception ignored) {}
+				mic = null;
+				if (rate == 16_000) {
+					error = "No microphone found";
+					DeflinkClient.LOGGER.warn("Microphone unavailable", e);
+				}
+			}
 		}
 	}
 
-	private static void capture(TargetDataLine line) {
-		byte[] buf = new byte[CHUNK];
+	private static void capture(TargetDataLine line, int rate) {
+		int frame = rate / 50; // 20 ms
+		byte[] buf = new byte[frame * 2];
+		short[] pcm = new short[frame];
+		byte[] packet = new byte[1275];
+		long seq = 0;
 		try {
+			OpusEncoder enc = new OpusEncoder(rate, 1, OpusApplication.OPUS_APPLICATION_VOIP);
+			enc.setBitrate(BITRATE);
+			enc.setComplexity(8);
+			enc.setSignalType(OpusSignal.OPUS_SIGNAL_VOICE);
+			enc.setUseInbandFEC(true);     // can rebuild a lost packet from the next one
+			enc.setPacketLossPercent(5);
+			JsonArray batch = new JsonArray();
 			while (talking) {
-				int n = line.read(buf, 0, buf.length);
-				if (n <= 0) continue;
+				int got = 0;
+				while (got < buf.length && talking) {
+					int n = line.read(buf, got, buf.length - got);
+					if (n > 0) got += n;
+				}
+				if (got < buf.length) break;
 				float gain = Config.get().micVolume;
-				if (gain != 1f) scale(buf, n, gain);
-				JsonObject m = Wire.msg("voice");
-				if (!"team".equals(to)) m.addProperty("to", to);
-				m.addProperty("pcm", Base64.getEncoder().encodeToString(java.util.Arrays.copyOf(buf, n)));
-				TeamClient.get().send(m);
+				for (int i = 0; i < frame; i++) {
+					int s = (short) ((buf[i * 2] & 0xFF) | (buf[i * 2 + 1] << 8));
+					pcm[i] = (short) Math.max(-32768, Math.min(32767, Math.round(s * gain)));
+				}
+				int len = enc.encode(pcm, 0, frame, packet, 0, packet.length);
+				batch.add(Base64.getEncoder().encodeToString(java.util.Arrays.copyOf(packet, len)));
+				if (batch.size() >= FRAMES_PER_MSG) {
+					send(batch, seq);
+					seq += batch.size();
+					batch = new JsonArray();
+				}
 			}
+			if (!batch.isEmpty()) send(batch, seq);
 		} catch (Exception e) {
 			DeflinkClient.LOGGER.warn("Microphone stopped", e);
 		} finally {
@@ -95,39 +154,59 @@ public final class Voice {
 		}
 	}
 
+	private static void send(JsonArray frames, long seq) {
+		JsonObject m = Wire.msg("voice");
+		if (!"team".equals(to)) m.addProperty("to", to);
+		m.add("o", frames);
+		m.addProperty("sq", seq);
+		TeamClient.get().send(m);
+	}
+
 	static void receive(JsonObject m) {
 		String from = Wire.str(m, "from", "");
-		if (from.isEmpty()) return;
-		byte[] pcm = Base64.getDecoder().decode(Wire.str(m, "pcm", ""));
-		if (pcm.length == 0 || pcm.length > 16_000) return;
+		if (from.isEmpty() || !m.has("o") || !m.get("o").isJsonArray()) return;
+		JsonArray frames = m.getAsJsonArray("o");
+		if (frames.isEmpty() || frames.size() > 6) return;
 		long now = System.currentTimeMillis();
 		speaking.put(from, now);
 		lastHeard.put(from, now);
-		if (Config.get().voiceVolume <= 0f) return;
 		float gain = Config.get().voiceVolume;
-		if (gain != 1f) scale(pcm, pcm.length, gain);
-		SourceDataLine line = speakers.computeIfAbsent(from, k -> {
+		if (gain <= 0f) return;
+		Speaker sp = speakers.computeIfAbsent(from, k -> {
 			try {
-				SourceDataLine l = AudioSystem.getSourceDataLine(FORMAT);
-				l.open(FORMAT, CHUNK * 12);
-				l.start();
-				return l;
+				return new Speaker();
 			} catch (Exception e) {
 				DeflinkClient.LOGGER.warn("Speaker unavailable", e);
 				return null;
 			}
 		});
-		if (line == null) return;
-		int even = pcm.length & ~1; // whole 16-bit samples only
-		if (line.available() >= even) line.write(pcm, 0, even); // never block the game thread
-	}
-
-	private static void scale(byte[] b, int n, float g) {
-		for (int i = 0; i + 1 < n; i += 2) {
-			int s = (short) ((b[i] & 0xFF) | (b[i + 1] << 8));
-			s = Math.max(-32768, Math.min(32767, Math.round(s * g)));
-			b[i] = (byte) s;
-			b[i + 1] = (byte) (s >> 8);
+		if (sp == null) return;
+		long seq = Wire.lng(m, "sq", -1);
+		try {
+			if (seq >= 0 && seq <= sp.lastSeq) return; // old or duplicate
+			int samples = 0;
+			// a few packets went missing: let Opus fill the gap smoothly instead of a click
+			if (sp.lastSeq >= 0 && seq > sp.lastSeq + 1 && seq - sp.lastSeq <= 4) {
+				int missing = (int) Math.min(3, seq - sp.lastSeq - 1);
+				for (int i = 0; i < missing && samples + FRAME <= sp.pcm.length - FRAME * frames.size(); i++) {
+					samples += sp.decoder.decode(null, 0, 0, sp.pcm, samples, FRAME, false);
+				}
+			}
+			for (JsonElement e : frames) {
+				byte[] pkt = Base64.getDecoder().decode(e.getAsString());
+				if (pkt.length == 0 || pkt.length > 1275 || samples + FRAME > sp.pcm.length) continue;
+				samples += sp.decoder.decode(pkt, 0, pkt.length, sp.pcm, samples, FRAME, false);
+			}
+			if (seq >= 0) sp.lastSeq = seq + frames.size() - 1;
+			for (int i = 0; i < samples; i++) {
+				int s = Math.max(-32768, Math.min(32767, Math.round(sp.pcm[i] * gain)));
+				sp.bytes[i * 2] = (byte) s;
+				sp.bytes[i * 2 + 1] = (byte) (s >> 8);
+			}
+			int n = samples * 2;
+			if (sp.line.available() >= n) sp.line.write(sp.bytes, 0, n); // never block the game thread
+		} catch (Exception e) {
+			DeflinkClient.LOGGER.debug("Bad voice packet", e);
 		}
 	}
 
@@ -135,7 +214,7 @@ public final class Voice {
 		talking = false;
 		TargetDataLine m = mic;
 		if (m != null) try { m.close(); } catch (Exception ignored) {}
-		for (SourceDataLine l : speakers.values()) try { l.close(); } catch (Exception ignored) {}
+		for (Speaker s : speakers.values()) try { s.line.close(); } catch (Exception ignored) {}
 		speakers.clear();
 	}
 }

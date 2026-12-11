@@ -46,6 +46,16 @@ public final class Images {
 		sendScreenshot(ch);
 	}
 
+	/** Picture work happens here, never on the game thread (no stutter). */
+	private static final java.util.concurrent.ExecutorService WORKER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "Deflink pictures");
+		t.setDaemon(true);
+		return t;
+	});
+
+	private static final int MAX_W = 1280;
+	private static final float QUALITY = 0.82f;
+
 	/** Take a screenshot of the game (without the open menu) and share it. */
 	public static void sendScreenshot(String channel) {
 		MinecraftClient mc = MinecraftClient.getInstance();
@@ -55,46 +65,80 @@ public final class Images {
 		}
 		ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(), image -> {
 			try (NativeImage img = image) {
-				int maxW = 640;
-				NativeImage small = img;
-				if (img.getWidth() > maxW) {
-					int h = img.getHeight() * maxW / img.getWidth();
-					small = new NativeImage(maxW, h, false);
-					img.resizeSubRectTo(0, 0, img.getWidth(), img.getHeight(), small);
-				}
-				String id = UUID.randomUUID().toString();
-				Path file = dir().resolve(id + ".png");
-				Files.createDirectories(dir());
-				small.writeTo(file);
-				if (small != img) small.close();
-				byte[] png = Files.readAllBytes(file);
-				mc.execute(() -> {
-					JsonObject img2 = Wire.msg("image");
-					img2.addProperty("to", channel);
-					img2.addProperty("id", id);
-					img2.addProperty("png", Base64.getEncoder().encodeToString(png));
-					TeamClient.get().send(img2);
-					JsonObject extra = new JsonObject();
-					extra.addProperty("img", id);
-					TeamStore.get().sendChat(channel, "image", "sent a screenshot", extra);
-				});
+				// copy the pixels quickly, then shrink + compress in the background
+				int w = img.getWidth(), h = img.getHeight();
+				int step = Math.max(1, (w + MAX_W - 1) / MAX_W);
+				int ow = w / step, oh = h / step;
+				int[] px = new int[ow * oh];
+				for (int y = 0; y < oh; y++)
+					for (int x = 0; x < ow; x++) px[y * ow + x] = img.getColorArgb(x * step, y * step);
+				WORKER.execute(() -> encodeAndSend(channel, px, ow, oh));
 			} catch (Exception e) {
 				DeflinkClient.LOGGER.warn("Screenshot failed", e);
 			}
 		});
 	}
 
+	private static void encodeAndSend(String channel, int[] px, int w, int h) {
+		try {
+			java.awt.image.BufferedImage bi = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+			bi.setRGB(0, 0, w, h, px, 0, w);
+			// JPEG is ~10x smaller than PNG for game pictures and looks the same
+			java.io.ByteArrayOutputStream jpg = new java.io.ByteArrayOutputStream();
+			javax.imageio.ImageWriter writer = javax.imageio.ImageIO.getImageWritersByFormatName("jpg").next();
+			javax.imageio.ImageWriteParam param = writer.getDefaultWriteParam();
+			param.setCompressionMode(javax.imageio.ImageWriteParam.MODE_EXPLICIT);
+			param.setCompressionQuality(QUALITY);
+			try (javax.imageio.stream.ImageOutputStream ios = javax.imageio.ImageIO.createImageOutputStream(jpg)) {
+				writer.setOutput(ios);
+				writer.write(null, new javax.imageio.IIOImage(bi, null, null), param);
+			} finally {
+				writer.dispose();
+			}
+			byte[] data = jpg.toByteArray();
+			String id = UUID.randomUUID().toString();
+			savePng(id, bi); // our own copy, in the format the game can show
+			MinecraftClient.getInstance().execute(() -> {
+				JsonObject img2 = Wire.msg("image");
+				img2.addProperty("to", channel);
+				img2.addProperty("id", id);
+				img2.addProperty("png", Base64.getEncoder().encodeToString(data)); // (JPEG data; the name stayed)
+				TeamClient.get().send(img2);
+				JsonObject extra = new JsonObject();
+				extra.addProperty("img", id);
+				TeamStore.get().sendChat(channel, "image", "sent a screenshot", extra);
+			});
+		} catch (Exception e) {
+			DeflinkClient.LOGGER.warn("Screenshot failed", e);
+		}
+	}
+
+	private static void savePng(String id, java.awt.image.BufferedImage bi) throws Exception {
+		java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+		javax.imageio.ImageIO.write(bi, "png", png);
+		dev.luca.deflink.util.SafeFiles.write(dir().resolve(id + ".png"), png.toByteArray());
+	}
+
 	static void receive(JsonObject m) {
 		String id = Wire.str(m, "id", "");
 		if (!id.matches("[0-9a-f-]{36}")) return;
-		try {
-			byte[] png = Base64.getDecoder().decode(Wire.str(m, "png", ""));
-			// only real PNG pictures, and not huge ones
-			if (png.length < 8 || png.length > 8 * 1024 * 1024 || (png[0] & 0xFF) != 0x89 || png[1] != 'P' || png[2] != 'N' || png[3] != 'G') return;
-			dev.luca.deflink.util.SafeFiles.write(dir().resolve(id + ".png"), png);
-		} catch (Exception e) {
-			DeflinkClient.LOGGER.warn("Could not save screenshot", e);
-		}
+		String b64 = Wire.str(m, "png", "");
+		WORKER.execute(() -> {
+			try {
+				byte[] data = Base64.getDecoder().decode(b64);
+				if (data.length < 8 || data.length > 8 * 1024 * 1024) return;
+				boolean png = (data[0] & 0xFF) == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G';
+				boolean jpg = (data[0] & 0xFF) == 0xFF && (data[1] & 0xFF) == 0xD8 && (data[2] & 0xFF) == 0xFF;
+				if (png) {
+					dev.luca.deflink.util.SafeFiles.write(dir().resolve(id + ".png"), data);
+				} else if (jpg) {
+					java.awt.image.BufferedImage bi = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(data));
+					if (bi != null && bi.getWidth() <= 4096 && bi.getHeight() <= 4096) savePng(id, bi);
+				}
+			} catch (Exception e) {
+				DeflinkClient.LOGGER.warn("Could not save screenshot", e);
+			}
+		});
 	}
 
 	/** Texture for a shared screenshot, or null if we don't have it. */
