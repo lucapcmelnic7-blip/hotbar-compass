@@ -17,12 +17,20 @@ Everyone in a team needs the same Deflink version.
 - **Live teammate info**: health, armor, effects, totem/cart/pearl counters, inventory, position and server,
   above their heads and in team frames. Each player chooses what they share (also per teammate)
 - **Sound warnings**: teammate low on health, totem popped, out of totems, armor breaking, died
-- **Pings** like CS2: tap G (on a player = enemy), double tap = danger, sneak = loot, **hold G for the ping wheel**
-  (go, enemy, defend, help, loot, danger, screenshot, quick chat). Shared enemy marks, death beacons,
-  **item requests** (answer with R), team stats
+- **Pings** like CS2: round badges with icons and pulse rings. Tap G: mobs and enemy players = enemy, dropped items,
+  chests and ores = loot; double tap = danger, sneak = loot, **hold G for the round ping wheel**
+  (go, enemy, defend, help, loot, danger, screenshot, quick chat). Shared enemy marks, death beacons
+- **Item requests** from any item (creative-style browser with search), answered with R
+- **Team waypoints** (in the world and on the compass), **team stash** (search every chest teammates opened;
+  ender chests never), **kill feed** and **team stats** (K/D, pops)
+- **Screen share** (~8 fps, 480p, smaller when the line is slow) and **remote control** of a teammate's Minecraft:
+  only after they press R, Esc takes control back, a banner shows while it's on
+- **Litematica**: your schematic placements show up for teammates on the same server (they need Litematica too)
 - **Voice**: hold B to talk. Opus-compressed (about 5 KB/s instead of 43), with gap filling for lost packets
-- **Screenshots** to the chat (compressed, about 10x smaller), **chess** with teammates or a bot,
-  **join a teammate's server**
+- **Screenshots** to the chat (compressed, about 10x smaller), **join a teammate's server**
+- **Chess** with teammates or 5 bots by strength (400 to 2000), detailed pieces, premoves, right-drag arrows,
+  arrow keys to review the game
+- **Above heads**: Full, Compact, Minimal or Bar style with a live preview, durability %, own armor HUD
 - **Invites**: "Copy invite", or `/deflink invite`; a team code in Minecraft chat gets a clickable [Join team]
 - **Fix-it** button (Join/Members tab, or `/deflink fix`): checks internet, relays, Minecraft login and the host,
   says what to do, and reconnects
@@ -31,7 +39,8 @@ Everyone in a team needs the same Deflink version.
 - The **hotbar compass** with teammates, pings and deaths on it; shield colour and custom sounds
 
 Keys: **J** menu, **G** ping (hold = wheel), **B** talk. Chat wheel, screenshot and hide-everything keys can be
-bound in Controls. Commands: `/deflink`, `/deflink join CODE`, `/deflink invite`, `/deflink fix`, `/deflink setup`.
+bound in Controls. Commands: `/deflink`, `/deflink join CODE`, `/deflink invite`, `/deflink waypoint NAME`, `/deflink stash`,
+`/deflink fix`, `/deflink setup`.
 
 Voice uses [Concentus](https://github.com/lostromb/concentus), a pure-Java Opus port, included under its BSD
 license (`META-INF/LICENSE-concentus-opus.txt`) in the package `dev.luca.deflink.opus`.
