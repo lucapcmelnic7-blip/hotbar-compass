@@ -64,7 +64,7 @@ abstract class PanelScreen extends Screen {
 	}
 
 	protected ButtonWidget button(int x, int y, int w, String label, Runnable action) {
-		return addDrawableChild(ButtonWidget.builder(Text.literal(label), b -> action.run()).dimensions(x, y, w, 20).build());
+		return addDrawableChild(DButton.builder(Text.literal(label), b -> action.run()).dimensions(x, y, w, 20).build());
 	}
 
 	/** Wrapped text; returns the y below it. */

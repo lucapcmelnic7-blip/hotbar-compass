@@ -143,12 +143,17 @@ public class DeflinkScreen extends Screen {
 				: new Tab[]{Tab.CHATS, Tab.TEAM, Tab.CHESS, Tab.HOST, Tab.ALERTS, Tab.SETTINGS};
 		int total = 0;
 		int[] ws = new int[names.length];
-		for (int i = 0; i < names.length; i++) { ws[i] = textRenderer.getWidth(names[i]) + 12; total += ws[i] + 2; }
+		for (int i = 0; i < names.length; i++) { ws[i] = textRenderer.getWidth(names[i]) + 22; total += ws[i] + 2; }
+		// squeeze if the window is narrow
+		int room = pw - 8 - 176;
+		if (total > room) for (int i = 0; i < ws.length; i++) ws[i] = ws[i] * room / total;
+		total = 0;
+		for (int w0 : ws) total += w0 + 2;
 		int tx = px + pw - 8 - total;
 		for (int i = 0; i < names.length; i++) {
 			Tab t = tabs[i];
-			ButtonWidget b = addDrawableChild(ButtonWidget.builder(Text.literal(names[i]), x -> { tab = t; reopen(); })
-					.dimensions(tx, py + 6, ws[i], 16).build());
+			ButtonWidget b = addDrawableChild(DButton.builder(Text.literal(names[i]), x -> { tab = t; reopen(); })
+					.icon(new ItemStack(tabIcon(t))).dimensions(tx, py + 5, ws[i], 19).build());
 			b.active = t != tab;
 			tx += ws[i] + 2;
 		}
@@ -1134,7 +1139,7 @@ public class DeflinkScreen extends Screen {
 		for (int i = 0; i < all.length; i++) {
 			Page p = all[i];
 			if (visuals != VISUAL_PAGES.contains(p)) continue;
-			ButtonWidget b = addDrawableChild(ButtonWidget.builder(Text.literal(allNames[i]), x -> { page = p; reopen(); })
+			ButtonWidget b = addDrawableChild(DButton.builder(Text.literal(allNames[i]), x -> { page = p; reopen(); })
 					.dimensions(px + 8, top + row * 21, 96, 19).build());
 			b.active = p != page;
 			row++;
@@ -1629,6 +1634,20 @@ public class DeflinkScreen extends Screen {
 		ctx.drawText(textRenderer, "Everyone with Deflink sees your emotes. Dances last until you move.", x0, py + ph - 18, DIM, false);
 	}
 
+	private static net.minecraft.item.Item tabIcon(Tab t) {
+		return switch (t) {
+			case CHATS -> Items.WRITABLE_BOOK;
+			case TEAM -> Items.SHIELD;
+			case CHESS -> Items.CHISELED_BOOKSHELF;
+			case HOST -> Items.NAME_TAG;
+			case ALERTS -> Items.BELL;
+			case SETTINGS -> Items.COMPARATOR;
+			case WARDROBE -> Items.LEATHER_CHESTPLATE;
+			case EMOTES -> Items.NOTE_BLOCK;
+			case LOOKS -> Items.COMPASS;
+		};
+	}
+
 	/** One of the two big Team / Visuals switches in the header. */
 	private void section(DrawContext ctx, int x, String label, boolean on, int mx, int my) {
 		boolean hover = mx >= x && mx < x + 58 && my >= py + 4 && my < py + 25;
@@ -1803,7 +1822,7 @@ public class DeflinkScreen extends Screen {
 	}
 
 	private ButtonWidget button(int x, int y, int w, String label, Runnable action) {
-		return addDrawableChild(ButtonWidget.builder(Text.literal(label), b -> action.run()).dimensions(x, y, w, 19).build());
+		return addDrawableChild(DButton.builder(Text.literal(label), b -> action.run()).dimensions(x, y, w, 19).build());
 	}
 
 	private TextFieldWidget field(int x, int y, int w, String value, String placeholder) {
@@ -1817,7 +1836,7 @@ public class DeflinkScreen extends Screen {
 
 	private void toggle(int x, int y, int w, String label, BooleanSupplier get, Consumer<Boolean> set) {
 		Supplier<Text> msg = () -> Text.literal(label + ": " + (get.getAsBoolean() ? "ON" : "OFF"));
-		addDrawableChild(ButtonWidget.builder(msg.get(), b -> {
+		addDrawableChild(DButton.builder(msg.get(), b -> {
 			set.accept(!get.getAsBoolean());
 			b.setMessage(msg.get());
 			Config.save();
@@ -1826,7 +1845,7 @@ public class DeflinkScreen extends Screen {
 
 	private <E> void cycle(int x, int y, int w, String label, E[] values, Supplier<E> get, Consumer<E> set, Function<E, String> name) {
 		Supplier<Text> msg = () -> Text.literal(label + ": " + name.apply(get.get()));
-		addDrawableChild(ButtonWidget.builder(msg.get(), b -> {
+		addDrawableChild(DButton.builder(msg.get(), b -> {
 			int i = 0;
 			for (int k = 0; k < values.length; k++) if (values[k] == get.get()) i = k;
 			set.accept(values[(i + 1) % values.length]);

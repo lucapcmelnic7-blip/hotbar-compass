@@ -45,20 +45,20 @@ public class LayoutEditorScreen extends Screen {
 		frames = new Box("Team frames", c.framesPos, fs[0], fs[1], true);
 		toasts = new Box("Alerts", c.toastPos, 170, 26, false);
 		int bx = width / 2 - 154;
-		addDrawableChild(ButtonWidget.builder(Text.literal("Vertical: " + (c.framesVertical ? "ON" : "OFF")), b -> {
+		addDrawableChild(DButton.builder(Text.literal("Vertical: " + (c.framesVertical ? "ON" : "OFF")), b -> {
 			c.framesVertical = !c.framesVertical;
 			clearAndInit();
 		}).dimensions(bx, height - 28, 100, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.literal("Snap: " + (snap ? "ON" : "OFF")), b -> {
+		addDrawableChild(DButton.builder(Text.literal("Snap: " + (snap ? "ON" : "OFF")), b -> {
 			snap = !snap;
 			b.setMessage(Text.literal("Snap: " + (snap ? "ON" : "OFF")));
 		}).dimensions(bx + 104, height - 28, 60, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.literal("Reset"), b -> {
+		addDrawableChild(DButton.builder(Text.literal("Reset"), b -> {
 			Config d = new Config();
 			copy(d.framesPos, c.framesPos);
 			copy(d.toastPos, c.toastPos);
 		}).dimensions(bx + 168, height - 28, 60, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.literal("Done"), b -> close()).dimensions(bx + 232, height - 28, 76, 20).build());
+		addDrawableChild(DButton.builder(Text.literal("Done"), b -> close()).dimensions(bx + 232, height - 28, 76, 20).build());
 	}
 
 	private static void copy(Config.HudPos from, Config.HudPos to) {

@@ -6,6 +6,7 @@ import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import dev.luca.deflink.ui.DButton;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.text.Text;
@@ -33,9 +34,9 @@ public class ChunkViewScreen extends Screen {
 
 	@Override
 	protected void init() {
-		addDrawableChild(ButtonWidget.builder(Text.literal("Close"), b -> close()).dimensions(width - 64, 6, 58, 18).build());
-		addDrawableChild(ButtonWidget.builder(Text.literal("Top"), b -> { pitch = -89; dirty = true; }).dimensions(width - 128, 6, 60, 18).build());
-		addDrawableChild(ButtonWidget.builder(Text.literal("Reset"), b -> { yaw = 35; pitch = -32; zoom = 1; dirty = true; }).dimensions(width - 192, 6, 60, 18).build());
+		addDrawableChild(DButton.builder(Text.literal("Close"), b -> close()).dimensions(width - 64, 6, 58, 18).build());
+		addDrawableChild(DButton.builder(Text.literal("Top"), b -> { pitch = -89; dirty = true; }).dimensions(width - 128, 6, 60, 18).build());
+		addDrawableChild(DButton.builder(Text.literal("Reset"), b -> { yaw = 35; pitch = -32; zoom = 1; dirty = true; }).dimensions(width - 192, 6, 60, 18).build());
 		dirty = true;
 	}
 
