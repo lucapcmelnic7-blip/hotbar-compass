@@ -13,6 +13,10 @@ import dev.luca.deflink.team.Chess;
 import dev.luca.deflink.team.Events;
 import dev.luca.deflink.team.Images;
 import dev.luca.deflink.team.MateState;
+import dev.luca.deflink.cosmetics.CapeTextures;
+import dev.luca.deflink.cosmetics.Catalog;
+import dev.luca.deflink.cosmetics.Cosmetics;
+import dev.luca.deflink.cosmetics.Profile;
 import dev.luca.deflink.team.TeamActions;
 import dev.luca.deflink.team.TeamStore;
 import dev.luca.deflink.team.Voice;
@@ -51,7 +55,11 @@ import java.util.function.Supplier;
 
 /** The Deflink menu (J): Chats, Team, Chess, Host, Alerts, Settings. */
 public class DeflinkScreen extends Screen {
-	public enum Tab { CHATS, TEAM, CHESS, HOST, ALERTS, SETTINGS }
+	public enum Tab { CHATS, TEAM, CHESS, HOST, ALERTS, SETTINGS, WARDROBE, EMOTES, LOOKS }
+
+	/** The two halves of the menu: everything team (Deflink) and everything visual (compass, cosmetics). */
+	private static boolean visuals = false;
+	private static Tab teamTab = Tab.CHATS, visualTab = Tab.WARDROBE;
 	public enum Page { FRAMES, ABOVE, HUD, COMPASS, MARKS, WHEEL, SHIELD, SOUNDS, PRIVACY, KEYS }
 
 	private static Tab tab = Tab.CHATS;
@@ -117,18 +125,27 @@ public class DeflinkScreen extends Screen {
 		ph = Math.min(height - 16, 280);
 		px = (width - pw) / 2;
 		py = (height - ph) / 2;
-		String[] names = {"Chats", "Team", "Chess", inTeam() ? "Members" : "Join", "Alerts", "Settings"};
+		if (visuals && tab.ordinal() < Tab.WARDROBE.ordinal()) tab = visualTab;
+		if (!visuals && tab.ordinal() >= Tab.WARDROBE.ordinal()) tab = teamTab;
+		if (visuals) visualTab = tab; else teamTab = tab;
+		String[] names = visuals ? new String[]{"Wardrobe", "Emotes", "Compass & more"}
+				: new String[]{"Chats", "Team", "Chess", inTeam() ? "Members" : "Join", "Alerts", "Settings"};
+		Tab[] tabs = visuals ? new Tab[]{Tab.WARDROBE, Tab.EMOTES, Tab.LOOKS}
+				: new Tab[]{Tab.CHATS, Tab.TEAM, Tab.CHESS, Tab.HOST, Tab.ALERTS, Tab.SETTINGS};
 		int total = 0;
 		int[] ws = new int[names.length];
 		for (int i = 0; i < names.length; i++) { ws[i] = textRenderer.getWidth(names[i]) + 12; total += ws[i] + 2; }
 		int tx = px + pw - 8 - total;
 		for (int i = 0; i < names.length; i++) {
-			Tab t = Tab.values()[i];
+			Tab t = tabs[i];
 			ButtonWidget b = addDrawableChild(ButtonWidget.builder(Text.literal(names[i]), x -> { tab = t; reopen(); })
 					.dimensions(tx, py + 6, ws[i], 16).build());
 			b.active = t != tab;
 			tx += ws[i] + 2;
 		}
+		// the two big section switches next to the title
+		areas.add(new Area(px + 52, py + 4, 58, 21, () -> { visuals = false; tab = teamTab; reopen(); }));
+		areas.add(new Area(px + 112, py + 4, 58, 21, () -> { visuals = true; tab = visualTab; reopen(); }));
 		int top = py + 32;
 		switch (tab) {
 			case CHATS -> initChats(top);
@@ -137,6 +154,9 @@ public class DeflinkScreen extends Screen {
 			case HOST -> initHost(top);
 			case ALERTS -> initAlerts(top);
 			case SETTINGS -> initSettings(top);
+			case WARDROBE -> initWardrobe(top);
+			case EMOTES -> initEmotes(top);
+			case LOOKS -> initSettings(top);
 		}
 		baseAreas = areas.size();
 	}
@@ -199,7 +219,18 @@ public class DeflinkScreen extends Screen {
 	}
 
 	@Override
+	public boolean mouseDragged(Click click, double dx, double dy) {
+		if (dragging) {
+			spin -= (float) dx * 2.5f;
+			lastDrag = System.currentTimeMillis();
+			return true;
+		}
+		return super.mouseDragged(click, dx, dy);
+	}
+
+	@Override
 	public boolean mouseReleased(Click click) {
+		if (dragging && click.button() == 0) { dragging = false; lastDrag = System.currentTimeMillis(); }
 		if (tab == Tab.CHESS && click.button() == 1 && rightFrom >= 0) {
 			int s = squareAt(click.x(), click.y());
 			if (s == rightFrom) { if (!chessMarks.remove(s)) chessMarks.add(s); }
@@ -1045,14 +1076,23 @@ public class DeflinkScreen extends Screen {
 
 	// ------------------------------------------------------------------ settings
 
+	private static final java.util.EnumSet<Page> VISUAL_PAGES = java.util.EnumSet.of(Page.COMPASS, Page.SHIELD, Page.SOUNDS);
+	private static Page teamPage = Page.FRAMES, visualPage = Page.COMPASS;
+
 	private void initSettings(int top) {
-		Page[] pages = Page.values();
-		String[] names = {"Team frames", "Above heads", "HUD layout", "Compass", "Marks, pings", "Chat wheel", "Shield", "Sounds", "Privacy", "Keybinds"};
-		for (int i = 0; i < pages.length; i++) {
-			Page p = pages[i];
-			ButtonWidget b = addDrawableChild(ButtonWidget.builder(Text.literal(names[i]), x -> { page = p; reopen(); })
-					.dimensions(px + 8, top + i * 21, 96, 19).build());
+		Page[] all = Page.values();
+		String[] allNames = {"Team frames", "Above heads", "HUD layout", "Compass", "Marks, pings", "Chat wheel", "Shield", "Sounds", "Privacy", "Keybinds"};
+		// Team settings and Visuals settings show their own pages
+		if (visuals != VISUAL_PAGES.contains(page)) page = visuals ? visualPage : teamPage;
+		if (visuals) visualPage = page; else teamPage = page;
+		int row = 0;
+		for (int i = 0; i < all.length; i++) {
+			Page p = all[i];
+			if (visuals != VISUAL_PAGES.contains(p)) continue;
+			ButtonWidget b = addDrawableChild(ButtonWidget.builder(Text.literal(allNames[i]), x -> { page = p; reopen(); })
+					.dimensions(px + 8, top + row * 21, 96, 19).build());
 			b.active = p != page;
+			row++;
 		}
 		Config c = cfg();
 		int x = px + 112, w = pw - 120, h2 = (w - 4) / 2, x2 = x + h2 + 4, y = top;
@@ -1118,6 +1158,8 @@ public class DeflinkScreen extends Screen {
 				y += 22;
 				toggle(x, y, h2, "Kill feed", () -> c.killFeed, v -> c.killFeed = v);
 				toggle(x2, y, h2, "Team waypoints", () -> c.showWaypoints, v -> c.showWaypoints = v);
+				y += 22;
+				toggle(x, y, h2, "Who's talking list", () -> c.voiceList, v -> c.voiceList = v);
 			}
 			case COMPASS -> {
 				toggle(x, y, h2, "Compass", () -> c.compassEnabled, v -> c.compassEnabled = v);
@@ -1328,6 +1370,169 @@ public class DeflinkScreen extends Screen {
 		}
 	}
 
+
+	// ================================================================== visuals: wardrobe & emotes
+
+	private static Catalog.Slot wardSlot = Catalog.Slot.WINGS;
+	private static float spin = 200f;
+	private static boolean dragging;
+	private static long lastDrag;
+	private static String wardStatus = "";
+	private int itemsY;
+	private final List<Object[]> iconSpots = new ArrayList<>(); // {ItemStack, x, y, wornFlag}
+
+	private int[] previewBox() { return new int[]{px + 8, py + 34, px + 150, py + ph - 8}; }
+
+	/** Your own player, turning slowly (drag to turn), wearing your cosmetics. */
+	private void preview(DrawContext ctx) {
+		int[] b = previewBox();
+		ctx.fill(b[0], b[1], b[2], b[3], 0xFF000000);
+		ctx.fill(b[0] + 1, b[1] + 1, b[2] - 1, b[3] - 1, 0xFF15161A);
+		ctx.fill(b[0] + 1, b[3] - 30, b[2] - 1, b[3] - 1, 0xFF1E2A1A);
+		if (client.player == null) {
+			ctx.drawCenteredTextWithShadow(textRenderer, "Join a world to see yourself", (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, MUT);
+			return;
+		}
+		if (!dragging && System.currentTimeMillis() - lastDrag > 2500) spin += 0.4f;
+		try {
+			var st = net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(client.player);
+			if (st instanceof net.minecraft.client.render.entity.state.LivingEntityRenderState l) {
+				l.bodyYaw = spin;
+				l.relativeHeadYaw = 0;
+				l.pitch = 0;
+			}
+			int size = Math.min(60, (b[3] - b[1]) / 3);
+			org.joml.Quaternionf rot = new org.joml.Quaternionf().rotateZ((float) Math.PI);
+			org.joml.Quaternionf cam = new org.joml.Quaternionf().rotateX((float) Math.toRadians(8));
+			rot.mul(cam);
+			ctx.addEntity(st, size, new org.joml.Vector3f(0, st.height / 2f + 0.0625f, 0), rot, cam, b[0] + 1, b[1] + 1, b[2] - 1, b[3] - 1);
+		} catch (Throwable t) {
+			ctx.drawCenteredTextWithShadow(textRenderer, "Preview unavailable", (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, MUT);
+		}
+		ctx.drawCenteredTextWithShadow(textRenderer, "drag to turn", (b[0] + b[2]) / 2, b[3] - 12, DIM);
+	}
+
+	private void initWardrobe(int top) {
+		int x0 = px + 158, w = pw - 166;
+		Catalog.Slot[] slots = Catalog.Slot.values();
+		int cw = (w - 6) / 4;
+		for (int i = 0; i < slots.length; i++) {
+			Catalog.Slot sl = slots[i];
+			ButtonWidget b = button(x0 + (i % 4) * (cw + 2), top + (i / 4) * 20, cw, sl.label, () -> { wardSlot = sl; reopen(); });
+			b.active = sl != wardSlot;
+		}
+		int y = top + 44;
+		iconSpots.clear();
+		Profile mine = Cosmetics.mine();
+		String worn = mine.get(wardSlot);
+		int bw = (w - 2) / 2;
+		List<Catalog.Entry> list = new ArrayList<>();
+		for (Catalog.Entry e : Catalog.ALL) if (e.slot() == wardSlot) list.add(e);
+		button(x0, y, bw, worn.isEmpty() ? "None  ✔" : "None", () -> { Cosmetics.wear(wardSlot, ""); reopen(); });
+		int i = 1;
+		for (Catalog.Entry e : list) {
+			int bx = x0 + (i % 2) * (bw + 2), by = y + (i / 2) * 21;
+			boolean on = e.id().equals(worn);
+			if (e.id().equals("custom")) {
+				button(bx, by, bw, "   " + e.name() + (on ? "  ✔" : ""), () -> {
+					if (Config.get().capeHash.isEmpty()) chooseCape(); else { Cosmetics.wear(Catalog.Slot.CAPE, "custom"); reopen(); }
+				});
+			} else {
+				button(bx, by, bw, "   " + e.name() + (on ? "  ✔" : ""), () -> { Cosmetics.wear(wardSlot, e.id()); reopen(); });
+			}
+			iconSpots.add(new Object[]{new ItemStack(e.icon()), bx + 3, by + 2, on});
+			i++;
+		}
+		y += ((i + 1) / 2) * 21 + 4;
+		if (wardSlot == Catalog.Slot.CAPE) {
+			button(x0, y, bw, "Choose picture...", this::chooseCape);
+			itemsY = y + 24;
+		} else itemsY = y;
+		Config c = cfg();
+		int by = py + ph - 28;
+		toggle(x0, by, bw, "Others' cosmetics", () -> c.showCosmetics, v -> c.showCosmetics = v);
+		toggle(x0 + bw + 2, by, bw, "Only teammates'", () -> c.cosmeticsTeamOnly, v -> c.cosmeticsTeamOnly = v);
+	}
+
+	private void renderWardrobe(DrawContext ctx, int mouseX, int mouseY) {
+		preview(ctx);
+		for (Object[] o : iconSpots) {
+			int x = (Integer) o[1], y = (Integer) o[2];
+			ctx.drawItem((ItemStack) o[0], x, y);
+		}
+		int x0 = px + 158, w = pw - 166;
+		if (wardSlot == Catalog.Slot.CAPE) {
+			ctx.drawText(textRenderer, "or drop a PNG / GIF on this window", x0 + (w - 2) / 2 + 6, itemsY - 18, MUT, false);
+			if (!wardStatus.isEmpty()) ctx.drawText(textRenderer, textRenderer.trimToWidth(wardStatus, w), x0, itemsY, wardStatus.startsWith("Done") ? 0xFF7CE07C : 0xFFFF8080, false);
+		}
+		String hint = switch (wardSlot) {
+			case WINGS -> "Wings flap and spread when you fly or fall.";
+			case AURA -> "Particles around you (others see them too).";
+			case TRAIL -> "Particles behind you when you move.";
+			case HALO -> "Floats above your head (and your hat).";
+			default -> "Every Deflink player sees what you wear.";
+		};
+		ctx.drawText(textRenderer, textRenderer.trimToWidth(hint, w), x0, py + ph - 40, DIM, false);
+	}
+
+	/** Pick a picture file for the cape (the system file picker). */
+	private void chooseCape() {
+		try (org.lwjgl.system.MemoryStack stack = org.lwjgl.system.MemoryStack.stackPush()) {
+			org.lwjgl.PointerBuffer filters = stack.mallocPointer(4);
+			for (String f : new String[]{"*.png", "*.gif", "*.jpg", "*.jpeg"}) filters.put(stack.UTF8(f));
+			filters.flip();
+			String file = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_openFileDialog("Pick a cape picture", null, filters, "Pictures (PNG, GIF, JPG)", false);
+			if (file != null) useCapeFile(java.nio.file.Path.of(file));
+		} catch (Throwable t) {
+			wardStatus = "No file picker here: drop the picture on this window instead";
+		}
+	}
+
+	private void useCapeFile(java.nio.file.Path f) {
+		String err = CapeTextures.useFile(f);
+		wardStatus = err == null ? "Done! Your cape is on (everyone with Deflink sees it)" : err;
+		wardSlot = Catalog.Slot.CAPE;
+		reopen();
+	}
+
+	@Override
+	public void onFilesDropped(List<java.nio.file.Path> paths) {
+		if (paths.isEmpty()) return;
+		if (tab == Tab.WARDROBE) useCapeFile(paths.get(0));
+	}
+
+	private void initEmotes(int top) {
+		int x0 = px + 158, w = pw - 166, bw = (w - 2) / 2;
+		iconSpots.clear();
+		for (int i = 0; i < Catalog.EMOTES.length; i++) {
+			Catalog.Emote e = Catalog.EMOTES[i];
+			int bx = x0 + (i % 2) * (bw + 2), by = top + (i / 2) * 22;
+			button(bx, by, bw, "   " + e.name(), () -> Cosmetics.playEmote(e.id()));
+			iconSpots.add(new Object[]{new ItemStack(e.icon()), bx + 3, by + 2, false});
+		}
+		int y = top + ((Catalog.EMOTES.length + 1) / 2) * 22 + 4;
+		button(x0, y, bw, "Stop", () -> Cosmetics.playEmote(""));
+	}
+
+	private void renderEmotes(DrawContext ctx, int mouseX, int mouseY) {
+		preview(ctx);
+		for (Object[] o : iconSpots) ctx.drawItem((ItemStack) o[0], (Integer) o[1], (Integer) o[2]);
+		int x0 = px + 158;
+		ctx.drawText(textRenderer, "Everyone with Deflink sees your emotes.", x0, py + ph - 30, DIM, false);
+		ctx.drawText(textRenderer, "Dance lasts until you move.  /deflink emote <name>", x0, py + ph - 20, DIM, false);
+	}
+
+	/** One of the two big Team / Visuals switches in the header. */
+	private void section(DrawContext ctx, int x, String label, boolean on, int mx, int my) {
+		boolean hover = mx >= x && mx < x + 58 && my >= py + 4 && my < py + 25;
+		ctx.fill(x, py + 4, x + 58, py + 25, on ? 0xE0241A14 : hover ? 0x90202024 : 0x60101012);
+		if (on) {
+			ctx.fill(x, py + 23, x + 58, py + 25, ACC);
+			ctx.fill(x, py + 4, x + 58, py + 5, 0x40FFFFFF);
+		}
+		ctx.drawCenteredTextWithShadow(textRenderer, label, x + 29, py + 10, on ? 0xFFFFFFFF : hover ? 0xFFDDDDDD : MUT);
+	}
+
 	// ================================================================== render
 
 	@Override
@@ -1356,7 +1561,8 @@ public class DeflinkScreen extends Screen {
 		ctx.fill(px + 1, py + 1, px + pw - 1, py + 2, 0x30FFFFFF);
 		ctx.fill(px + 1, py + ph - 2, px + pw - 1, py + ph - 1, 0xFF0E0E10);
 		ctx.drawText(textRenderer, "Deflink", px + 10, py + 10, ACC, true);
-		ctx.drawText(textRenderer, ts().teamName.isEmpty() ? "no team" : ts().teamName, px + 56, py + 10, MUT, false);
+		section(ctx, px + 52, "Team", !visuals, mouseX, mouseY);
+		section(ctx, px + 112, "Visuals", visuals, mouseX, mouseY);
 		// click areas drawn last frame (chat pictures, request buttons) are rebuilt now
 		if (areas.size() > baseAreas) areas.subList(baseAreas, areas.size()).clear();
 		switch (tab) {
@@ -1365,7 +1571,9 @@ public class DeflinkScreen extends Screen {
 			case CHESS -> renderChess(ctx);
 			case HOST -> renderHost(ctx);
 			case ALERTS -> ctx.drawText(textRenderer, "", 0, 0, 0, false);
-			case SETTINGS -> renderSettings(ctx);
+			case SETTINGS, LOOKS -> renderSettings(ctx);
+			case WARDROBE -> renderWardrobe(ctx, mouseX, mouseY);
+			case EMOTES -> renderEmotes(ctx, mouseX, mouseY);
 		}
 		super.render(ctx, mouseX, mouseY, delta);
 		mat.popMatrix();
@@ -1383,6 +1591,10 @@ public class DeflinkScreen extends Screen {
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
 		if (super.mouseClicked(click, doubled)) return true;
+		if ((tab == Tab.WARDROBE || tab == Tab.EMOTES) && click.button() == 0) {
+			int[] b = previewBox();
+			if (click.x() >= b[0] && click.x() < b[2] && click.y() >= b[1] && click.y() < b[3]) { dragging = true; return true; }
+		}
 		if (tab == Tab.CHESS) {
 			int s = squareAt(click.x(), click.y());
 			if (click.button() == 1) {

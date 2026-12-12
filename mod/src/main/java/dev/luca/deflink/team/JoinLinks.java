@@ -60,6 +60,32 @@ public final class JoinLinks {
 					ctx.getSource().sendFeedback(Text.literal("Waypoint saved for the team").formatted(Formatting.AQUA));
 					return 1;
 				})))
+				.then(literal("emote").then(argument("name", StringArgumentType.word()).suggests((c, b) -> {
+					for (var e : dev.luca.deflink.cosmetics.Catalog.EMOTES) b.suggest(e.id());
+					return b.buildFuture();
+				}).executes(ctx -> {
+					String n = StringArgumentType.getString(ctx, "name");
+					if (dev.luca.deflink.cosmetics.Catalog.emote(n) == null) { ctx.getSource().sendError(Text.literal("No emote called " + n)); return 0; }
+					dev.luca.deflink.cosmetics.Cosmetics.playEmote(n);
+					return 1;
+				})))
+				.then(literal("hidecosmetics").then(argument("player", StringArgumentType.word()).executes(ctx -> {
+					var mc = MinecraftClient.getInstance();
+					String n = StringArgumentType.getString(ctx, "player");
+					if (mc.world == null) return 0;
+					for (var p : mc.world.getPlayers()) {
+						if (!p.getName().getString().equalsIgnoreCase(n)) continue;
+						String id = dev.luca.deflink.cosmetics.Cosmetics.id(p.getUuid());
+						var list = dev.luca.deflink.config.Config.get().hideCosmeticsOf;
+						boolean hide = !list.contains(id);
+						if (hide) list.add(id); else list.remove(id);
+						dev.luca.deflink.config.Config.save();
+						ctx.getSource().sendFeedback(Text.literal((hide ? "Hiding " : "Showing ") + p.getName().getString() + "'s cosmetics").formatted(Formatting.GOLD));
+						return 1;
+					}
+					ctx.getSource().sendError(Text.literal("No player called " + n + " nearby"));
+					return 0;
+				})))
 				.then(literal("stash").executes(ctx -> { DeflinkClient.openSoon(new dev.luca.deflink.ui.StashScreen(null)); return 1; }))
 				.then(literal("fix").executes(ctx -> { DeflinkClient.openSoon(new FixItScreen(null)); return 1; }))
 				.then(literal("setup").executes(ctx -> { DeflinkClient.openSoon(new WizardScreen(null)); return 1; })));

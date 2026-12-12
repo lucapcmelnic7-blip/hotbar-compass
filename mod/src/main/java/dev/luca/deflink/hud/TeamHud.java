@@ -84,6 +84,7 @@ public final class TeamHud {
 		if (cfg.framesEnabled) frames(ctx, tr, w, h, cfg, ts, mc);
 		if (cfg.armorHud) armorHud(ctx, tr, w, h, mc);
 		if (cfg.killFeed) killFeed(ctx, tr, w, h, ts);
+		if (cfg.voiceList) voiceList(ctx, tr, w, h, ts, mc);
 		toasts(ctx, tr, w, h, cfg, ts);
 		if (!ts.notice.isEmpty() && System.currentTimeMillis() - ts.noticeTime < 5000) {
 			ctx.drawCenteredTextWithShadow(tr, ts.notice, w / 2, h - 75, 0xFFE89868);
@@ -379,6 +380,41 @@ public final class TeamHud {
 			ctx.drawText(tr, t, (int) x - tw / 2, (int) y - 17, 0xFF000000 | col, false);
 		} else {
 			ctx.drawCenteredTextWithShadow(tr, d, (int) x, (int) y + 8, (a << 24) | 0xC8C8CC);
+		}
+	}
+
+	private static final java.util.Map<String, Long> lastTalk = new java.util.HashMap<>();
+
+	/**
+	 * Discord-style list of who's talking: heads with a green ring while they speak. People stay on the
+	 * list for a while after talking, fading out.
+	 */
+	private static void voiceList(DrawContext ctx, TextRenderer tr, int w, int h, TeamStore ts, MinecraftClient mc) {
+		long now = System.currentTimeMillis();
+		for (var e : dev.luca.deflink.team.Voice.speaking.entrySet()) lastTalk.put(e.getKey(), e.getValue());
+		if (dev.luca.deflink.team.Voice.isTalking()) lastTalk.put(ts.myUuid(), now);
+		lastTalk.values().removeIf(t -> now - t > 12_000);
+		if (lastTalk.isEmpty()) return;
+		List<java.util.Map.Entry<String, Long>> rows = new ArrayList<>(lastTalk.entrySet());
+		rows.sort((a, b) -> ts.nameOf(a.getKey()).compareToIgnoreCase(ts.nameOf(b.getKey())));
+		int x = 6, y = h / 2 - rows.size() * 9;
+		for (var r : rows) {
+			String u = r.getKey();
+			boolean me = u.equals(ts.myUuid());
+			boolean talking = me ? dev.luca.deflink.team.Voice.isTalking() : now - r.getValue() < 400;
+			long since = now - r.getValue();
+			int a = since > 9000 ? (int) (255 * (12000 - since) / 3000f) : 255;
+			if (a < 10) continue;
+			String name = me ? "You" : ts.nameOf(u);
+			int tw = tr.getWidth(name);
+			ctx.fill(x - 2, y - 2, x + 22 + tw, y + 14, (Math.min(a, 0x90) << 24));
+			if (talking) {
+				float pulse = (float) (Math.sin(now / 120.0) * 0.5 + 0.5);
+				Circles.ring(ctx, x + 6, y + 6, 8.5f + pulse, 1.6f, (a << 24) | 0x43B581);
+			}
+			head(ctx, u, x, y, 12);
+			ctx.drawText(tr, name, x + 18, y + 2, (a << 24) | (talking ? 0xFFFFFF : 0xB0B0B8), true);
+			y += 18;
 		}
 	}
 
