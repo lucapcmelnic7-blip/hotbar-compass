@@ -71,7 +71,7 @@ public final class WorldFx {
 		String mySrv = StateSender.currentServer(mc);
 		long now = System.currentTimeMillis();
 		for (TeamStore.Death d : ts.deaths) {
-			if (!TeamHud.sameWorld(d.dim, d.server, myDim, mySrv)) continue;
+			if (!TeamHud.sameWorldAs(d.name, d.dim, d.server, myDim, mySrv)) continue;
 			Vec3d rel = d.pos.subtract(cp);
 			double dist = Math.sqrt(rel.x * rel.x + rel.z * rel.z);
 			double shrink = dist > 96 ? 96 / dist : 1;

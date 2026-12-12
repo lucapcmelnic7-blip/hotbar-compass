@@ -47,7 +47,7 @@ public final class TeamHud {
 
 		// --- world labels: deaths and pings
 		for (TeamStore.Death d : ts.deaths) {
-			if (!sameWorld(d.dim, d.server, myDim, mySrv)) continue;
+			if (!sameWorldAs(d.name, d.dim, d.server, myDim, mySrv)) continue;
 			double[] s = Project.toScreen(d.pos.add(0, 2.5, 0), w, h);
 			if (s == null) continue;
 			label(ctx, tr, (int) s[0], (int) s[1], d.name + " died  " + Math.round(s[2]) + "m", 0xFFDDDDEE);
@@ -60,7 +60,7 @@ public final class TeamHud {
 			}
 		}
 		for (TeamStore.Ping p : ts.pings) {
-			if (!sameWorld(p.dim, p.server, myDim, mySrv)) continue;
+			if (!sameWorldAs(p.name, p.dim, p.server, myDim, mySrv)) continue;
 			ping(ctx, tr, p, w, h, cfg);
 		}
 
@@ -69,7 +69,7 @@ public final class TeamHud {
 			List<Object[]> cards = new ArrayList<>();
 			for (MateState ms : ts.mates()) {
 				if (ms.offline || ms.dead || ms.uuid.equals(ts.myUuid())) continue;
-				if (!sameWorld(ms.dim, ms.server, myDim, mySrv)) continue;
+				if (!sameWorldAs(ms.name, ms.dim, ms.server, myDim, mySrv)) continue;
 				Vec3d top = headPos(mc, ms, tc);
 				if (top == null) continue;
 				double[] s = Project.toScreen(top, w, h);
@@ -227,7 +227,44 @@ public final class TeamHud {
 
 	static boolean sameWorld(String dim, String srv, String myDim, String mySrv) {
 		if (dim != null && !dim.isEmpty() && !dim.equals(myDim)) return false;
-		return srv == null || srv.isEmpty() || srv.equalsIgnoreCase(mySrv);
+		return srv == null || srv.isEmpty() || sameServer(srv, mySrv);
+	}
+
+	/**
+	 * Same world as a teammate? If I can see them, yes (this covers LAN worlds, different spellings of the
+	 * same address, proxies...). Otherwise compare the server addresses loosely.
+	 */
+	static boolean sameWorldAs(String who, String dim, String srv, String myDim, String mySrv) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.world != null && who != null) {
+			for (AbstractClientPlayerEntity p : mc.world.getPlayers()) if (p.getName().getString().equalsIgnoreCase(who)) return true;
+		}
+		TeamStore ts = TeamStore.get();
+		if (who != null && who.equalsIgnoreCase(ts.myName())) return true;
+		return sameWorld(dim, srv, myDim, mySrv);
+	}
+
+	/** "Play.Example.net:25565" and "play.example.net" are the same server. */
+	public static String normServer(String s) {
+		if (s == null) return "";
+		s = s.trim().toLowerCase(java.util.Locale.ROOT);
+		if (s.endsWith(":25565")) s = s.substring(0, s.length() - 6);
+		if (s.endsWith(".")) s = s.substring(0, s.length() - 1);
+		return s;
+	}
+
+	static boolean sameServer(String a, String b) {
+		String x = normServer(a), y = normServer(b);
+		if (x.equals(y)) return true;
+		// mc.example.net vs play.example.net vs example.net: same main domain counts
+		return !x.isEmpty() && !y.isEmpty() && !x.matches("[0-9.:]+") && root(x).equals(root(y));
+	}
+
+	private static String root(String host) {
+		int c = host.indexOf(':');
+		if (c >= 0) host = host.substring(0, c);
+		String[] p = host.split("\\.");
+		return p.length >= 2 ? p[p.length - 2] + "." + p[p.length - 1] : host;
 	}
 
 	/** Above the name tag: from the real entity if we can see it, else from shared coords. */

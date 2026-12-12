@@ -150,6 +150,9 @@ public class Config {
 	public boolean voiceList = true;
 	/** Visuals: red outline on powder snow. */
 	public boolean powderSnowOutline = true;
+	/** Screen share I ask for when watching: frames per second, lines (0 = full size), JPEG quality. */
+	public int shareFps = 20, shareRes = 720;
+	public double shareQuality = 0.75;
 	/** Hide all cosmetics for a few seconds after you hit or get hit. */
 	public boolean hideCosmeticsInFights = false;
 	/** Switch to third person while you do an emote. */

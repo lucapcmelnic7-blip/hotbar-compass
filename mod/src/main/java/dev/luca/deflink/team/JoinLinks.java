@@ -86,6 +86,7 @@ public final class JoinLinks {
 					ctx.getSource().sendError(Text.literal("No player called " + n + " nearby"));
 					return 0;
 				})))
+				.then(literal("bring").executes(ctx -> { TeamStore.get().inviteToServer(); return 1; }))
 				.then(literal("stash").executes(ctx -> { DeflinkClient.openSoon(new dev.luca.deflink.ui.StashScreen(null)); return 1; }))
 				.then(literal("fix").executes(ctx -> { DeflinkClient.openSoon(new FixItScreen(null)); return 1; }))
 				.then(literal("setup").executes(ctx -> { DeflinkClient.openSoon(new WizardScreen(null)); return 1; })));

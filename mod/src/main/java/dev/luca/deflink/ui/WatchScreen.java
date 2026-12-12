@@ -42,7 +42,28 @@ public class WatchScreen extends Screen {
 			else RemoteControl.requestControl(uuid);
 		}).dimensions(width - 196, 4, 96, 18).build());
 		addDrawableChild(DButton.make(Text.literal("Stop watching"), b -> close()).dimensions(width - 98, 4, 94, 18).build());
+		var c = dev.luca.deflink.config.Config.get();
+		addDrawableChild(DButton.make(Text.literal(resLabel(c.shareRes)), b -> {
+			int[] opts = {480, 720, 1080, 0};
+			int i = 0;
+			while (i < opts.length && opts[i] != c.shareRes) i++;
+			c.shareRes = opts[(i + 1) % opts.length];
+			dev.luca.deflink.config.Config.save();
+			ScreenShare.settingsChanged();
+			b.setMessage(Text.literal(resLabel(c.shareRes)));
+		}).dimensions(width - 290, 4, 90, 18).build());
+		addDrawableChild(DButton.make(Text.literal(c.shareFps + " fps"), b -> {
+			int[] opts = {10, 20, 30, 60};
+			int i = 0;
+			while (i < opts.length && opts[i] != c.shareFps) i++;
+			c.shareFps = opts[(i + 1) % opts.length];
+			dev.luca.deflink.config.Config.save();
+			ScreenShare.settingsChanged();
+			b.setMessage(Text.literal(c.shareFps + " fps"));
+		}).dimensions(width - 346, 4, 52, 18).build());
 	}
+
+	private static String resLabel(int r) { return r == 0 ? "Full size" : r + "p"; }
 
 	@Override
 	public void close() {
@@ -110,36 +131,20 @@ public class WatchScreen extends Screen {
 			ctx.drawCenteredTextWithShadow(textRenderer, st, width / 2, height / 2 - 4, 0xFFB8BAC0);
 			ctx.drawCenteredTextWithShadow(textRenderer, name + " has to press R to allow it.", width / 2, height / 2 + 8, 0xFF64666E);
 		}
-		String cs = ctl ? (ScreenShare.remoteScreenOpen ? "Controlling · click in their menu · E closes it · Esc = give back"
-				: "Controlling · move with your keys and mouse · Esc = give back") : RemoteControl.controlState;
+		String cs = ctl ? (ScreenShare.remoteScreenOpen ? "Controlling · use their menu like your own · Shift+Esc = give back"
+				: "Controlling · every key works (E, Q, 1-9, F5...) · Esc = give back") : RemoteControl.controlState;
 		if (!cs.isEmpty()) ctx.drawCenteredTextWithShadow(textRenderer, cs, width / 2, height - 12, ctl ? 0xFFE89868 : 0xFFB8BAC0);
 	}
 
 	// ------------------------------------------------------------------ input while controlling
 
-	private int bit(KeyInput key) {
-		GameOptions o = client.options;
-		if (o.forwardKey.matchesKey(key)) return RemoteControl.FORWARD;
-		if (o.backKey.matchesKey(key)) return RemoteControl.BACK;
-		if (o.leftKey.matchesKey(key)) return RemoteControl.LEFT;
-		if (o.rightKey.matchesKey(key)) return RemoteControl.RIGHT;
-		if (o.jumpKey.matchesKey(key)) return RemoteControl.JUMP;
-		if (o.sneakKey.matchesKey(key)) return RemoteControl.SNEAK;
-		if (o.sprintKey.matchesKey(key)) return RemoteControl.SPRINT;
-		return 0;
-	}
-
 	@Override
 	public boolean keyPressed(KeyInput key) {
 		if (RemoteControl.controlling != null) {
-			if (key.key() == GLFW.GLFW_KEY_ESCAPE) { RemoteControl.stopControlling(); return true; }
-			GameOptions o = client.options;
-			int b = bit(key);
-			if (b != 0) { RemoteControl.outHeld |= b; return true; }
-			for (int i = 0; i < 9; i++) if (o.hotbarKeys[i].matchesKey(key)) { RemoteControl.outEvents.add("slot:" + i); return true; }
-			if (o.dropKey.matchesKey(key)) { RemoteControl.outEvents.add("drop"); return true; }
-			if (o.swapHandsKey.matchesKey(key)) { RemoteControl.outEvents.add("swap"); return true; }
-			if (o.inventoryKey.matchesKey(key)) { RemoteControl.outEvents.add("inv"); return true; }
+			if (key.key() == GLFW.GLFW_KEY_ESCAPE && !ScreenShare.remoteScreenOpen) { RemoteControl.stopControlling(); return true; }
+			// Esc with their menu open closes their menu; Shift+Esc gives back control any time
+			if (key.key() == GLFW.GLFW_KEY_ESCAPE && (key.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0) { RemoteControl.stopControlling(); return true; }
+			RemoteControl.key(key, true);
 			return true;
 		}
 		return super.keyPressed(key);
@@ -148,26 +153,24 @@ public class WatchScreen extends Screen {
 	@Override
 	public boolean keyReleased(KeyInput key) {
 		if (RemoteControl.controlling != null) {
-			int b = bit(key);
-			if (b != 0) RemoteControl.outHeld &= ~b;
+			RemoteControl.key(key, false);
 			return true;
 		}
 		return super.keyReleased(key);
+	}
+
+	private boolean inFrame(double x, double y) {
+		return fw > 0 && x >= fx && y >= fy && x < fx + fw && y < fy + fh;
 	}
 
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
 		if (RemoteControl.controlling != null) {
 			if (ScreenShare.remoteScreenOpen) {
-				if (super.mouseClicked(click, doubled)) return true;
-				sendClick(click, true);
-				return true;
+				if (!inFrame(click.x(), click.y()) && super.mouseClicked(click, doubled)) return true;
+				if (inFrame(click.x(), click.y())) RemoteControl.pointer((click.x() - fx) / fw, (click.y() - fy) / fh);
 			}
-			int b = click.button() == 0 ? RemoteControl.ATTACK : click.button() == 1 ? RemoteControl.USE : 0;
-			if (b != 0) {
-				RemoteControl.outHeld |= b;
-				RemoteControl.outEvents.add(click.button() == 0 ? "attack" : "use");
-			}
+			RemoteControl.button(click.button(), true);
 			return true;
 		}
 		return super.mouseClicked(click, doubled);
@@ -176,49 +179,53 @@ public class WatchScreen extends Screen {
 	@Override
 	public boolean mouseReleased(Click click) {
 		if (RemoteControl.controlling != null) {
-			if (ScreenShare.remoteScreenOpen) { sendClick(click, false); return true; }
-			if (click.button() == 0) RemoteControl.outHeld &= ~RemoteControl.ATTACK;
-			if (click.button() == 1) RemoteControl.outHeld &= ~RemoteControl.USE;
+			RemoteControl.button(click.button(), false);
 			return true;
 		}
 		return super.mouseReleased(click);
 	}
 
-	private void sendClick(Click click, boolean down) {
-		if (fw <= 0 || fh <= 0) return;
-		double rx = (click.x() - fx) / fw, ry = (click.y() - fy) / fh;
-		if (rx < 0 || ry < 0 || rx > 1 || ry > 1) return;
-		com.google.gson.JsonObject c = new com.google.gson.JsonObject();
-		c.addProperty("b", click.button());
-		c.addProperty("x", Math.round(rx * 10000) / 10000.0);
-		c.addProperty("y", Math.round(ry * 10000) / 10000.0);
-		c.addProperty("d", down);
-		RemoteControl.outEvents.add(c);
-	}
+	private long lastPointer;
 
 	@Override
 	public void mouseMoved(double mouseX, double mouseY) {
-		if (grabbed && RemoteControl.controlling != null) {
-			if (!Double.isNaN(lastMx)) {
-				// same feel as moving your own mouse in game
-				double gs = client.getWindow().getScaleFactor();
-				double sens = client.options.getMouseSensitivity().getValue() * 0.6 + 0.2;
-				double k = sens * sens * sens * 8.0;
-				RemoteControl.outDx += (mouseX - lastMx) * gs * k;
-				RemoteControl.outDy += (mouseY - lastMy) * gs * k;
+		if (RemoteControl.controlling != null) {
+			if (grabbed) {
+				if (!Double.isNaN(lastMx)) {
+					// same feel as moving your own mouse in game
+					double gs = client.getWindow().getScaleFactor();
+					double sens = client.options.getMouseSensitivity().getValue() * 0.6 + 0.2;
+					double k = sens * sens * sens * 8.0;
+					RemoteControl.outDx += (mouseX - lastMx) * gs * k;
+					RemoteControl.outDy += (mouseY - lastMy) * gs * k;
+				}
+				lastMx = mouseX;
+				lastMy = mouseY;
+				return;
 			}
-			lastMx = mouseX;
-			lastMy = mouseY;
-			return;
+			long now = System.currentTimeMillis();
+			if (ScreenShare.remoteScreenOpen && inFrame(mouseX, mouseY) && now - lastPointer > 30) {
+				lastPointer = now;
+				RemoteControl.pointer((mouseX - fx) / fw, (mouseY - fy) / fh);
+			}
 		}
 		lastMx = Double.NaN;
 		super.mouseMoved(mouseX, mouseY);
 	}
 
 	@Override
+	public boolean mouseDragged(Click click, double dx, double dy) {
+		if (RemoteControl.controlling != null && ScreenShare.remoteScreenOpen && inFrame(click.x(), click.y())) {
+			RemoteControl.pointer((click.x() - fx) / fw, (click.y() - fy) / fh);
+			return true;
+		}
+		return super.mouseDragged(click, dx, dy);
+	}
+
+	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double h, double v) {
-		if (RemoteControl.controlling != null && !ScreenShare.remoteScreenOpen && v != 0) {
-			RemoteControl.outEvents.add("scroll:" + (int) Math.signum(v));
+		if (RemoteControl.controlling != null && v != 0) {
+			RemoteControl.scroll(v);
 			return true;
 		}
 		return super.mouseScrolled(mouseX, mouseY, h, v);

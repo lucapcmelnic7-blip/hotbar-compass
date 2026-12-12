@@ -55,6 +55,8 @@ public class DeflinkClient implements ClientModInitializer {
 		talkKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.talk", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, cat));
 		panicKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.panic", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		shotKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.screenshot", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
+		yesKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.yes", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, cat));
+		noKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.no", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_X, cat));
 		KeyBinding.Category visualsCat = KeyBinding.Category.create(Identifier.of(MOD_ID, "visuals"));
 		emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.emotes", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Y, visualsCat));
 		wardrobeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.wardrobe", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, visualsCat));
@@ -64,7 +66,12 @@ public class DeflinkClient implements ClientModInitializer {
 		HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR, Identifier.of(MOD_ID, "compass"),
 				(ctx, tc) -> Safe.run("compass", () -> compass.render(ctx, tc)));
 		HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR, Identifier.of(MOD_ID, "team"),
-				(ctx, tc) -> Safe.run("team HUD", () -> TeamHud.render(ctx, tc)));
+				(ctx, tc) -> {
+					// once per frame: screen share pictures and remote control input go out at full speed
+					Safe.run("screen share", dev.luca.deflink.team.ScreenShare::tick);
+					Safe.run("remote control", () -> dev.luca.deflink.team.RemoteControl.tick(MinecraftClient.getInstance()));
+					Safe.run("team HUD", () -> TeamHud.render(ctx, tc));
+				});
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("marks", () -> MarkRenderer.render(ctx)));
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("world effects", () -> WorldFx.render(ctx)));
 
@@ -89,7 +96,10 @@ public class DeflinkClient implements ClientModInitializer {
 			dev.luca.deflink.cosmetics.Cosmetics.clearOthers();
 		}));
 		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
-			if (world.isClient()) dev.luca.deflink.cosmetics.Cosmetics.combat();
+			if (world.isClient()) {
+				dev.luca.deflink.cosmetics.Cosmetics.combat();
+				dev.luca.deflink.cosmetics.KillEffects.onAttack(entity);
+			}
 			return net.minecraft.util.ActionResult.PASS;
 		});
 		// cosmetics on players
@@ -134,11 +144,10 @@ public class DeflinkClient implements ClientModInitializer {
 		Safe.run("sharing", StateSender::tick);
 		Safe.run("voice", Voice::tick);
 		Safe.run("screenshots", Images::tick);
-		Safe.run("screen share", dev.luca.deflink.team.ScreenShare::tick);
 		Safe.run("stash", () -> dev.luca.deflink.team.StashTracker.tick(mc));
 		Safe.run("litematica", () -> dev.luca.deflink.team.LitematicaShare.tick(mc));
 		Safe.run("cosmetics", () -> dev.luca.deflink.cosmetics.Cosmetics.tick(mc));
-		Safe.run("remote control", () -> dev.luca.deflink.team.RemoteControl.tick(mc));
+		Safe.run("kill fx", () -> dev.luca.deflink.cosmetics.KillEffects.tick(mc));
 		Safe.run("keys", () -> keys(mc));
 	}
 
@@ -176,9 +185,8 @@ public class DeflinkClient implements ClientModInitializer {
 		}
 		// answer item requests with R / dismiss with X while a request popup is showing
 		if (mc.currentScreen == null && mc.getWindow() != null) {
-			long win = mc.getWindow().getHandle();
-			boolean rDown = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_R) == GLFW.GLFW_PRESS;
-			boolean xDown = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_X) == GLFW.GLFW_PRESS;
+			boolean rDown = held(yesKey);
+			boolean xDown = held(noKey);
 			// only the moment the key goes down counts, so holding R doesn't answer every request
 			boolean r = rDown && !prevR, x = xDown && !prevX;
 			prevR = rDown;
@@ -199,7 +207,12 @@ public class DeflinkClient implements ClientModInitializer {
 		}
 	}
 
-	public static KeyBinding emoteKey, wardrobeKey;
+	public static KeyBinding emoteKey, wardrobeKey, yesKey, noKey;
+
+	/** Every Deflink key, for the key editor in the menu. */
+	public static KeyBinding[] allKeys() {
+		return new KeyBinding[]{openKey, pingKey, talkKey, emoteKey, yesKey, noKey, wheelKey, shotKey, wardrobeKey, panicKey};
+	}
 
 	private static net.minecraft.client.gui.screen.Screen pendingScreen;
 

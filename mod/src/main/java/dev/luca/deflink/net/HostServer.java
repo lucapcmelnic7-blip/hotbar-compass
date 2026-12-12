@@ -81,7 +81,7 @@ public final class HostServer {
 	private static final int MAX_CHAT_CHARS = 2000;
 	private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
 	private static final Pattern UUID32 = Pattern.compile("[0-9a-fA-F]{32}");
-	private static final Set<String> CHAT_KINDS = Set.of("text", "image", "request", "wheel", "chunk");
+	private static final Set<String> CHAT_KINDS = Set.of("text", "image", "request", "wheel", "chunk", "invite");
 	private static volatile HostServer running;
 
 	private final Path dir;

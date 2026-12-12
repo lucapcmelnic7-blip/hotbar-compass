@@ -10,7 +10,9 @@
 		"PlayerEntityRendererMixin",
 		"BipedEntityModelMixin",
 		"InventoryScreenInvoker",
-		"SpriteContentsAccessor"
+		"SpriteContentsAccessor",
+		"KeyboardInvoker",
+		"MouseInvoker"
 	],
 	"injectors": {
 		"defaultRequire": 1

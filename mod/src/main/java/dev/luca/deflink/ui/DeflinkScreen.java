@@ -59,6 +59,7 @@ public class DeflinkScreen extends Screen {
 
 	/** The two halves of the menu: everything team (Deflink) and everything visual (compass, cosmetics). */
 	private static boolean visuals = false;
+	private static final int TAB_ROW = 24;
 	private static Tab teamTab = Tab.CHATS, visualTab = Tab.WARDROBE;
 
 	/** Open the menu on a given section and tab (e.g. the emotes key). */
@@ -131,9 +132,9 @@ public class DeflinkScreen extends Screen {
 	protected void init() {
 		areas.clear();
 		pw = Math.min(width - 16, 470);
-		ph = Math.min(height - 16, 280);
+		ph = Math.min(height - 16 - TAB_ROW, 280);
 		px = (width - pw) / 2;
-		py = (height - ph) / 2;
+		py = (height - ph) / 2 + TAB_ROW / 2;
 		if (visuals && tab.ordinal() < Tab.WARDROBE.ordinal()) tab = visualTab;
 		if (!visuals && tab.ordinal() >= Tab.WARDROBE.ordinal()) tab = teamTab;
 		if (visuals) visualTab = tab; else teamTab = tab;
@@ -141,21 +142,15 @@ public class DeflinkScreen extends Screen {
 				: new String[]{"Chats", "Team", "Chess", inTeam() ? "Members" : "Join", "Alerts", "Settings"};
 		Tab[] tabs = visuals ? new Tab[]{Tab.WARDROBE, Tab.EMOTES, Tab.LOOKS}
 				: new Tab[]{Tab.CHATS, Tab.TEAM, Tab.CHESS, Tab.HOST, Tab.ALERTS, Tab.SETTINGS};
-		int total = 0;
-		int[] ws = new int[names.length];
-		for (int i = 0; i < names.length; i++) { ws[i] = textRenderer.getWidth(names[i]) + 22; total += ws[i] + 2; }
-		// squeeze if the window is narrow
-		int room = pw - 8 - 176;
-		if (total > room) for (int i = 0; i < ws.length; i++) ws[i] = ws[i] * room / total;
-		total = 0;
-		for (int w0 : ws) total += w0 + 2;
-		int tx = px + pw - 8 - total;
-		for (int i = 0; i < names.length; i++) {
+		// tabs sit on a strip above the panel, each as wide as it can be, so names always fit
+		int n = names.length, gap = 2, tw = (pw - gap * (n - 1)) / n;
+		for (int i = 0; i < n; i++) {
 			Tab t = tabs[i];
+			int tx = px + i * (tw + gap);
+			int w0 = i == n - 1 ? px + pw - tx : tw;
 			ButtonWidget b = addDrawableChild(DButton.make(Text.literal(names[i]), x -> { tab = t; reopen(); })
-					.icon(new ItemStack(tabIcon(t))).dimensions(tx, py + 5, ws[i], 19).build());
+					.icon(new ItemStack(tabIcon(t))).dimensions(tx, py - TAB_ROW, w0, TAB_ROW - 2).build());
 			b.active = t != tab;
-			tx += ws[i] + 2;
 		}
 		// the two big section switches next to the title
 		areas.add(new Area(px + 52, py + 4, 58, 21, () -> { visuals = false; tab = teamTab; reopen(); }));
@@ -270,6 +265,15 @@ public class DeflinkScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyInput key) {
+		if (rebinding != null) {
+			rebinding.setBoundKey(key.key() == GLFW.GLFW_KEY_ESCAPE ? net.minecraft.client.util.InputUtil.UNKNOWN_KEY
+					: net.minecraft.client.util.InputUtil.Type.KEYSYM.createFromCode(key.key()));
+			net.minecraft.client.option.KeyBinding.updateKeysByCode();
+			client.options.write();
+			rebinding = null;
+			reopen();
+			return true;
+		}
 		if (tab == Tab.CHESS && Chess.game != null && !anyTextFocused()) {
 			switch (key.key()) {
 				case GLFW.GLFW_KEY_LEFT -> { Chess.review(-1); return true; }
@@ -407,6 +411,7 @@ public class DeflinkScreen extends Screen {
 		}
 		if (c.kind.equals("request")) return h + 26;
 		if (c.kind.equals("chunk")) return h + 82;
+		if (c.kind.equals("invite")) return h + 12;
 		return h + lines(c, w).size() * 10;
 	}
 
@@ -444,6 +449,16 @@ public class DeflinkScreen extends Screen {
 				}
 			}
 			case "wheel" -> ctx.drawText(textRenderer, "» " + c.text, x + 14, by, ACC, false);
+			case "invite" -> {
+				String srv = dev.luca.deflink.net.Wire.str(c.raw, "srv", "");
+				String lbl = "⇨ Join " + srv;
+				int lw = textRenderer.getWidth(lbl) + 8;
+				ctx.fill(x + 14, by - 1, x + 14 + lw, by + 10, 0xFF3A2A20);
+				ctx.fill(x + 14, by + 9, x + 14 + lw, by + 10, ACC);
+				ctx.drawText(textRenderer, lbl, x + 18, by, 0xFFFFE2CC, false);
+				String nm = c.name;
+				if (!c.from.equals(ts().myUuid())) areas.add(new Area(x + 14, by - 1, lw, 11, () -> Join.server(this, srv, nm)));
+			}
 			case "chunk" -> {
 				int tw = 140, th = 80;
 				Identifier thumb = chunkThumb(c);
@@ -487,6 +502,7 @@ public class DeflinkScreen extends Screen {
 		button(px + 8, tb, tw3, "Wayp.", () -> client.setScreen(new WaypointsScreen(this)));
 		button(px + 8 + tw3 + 1, tb, tw3, "Stash", () -> client.setScreen(new StashScreen(this)));
 		button(px + 8 + 2 * (tw3 + 1), tb, tw3, "Stats", () -> client.setScreen(new StatsScreen(this)));
+		button(px + 8, tb - 21, 116, "Invite team here", () -> ts.inviteToServer());
 		if (selectedMate == null && !list.isEmpty()) selectedMate = list.get(0).uuid;
 		int y = top;
 		for (TeamStore.Member m : list) {
@@ -519,7 +535,7 @@ public class DeflinkScreen extends Screen {
 	private void renderTeam(DrawContext ctx) {
 		TeamStore ts = ts();
 		int top = py + 32;
-		well(ctx, px + 6, top - 2, px + 126, py + ph - 30);
+		well(ctx, px + 6, top - 2, px + 126, py + ph - 51);
 		int y = top;
 		for (TeamStore.Member m : mates()) {
 			MateState ms = ts.mates.get(m.uuid);
@@ -1130,6 +1146,7 @@ public class DeflinkScreen extends Screen {
 	private static Page teamPage = Page.FRAMES, visualPage = Page.COMPASS;
 
 	private void initSettings(int top) {
+		keyRows.clear();
 		Page[] all = Page.values();
 		String[] allNames = {"Team frames", "Above heads", "HUD layout", "Compass", "Marks, pings", "Chat wheel", "Shield", "Sounds", "Privacy", "Keybinds"};
 		// Team settings and Visuals settings show their own pages
@@ -1328,11 +1345,30 @@ public class DeflinkScreen extends Screen {
 					toggle(x, yy + 21, h2, "Share Litematica", () -> c.shareLitematica, v -> c.shareLitematica = v);
 				}
 			}
-			case KEYS -> button(x, y + 60, w, "Change keys in Minecraft's Controls", () -> client.setScreen(new KeybindsScreen(this, client.options)));
+			case KEYS -> {
+				// every Deflink key, changeable right here: click, then press a key (Esc = no key)
+				for (net.minecraft.client.option.KeyBinding kb : DeflinkClient.allKeys()) {
+					String name = Text.translatable(kb.getId()).getString();
+					boolean waiting = kb == rebinding;
+					String keyName = waiting ? "> press a key <" : kb.isUnbound() ? "(none)" : kb.getBoundKeyLocalizedText().getString();
+					ButtonWidget b = button(x + w - 128, y, 100, keyName, () -> { rebinding = kb; reopen(); });
+					b.active = !waiting;
+					button(x + w - 26, y, 26, "↺", () -> {
+						kb.setBoundKey(kb.getDefaultKey());
+						net.minecraft.client.option.KeyBinding.updateKeysByCode();
+						client.options.write();
+						reopen();
+					});
+					keyRows.add(new Object[]{name, y});
+					y += 20;
+				}
+			}
 		}
 	}
 
 	private int shieldSwatchY;
+	private static net.minecraft.client.option.KeyBinding rebinding;
+	private final List<Object[]> keyRows = new ArrayList<>();
 
 	private static boolean shareGet(Config c, String k) {
 		return switch (k) {
@@ -1416,8 +1452,8 @@ public class DeflinkScreen extends Screen {
 				ctx.fill(fx - 4, by + bh - 46, fx + 4, by + bh - 40, 0xFF3A3A9A);
 			}
 			case KEYS -> {
-				String[] lines = {"J  open Deflink", "G  ping  (hold = ping wheel)", "G G  danger  ·  sneak+G  loot", "B  (hold) talk to team", "R / X  answer item request", "More keys: Options > Controls"};
-				for (int i = 0; i < lines.length; i++) ctx.drawText(textRenderer, lines[i], x, top + i * 10, TXT, false);
+				for (Object[] r : keyRows) ctx.drawText(textRenderer, (String) r[0], x, (Integer) r[1] + 5, TXT, false);
+				ctx.drawText(textRenderer, "Click a key, then press the new one (Esc = none, ↺ = default).", x, py + ph - 18, DIM, false);
 			}
 			default -> {}
 		}
@@ -1689,6 +1725,8 @@ public class DeflinkScreen extends Screen {
 		ctx.drawText(textRenderer, "Deflink", px + 10, py + 10, ACC, true);
 		section(ctx, px + 52, "Team", !visuals, mouseX, mouseY);
 		section(ctx, px + 112, "Visuals", visuals, mouseX, mouseY);
+		String tn = visuals ? "Cosmetics, emotes, compass" : ts().teamName.isEmpty() ? "No team yet" : ts().teamName;
+		ctx.drawText(textRenderer, tn, px + pw - 10 - textRenderer.getWidth(tn), py + 10, MUT, false);
 		// click areas drawn last frame (chat pictures, request buttons) are rebuilt now
 		if (areas.size() > baseAreas) areas.subList(baseAreas, areas.size()).clear();
 		switch (tab) {
@@ -1716,6 +1754,14 @@ public class DeflinkScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
+		if (rebinding != null && click.button() > 1) {
+			rebinding.setBoundKey(net.minecraft.client.util.InputUtil.Type.MOUSE.createFromCode(click.button()));
+			net.minecraft.client.option.KeyBinding.updateKeysByCode();
+			client.options.write();
+			rebinding = null;
+			reopen();
+			return true;
+		}
 		if (super.mouseClicked(click, doubled)) return true;
 		if ((tab == Tab.WARDROBE || tab == Tab.EMOTES) && click.button() == 0) {
 			int[] b = previewBox();

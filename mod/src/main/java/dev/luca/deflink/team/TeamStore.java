@@ -95,6 +95,17 @@ public final class TeamStore {
 		public boolean answered;
 	}
 
+	/** Invite the team to the server I'm on. */
+	public void inviteToServer() {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		var info = mc.getCurrentServerEntry();
+		if (info == null || mc.isInSingleplayer()) { notice("Join a server first (worlds on your PC can't be joined this way)"); return; }
+		JsonObject extra = new JsonObject();
+		extra.addProperty("srv", info.address);
+		sendChat("team", "invite", "invites everyone to " + info.address, extra);
+		notice("Invite sent: teammates press R to join you");
+	}
+
 	/** Ask something answerable with R / X without opening any menu. */
 	public void ask(String text, String sub, String item, Runnable yes, Runnable no) {
 		Toast t = new Toast();
@@ -341,6 +352,12 @@ public final class TeamStore {
 			}
 			case "chat" -> {
 				addChat(m, true);
+				// "come play with me": answer with R right away
+				if ("invite".equals(Wire.str(m, "kind", "")) && !Wire.str(m, "from", "").equals(myUuid())) {
+					String srv = Wire.str(m, "srv", ""), who = Wire.str(m, "name", nameOf(Wire.str(m, "from", "")));
+					if (!srv.isEmpty()) ask(who + " invites you to their server", srv + "  ·  R = join  ·  X = no", "minecraft:ender_pearl",
+							() -> dev.luca.deflink.ui.Join.now(srv, who), null);
+				}
 				typing.remove(Wire.str(m, "from", "")); // they sent it, so they stopped typing
 			}
 			case "typing" -> {

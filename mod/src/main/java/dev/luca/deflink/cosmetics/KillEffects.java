@@ -25,14 +25,35 @@ public final class KillEffects {
 
 	private static final Random R = new Random();
 
-	/** Called when a death message says I killed someone. */
-	public static void onMyKill(String victim) {
+	private static int lastTarget = -1;
+	private static long lastHit;
+	private static Vec3d lastPos;
+	private static final java.util.Set<Integer> done = new java.util.HashSet<>();
+
+	/** I hit something: if it dies soon after, that's my kill (works for mobs, and on servers that hide death messages). */
+	public static void onAttack(net.minecraft.entity.Entity e) {
+		if (!(e instanceof net.minecraft.entity.LivingEntity)) return;
+		lastTarget = e.getId();
+		lastHit = System.currentTimeMillis();
+		lastPos = e.getEntityPos();
+	}
+
+	public static void tick(MinecraftClient mc) {
+		if (lastTarget < 0 || mc.world == null) return;
+		if (System.currentTimeMillis() - lastHit > 4000) { lastTarget = -1; return; }
+		net.minecraft.entity.Entity e = mc.world.getEntityById(lastTarget);
+		if (e instanceof net.minecraft.entity.LivingEntity l) {
+			lastPos = l.getEntityPos();
+			if (l.isDead() || l.deathTime > 0) { kill(lastTarget, lastPos); lastTarget = -1; }
+		}
+	}
+
+	private static void kill(int id, Vec3d at) {
+		if (!done.add(id)) return;
+		if (done.size() > 200) done.clear();
 		MinecraftClient mc = MinecraftClient.getInstance();
 		String fx = Config.get().cosmetics.getOrDefault(Catalog.Slot.KILL.name(), "");
-		if (fx.isEmpty() || mc.world == null || mc.player == null) return;
-		Vec3d at = null;
-		for (PlayerEntity p : mc.world.getPlayers()) if (p.getName().getString().equals(victim)) at = p.getEntityPos();
-		if (at == null) return;
+		if (fx.isEmpty() || mc.player == null) return;
 		play(fx, at);
 		JsonObject e = new JsonObject();
 		e.addProperty("k", fx);
@@ -40,6 +61,18 @@ public final class KillEffects {
 		e.addProperty("y", Math.round(at.y * 10) / 10.0);
 		e.addProperty("z", Math.round(at.z * 10) / 10.0);
 		CosmeticNet.emote(mc.player.getUuid().toString(), e);
+	}
+
+	/** Called when a death message says I killed someone. */
+	public static void onMyKill(String victim) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		String fx = Config.get().cosmetics.getOrDefault(Catalog.Slot.KILL.name(), "");
+		if (fx.isEmpty() || mc.world == null || mc.player == null) return;
+		Vec3d at = null;
+		int id = -1;
+		for (PlayerEntity p : mc.world.getPlayers()) if (p.getName().getString().equals(victim)) { at = p.getEntityPos(); id = p.getId(); }
+		if (at == null) return;
+		kill(id, at);
 	}
 
 	private static void sound(MinecraftClient mc, Vec3d at, String id, float vol, float pitch) {

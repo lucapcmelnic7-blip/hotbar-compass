@@ -44,7 +44,8 @@ public final class ScreenShare {
 	private static volatile boolean encoding;
 	private static long lastFrame;
 	private static int frameNo;
-	private static int quality = 2; // 2 = 854x480, 1 = 640x360, 0 = 480x270 (drops when the line is slow)
+	private static volatile int targetLines = 720;
+	private static volatile float jpegQuality = 0.7f;
 
 	// ---- watching (their screen)
 	public static volatile String watching = null;
@@ -97,8 +98,23 @@ public final class ScreenShare {
 		JsonObject m = Wire.msg("share");
 		m.addProperty("to", to);
 		m.addProperty("op", op);
+		if (op.equals("req") || op.equals("alive")) {
+			// what I'd like to receive (the sharer sends the best any watcher asked for)
+			Config c = Config.get();
+			m.addProperty("fps", c.shareFps);
+			m.addProperty("res", c.shareRes);
+			m.addProperty("q", c.shareQuality);
+		}
 		TeamClient.get().send(m);
 	}
+
+	/** The watcher changed quality: tell the sharer now. */
+	public static void settingsChanged() {
+		if (watching != null) send(watching, "alive");
+	}
+
+	/** Per watcher: fps, resolution (lines; 0 = full), JPEG quality x100. */
+	private static final Map<String, int[]> wishes = new ConcurrentHashMap<>();
 
 	static void receive(JsonObject m) {
 		String from = Wire.str(m, "from", "");
@@ -106,6 +122,7 @@ public final class ScreenShare {
 		TeamStore ts = TeamStore.get();
 		switch (op) {
 			case "req" -> {
+				wish(from, m);
 				if (watchers.containsKey(from)) { send(from, "ok"); return; }
 				if (Config.get().shareScreenNoAsk) { allow(from); return; }
 				if (!asked.add(from)) return; // one question at a time
@@ -115,7 +132,10 @@ public final class ScreenShare {
 			}
 			case "ok" -> { if (from.equals(watching)) watchState = "Connected, waiting for picture..."; }
 			case "no" -> { if (from.equals(watching)) watchState = ts.nameOf(from) + " said no"; }
-			case "alive" -> { if (watchers.containsKey(from)) watchers.put(from, System.currentTimeMillis()); }
+			case "alive" -> {
+				if (watchers.containsKey(from)) watchers.put(from, System.currentTimeMillis());
+				wish(from, m);
+			}
 			case "stop" -> {
 				if (watchers.remove(from) != null) {
 					ts.notice(ts.nameOf(from) + " stopped watching");
@@ -131,6 +151,15 @@ public final class ScreenShare {
 			}
 			default -> {}
 		}
+	}
+
+	private static void wish(String from, JsonObject m) {
+		if (!m.has("fps")) return;
+		int fps = Math.max(1, Math.min(60, Wire.num(m, "fps", 20)));
+		int res = Wire.num(m, "res", 720);
+		if (res != 0) res = Math.max(240, Math.min(2160, res));
+		int q = (int) Math.round(Math.max(0.3, Math.min(0.95, Wire.dbl(m, "q", 0.7))) * 100);
+		wishes.put(from, new int[]{fps, res, q});
 	}
 
 	private static void allow(String uuid) {
@@ -153,22 +182,29 @@ public final class ScreenShare {
 			pending = null;
 			upload(img);
 		}
-		if (watchers.isEmpty() || encoding || now - lastFrame < 125) return;
+		if (watchers.isEmpty() || encoding) return;
+		int fps = 1, res = 240, jq = 30;
+		for (String u : watchers.keySet()) {
+			int[] w = wishes.getOrDefault(u, new int[]{20, 720, 70});
+			fps = Math.max(fps, w[0]);
+			res = res == 0 || w[1] == 0 ? 0 : Math.max(res, w[1]);
+			jq = Math.max(jq, w[2]);
+		}
+		if (now - lastFrame < 1000 / fps) return;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.world == null || !TeamClient.get().isOnline()) return;
-		// line busy: skip this frame, and send smaller pictures for a while
-		long q = TeamClient.get().queuedBytes();
-		if (q > 400_000) { quality = Math.max(0, quality - 1); return; }
-		if (q < 50_000 && frameNo % 40 == 0) quality = Math.min(2, quality + 1);
+		// the line can't keep up: skip this frame (never lowers the quality you picked)
+		if (TeamClient.get().queuedBytes() > 3_000_000) return;
 		lastFrame = now;
+		targetLines = res;
+		jpegQuality = jq / 100f;
 		encoding = true;
 		myScreenOpen = mc.currentScreen != null;
 		try {
 			ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(), image -> {
 				try (NativeImage full = image) {
-					int tw = quality == 2 ? 854 : quality == 1 ? 640 : 480;
 					int w = full.getWidth(), h = full.getHeight();
-					int ow = Math.min(tw, w), oh = Math.max(1, h * ow / Math.max(1, w));
+					int oh = targetLines == 0 ? h : Math.min(h, targetLines), ow = Math.max(1, w * oh / Math.max(1, h));
 					int[] px = new int[ow * oh];
 					// nearest-neighbour shrink while copying (fast); JPEG smooths it anyway
 					for (int y = 0; y < oh; y++) {
@@ -193,7 +229,7 @@ public final class ScreenShare {
 			javax.imageio.ImageWriter wr = javax.imageio.ImageIO.getImageWritersByFormatName("jpg").next();
 			javax.imageio.ImageWriteParam p = wr.getDefaultWriteParam();
 			p.setCompressionMode(javax.imageio.ImageWriteParam.MODE_EXPLICIT);
-			p.setCompressionQuality(0.55f);
+			p.setCompressionQuality(jpegQuality);
 			try (javax.imageio.stream.ImageOutputStream ios = javax.imageio.ImageIO.createImageOutputStream(out)) {
 				wr.setOutput(ios);
 				wr.write(null, new javax.imageio.IIOImage(bi, null, null), p);
@@ -221,9 +257,9 @@ public final class ScreenShare {
 	private static void decode(String b64) {
 		try {
 			byte[] data = Base64.getDecoder().decode(b64);
-			if (data.length < 4 || data.length > 2_000_000) return;
+			if (data.length < 4 || data.length > 8_000_000) return;
 			java.awt.image.BufferedImage bi = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(data));
-			if (bi == null || bi.getWidth() > 1920 || bi.getHeight() > 1080) return;
+			if (bi == null || bi.getWidth() > 4096 || bi.getHeight() > 2304) return;
 			int w = bi.getWidth(), h = bi.getHeight();
 			int[] px = bi.getRGB(0, 0, w, h, null, 0, w);
 			NativeImage img = new NativeImage(w, h, false);

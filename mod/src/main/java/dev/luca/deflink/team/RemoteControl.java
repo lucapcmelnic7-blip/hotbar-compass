@@ -4,43 +4,45 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.luca.deflink.DeflinkClient;
+import dev.luca.deflink.mixin.KeyboardInvoker;
+import dev.luca.deflink.mixin.MouseInvoker;
 import dev.luca.deflink.net.TeamClient;
 import dev.luca.deflink.net.Wire;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.input.MouseInput;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /**
- * Full remote control of a teammate's Minecraft (only Minecraft: movement, looking, clicking,
- * hotbar, inventory). Only while they share their screen with you, only after they press R,
- * and they can stop it any time with Esc.
+ * Full remote control of a teammate's Minecraft: every key and mouse button you press is pressed on their
+ * game (inventory, hotbar, dropping, chat keys, F5... everything), your mouse turns their head, and when
+ * a menu is open on their side your pointer moves and clicks in it.
+ * Only while they share their screen with you, only after they press R, and their own Esc stops it.
  *
- * Messages ("ctl", op): req / ok / no / stop, and "in" (controller -> controlled, 20 times a second):
- *   k   held actions (bits: forward, back, left, right, jump, sneak, sprint, attack, use)
- *   dx, dy  mouse look since the last message
- *   e   one-off events: "attack", "use", "drop", "swap", "inv", "esc", "slot:N", "scroll:N",
- *       and screen clicks {b, x, y, d} with x/y from 0 to 1
+ * Messages ("ctl", op): req / ok / no / stop, and "in" (controller -> controlled, ~30 times a second):
+ *   dx, dy  head turning since the last message (when no menu is open)
+ *   e       events: {t:"k", k, s, m, a} key, {t:"b", b, a} mouse button, {t:"p", x, y} pointer (0..1),
+ *           {t:"w", v} scroll
  */
 public final class RemoteControl {
 	private RemoteControl() {}
 
-	public static final int FORWARD = 1, BACK = 2, LEFT = 4, RIGHT = 8, JUMP = 16, SNEAK = 32, SPRINT = 64, ATTACK = 128, USE = 256;
-
 	// ---- being controlled
 	public static volatile String controlledBy = null;
 	private static long lastInput;
-	private static int held;
 	private static double lookX, lookY;
 	private static final java.util.List<JsonElement> events = new java.util.ArrayList<>();
 	private static boolean escWasDown;
+	/** Keys/buttons the controller is holding down on my game (released when control ends). */
+	private static final Set<String> held = new HashSet<>();
 
 	// ---- controlling someone
 	public static volatile String controlling = null;
 	public static volatile String controlState = "";
 	private static long lastSend;
-	public static int outHeld;
 	public static double outDx, outDy;
 	public static final JsonArray outEvents = new JsonArray();
 
@@ -58,12 +60,11 @@ public final class RemoteControl {
 		controlState = "";
 	}
 
-	/** Stop being controlled (and tell the controller). */
 	public static void stopAll(String why) {
 		String c = controlledBy;
 		if (c != null) {
 			send(c, "stop");
-			releaseKeys();
+			releaseAll();
 			controlledBy = null;
 			if (why != null) TeamStore.get().notice(why);
 		}
@@ -77,13 +78,46 @@ public final class RemoteControl {
 		TeamClient.get().send(m);
 	}
 
+	// ---- controller side: WatchScreen calls these
+	public static void key(KeyInput k, boolean down) {
+		JsonObject e = new JsonObject();
+		e.addProperty("t", "k");
+		e.addProperty("k", k.key());
+		e.addProperty("s", k.scancode());
+		e.addProperty("m", k.modifiers());
+		e.addProperty("a", down ? 1 : 0);
+		outEvents.add(e);
+	}
+
+	public static void button(int b, boolean down) {
+		JsonObject e = new JsonObject();
+		e.addProperty("t", "b");
+		e.addProperty("b", b);
+		e.addProperty("a", down ? 1 : 0);
+		outEvents.add(e);
+	}
+
+	public static void pointer(double rx, double ry) {
+		JsonObject e = new JsonObject();
+		e.addProperty("t", "p");
+		e.addProperty("x", Math.round(rx * 10000) / 10000.0);
+		e.addProperty("y", Math.round(ry * 10000) / 10000.0);
+		outEvents.add(e);
+	}
+
+	public static void scroll(double v) {
+		JsonObject e = new JsonObject();
+		e.addProperty("t", "w");
+		e.addProperty("v", v);
+		outEvents.add(e);
+	}
+
 	static void receive(JsonObject m) {
 		String from = Wire.str(m, "from", "");
 		String op = Wire.str(m, "op", "");
 		TeamStore ts = TeamStore.get();
 		switch (op) {
 			case "req" -> {
-				// only someone already watching my screen can ask
 				if (!ScreenShare.watchers.containsKey(from)) { send(from, "no"); return; }
 				ts.ask(ts.nameOf(from) + " wants to control you", "R = allow  ·  X = no  ·  Esc stops it", "minecraft:lead",
 						() -> {
@@ -97,18 +131,17 @@ public final class RemoteControl {
 			case "ok" -> { controlling = from; controlState = ""; }
 			case "no" -> { if (controlling == null) controlState = ts.nameOf(from) + " said no"; }
 			case "stop" -> {
-				if (from.equals(controlledBy)) { releaseKeys(); controlledBy = null; ts.notice(ts.nameOf(from) + " stopped controlling you"); }
+				if (from.equals(controlledBy)) { releaseAll(); controlledBy = null; ts.notice(ts.nameOf(from) + " stopped controlling you"); }
 				if (from.equals(controlling)) { controlling = null; controlState = "Control ended"; }
 			}
 			case "in" -> {
 				if (!from.equals(controlledBy)) return;
 				lastInput = System.currentTimeMillis();
-				held = Wire.num(m, "k", 0);
-				lookX += clamp(Wire.dbl(m, "dx", 0), 2000);
-				lookY += clamp(Wire.dbl(m, "dy", 0), 2000);
+				lookX += clamp(Wire.dbl(m, "dx", 0), 3000);
+				lookY += clamp(Wire.dbl(m, "dy", 0), 3000);
 				if (m.has("e") && m.get("e").isJsonArray()) {
 					JsonArray a = m.getAsJsonArray("e");
-					for (int i = 0; i < a.size() && i < 32; i++) events.add(a.get(i));
+					for (int i = 0; i < a.size() && i < 64; i++) events.add(a.get(i));
 				}
 			}
 			default -> {}
@@ -117,17 +150,15 @@ public final class RemoteControl {
 
 	private static double clamp(double v, double max) { return Math.max(-max, Math.min(max, v)); }
 
-	/** Every client tick. */
+	/** Every frame (smooth head turning and quick key presses). */
 	public static void tick(MinecraftClient mc) {
-		// controller side: send what we're pressing
 		String c = controlling;
 		long now = System.currentTimeMillis();
-		if (c != null && now - lastSend >= 50) {
+		if (c != null && now - lastSend >= 33 && (outDx != 0 || outDy != 0 || !outEvents.isEmpty() || now - lastSend > 1000)) {
 			lastSend = now;
 			JsonObject m = Wire.msg("ctl");
 			m.addProperty("to", c);
 			m.addProperty("op", "in");
-			m.addProperty("k", outHeld);
 			m.addProperty("dx", Math.round(outDx * 100) / 100.0);
 			m.addProperty("dy", Math.round(outDy * 100) / 100.0);
 			outDx = outDy = 0;
@@ -138,85 +169,67 @@ public final class RemoteControl {
 			TeamClient.get().send(m);
 		}
 
-		// controlled side
 		if (controlledBy == null) return;
 		long win = mc.getWindow().getHandle();
+		// my own Esc key always takes control back
 		boolean esc = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_ESCAPE) == GLFW.GLFW_PRESS;
 		if (esc && !escWasDown) { stopAll("You took back control"); escWasDown = true; return; }
 		escWasDown = esc;
-		if (now - lastInput > 5000) { stopAll("Remote control timed out"); return; }
+		if (now - lastInput > 6000) { stopAll("Remote control timed out"); return; }
 		if (mc.player == null) return;
-		GameOptions o = mc.options;
-		if (mc.currentScreen == null) {
-			o.forwardKey.setPressed((held & FORWARD) != 0);
-			o.backKey.setPressed((held & BACK) != 0);
-			o.leftKey.setPressed((held & LEFT) != 0);
-			o.rightKey.setPressed((held & RIGHT) != 0);
-			o.jumpKey.setPressed((held & JUMP) != 0);
-			o.sneakKey.setPressed((held & SNEAK) != 0);
-			o.sprintKey.setPressed((held & SPRINT) != 0);
-			o.attackKey.setPressed((held & ATTACK) != 0);
-			o.useKey.setPressed((held & USE) != 0);
-			if (lookX != 0 || lookY != 0) mc.player.changeLookDirection(lookX, lookY);
-		} else {
-			releaseKeys();
-		}
+		if (mc.currentScreen == null && (lookX != 0 || lookY != 0)) mc.player.changeLookDirection(lookX, lookY);
 		lookX = lookY = 0;
-		for (JsonElement e : new java.util.ArrayList<>(events)) {
-			try { event(mc, e); } catch (Throwable t) { DeflinkClient.LOGGER.debug("Remote event failed", t); }
-		}
+		if (events.isEmpty()) return;
+		java.util.List<JsonElement> todo = new java.util.ArrayList<>(events);
 		events.clear();
+		for (JsonElement e : todo) {
+			try { apply(mc, win, e.getAsJsonObject()); } catch (Throwable t) { DeflinkClient.LOGGER.debug("Remote input failed", t); }
+		}
 	}
 
-	private static void tap(KeyBinding kb) {
-		KeyBinding.onKeyPressed(KeyBindingHelper.getBoundKeyOf(kb));
+	private static void apply(MinecraftClient mc, long win, JsonObject e) {
+		switch (Wire.str(e, "t", "")) {
+			case "k" -> {
+				int k = Wire.num(e, "k", -1);
+				if (k == GLFW.GLFW_KEY_ESCAPE && mc.currentScreen == null) return; // they can close menus, not open the pause menu
+				boolean down = Wire.num(e, "a", 0) == 1;
+				KeyInput in = new KeyInput(k, Wire.num(e, "s", 0), Wire.num(e, "m", 0));
+				((KeyboardInvoker) mc.keyboard).deflink$onKey(win, down ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE, in);
+				String id = "k" + k + ":" + Wire.num(e, "s", 0);
+				if (down) held.add(id); else held.remove(id);
+			}
+			case "b" -> {
+				int b = Wire.num(e, "b", 0);
+				if (b < 0 || b > 7) return;
+				boolean down = Wire.num(e, "a", 0) == 1;
+				((MouseInvoker) mc.mouse).deflink$onMouseButton(win, new MouseInput(b, 0), down ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE);
+				if (down) held.add("b" + b); else held.remove("b" + b);
+			}
+			case "p" -> {
+				if (mc.currentScreen == null) return;
+				double x = Math.max(0, Math.min(1, Wire.dbl(e, "x", 0))) * mc.getWindow().getWidth();
+				double y = Math.max(0, Math.min(1, Wire.dbl(e, "y", 0))) * mc.getWindow().getHeight();
+				((MouseInvoker) mc.mouse).deflink$onCursorPos(win, x, y);
+			}
+			case "w" -> ((MouseInvoker) mc.mouse).deflink$onMouseScroll(win, 0, Math.max(-5, Math.min(5, Wire.dbl(e, "v", 0))));
+			default -> {}
+		}
 	}
 
-	private static void event(MinecraftClient mc, JsonElement e) {
-		GameOptions o = mc.options;
-		if (e.isJsonPrimitive()) {
-			String s = e.getAsString();
-			if (s.startsWith("slot:")) {
-				int n = Integer.parseInt(s.substring(5));
-				if (n >= 0 && n < 9) mc.player.getInventory().setSelectedSlot(n);
-				return;
-			}
-			if (s.startsWith("scroll:")) {
-				int d = Integer.parseInt(s.substring(7));
-				int slot = Math.floorMod(mc.player.getInventory().getSelectedSlot() - Integer.signum(d), 9);
-				mc.player.getInventory().setSelectedSlot(slot);
-				return;
-			}
-			switch (s) {
-				case "attack" -> { if (mc.currentScreen == null) tap(o.attackKey); }
-				case "use" -> { if (mc.currentScreen == null) tap(o.useKey); }
-				case "drop" -> { if (mc.currentScreen == null) tap(o.dropKey); }
-				case "swap" -> { if (mc.currentScreen == null) tap(o.swapHandsKey); }
-				case "inv" -> {
-					if (mc.currentScreen != null) mc.player.closeHandledScreen();
-					else tap(o.inventoryKey);
+	/** Let go of everything the controller was holding. */
+	private static void releaseAll() {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		long win = mc.getWindow().getHandle();
+		for (String h : new HashSet<>(held)) {
+			try {
+				if (h.startsWith("k")) {
+					String[] p = h.substring(1).split(":");
+					((KeyboardInvoker) mc.keyboard).deflink$onKey(win, GLFW.GLFW_RELEASE, new KeyInput(Integer.parseInt(p[0]), Integer.parseInt(p[1]), 0));
+				} else {
+					((MouseInvoker) mc.mouse).deflink$onMouseButton(win, new MouseInput(Integer.parseInt(h.substring(1)), 0), GLFW.GLFW_RELEASE);
 				}
-				case "esc" -> { if (mc.currentScreen != null) mc.player.closeHandledScreen(); }
-				default -> {}
-			}
-			return;
+			} catch (Throwable ignored) {}
 		}
-		if (e.isJsonObject() && mc.currentScreen != null) {
-			// a click inside a menu (inventory, chest...) at the same spot the controller clicked
-			JsonObject c = e.getAsJsonObject();
-			double x = Wire.dbl(c, "x", 0) * mc.getWindow().getScaledWidth();
-			double y = Wire.dbl(c, "y", 0) * mc.getWindow().getScaledHeight();
-			int b = Wire.num(c, "b", 0);
-			var click = new net.minecraft.client.gui.Click(x, y, new net.minecraft.client.input.MouseInput(b, 0));
-			mc.currentScreen.mouseMoved(x, y);
-			if (Wire.bool(c, "d")) mc.currentScreen.mouseClicked(click, false);
-			else mc.currentScreen.mouseReleased(click);
-		}
-	}
-
-	private static void releaseKeys() {
-		GameOptions o = MinecraftClient.getInstance().options;
-		for (KeyBinding k : new KeyBinding[]{o.forwardKey, o.backKey, o.leftKey, o.rightKey, o.jumpKey, o.sneakKey, o.sprintKey, o.attackKey, o.useKey})
-			k.setPressed(false);
+		held.clear();
 	}
 }
