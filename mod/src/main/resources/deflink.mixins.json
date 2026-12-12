@@ -9,7 +9,8 @@
 		"SoundManagerMixin",
 		"PlayerEntityRendererMixin",
 		"BipedEntityModelMixin",
-		"InventoryScreenInvoker"
+		"InventoryScreenInvoker",
+		"SpriteContentsAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

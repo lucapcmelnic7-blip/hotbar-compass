@@ -190,12 +190,16 @@ public class DeflinkScreen extends Screen {
 			y += 24;
 		}
 		int mx = px + 120, mw = pw - 128;
-		input = new TextFieldWidget(textRenderer, mx, py + ph - 26, mw - 150, 18, Text.literal("Message"));
+		input = new TextFieldWidget(textRenderer, mx, py + ph - 26, mw - 186, 18, Text.literal("Message"));
 		input.setMaxLength(256);
 		input.setPlaceholder(Text.literal("Message " + (ts.openChat.equals("team") ? "#team" : ts.nameOf(ts.openChat))));
 		addDrawableChild(input);
 		setInitialFocus(input);
-		button(mx + mw - 146, py + ph - 27, 40, "Send", this::sendChat);
+		button(mx + mw - 182, py + ph - 27, 40, "Send", this::sendChat);
+		button(mx + mw - 140, py + ph - 27, 34, "3D", () -> {
+			dev.luca.deflink.chunk.ChunkShare.share(ts.openChat);
+			ts.notice("Shared a 3D view of your chunk");
+		});
 		button(mx + mw - 104, py + ph - 27, 40, "Shot", () -> { close(); Images.requestShot(ts.openChat); });
 		button(mx + mw - 62, py + ph - 27, 62, "Request", () -> { requestOpen = !requestOpen; reopen(); });
 		if (requestOpen) {
@@ -372,6 +376,23 @@ public class DeflinkScreen extends Screen {
 	}
 
 	private static final SimpleDateFormat HHMM = new SimpleDateFormat("HH:mm", Locale.ROOT);
+	private static final Map<String, Identifier> CHUNK_THUMBS = new java.util.HashMap<>();
+
+	/** A small picture of a shared chunk, made once per message. */
+	private Identifier chunkThumb(TeamStore.ChatMsg c) {
+		Identifier id = CHUNK_THUMBS.get(c.id);
+		if (id != null || CHUNK_THUMBS.containsKey(c.id)) return id;
+		var grid = dev.luca.deflink.chunk.ChunkShare.decode(c.raw);
+		if (grid == null) { CHUNK_THUMBS.put(c.id, null); return null; }
+		int w = 280, h = 160;
+		int[] px = new dev.luca.deflink.chunk.ChunkView(grid).render(w, h, 35, -32, 1f, 0xFF1A1C22);
+		net.minecraft.client.texture.NativeImage img = new net.minecraft.client.texture.NativeImage(w, h, false);
+		for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) img.setColorArgb(x, y, px[y * w + x]);
+		id = Identifier.of(dev.luca.deflink.DeflinkClient.MOD_ID, "chunkthumb/" + Integer.toHexString(c.id.hashCode()));
+		client.getTextureManager().registerTexture(id, new net.minecraft.client.texture.NativeImageBackedTexture(() -> "deflink chunk thumb", img));
+		CHUNK_THUMBS.put(c.id, id);
+		return id;
+	}
 
 	private int messageHeight(TeamStore.ChatMsg c, int w) {
 		int h = 10;
@@ -380,6 +401,7 @@ public class DeflinkScreen extends Screen {
 			return h + (img == null ? 10 : Math.min(90, img.h() * 140 / Math.max(1, img.w()))) + 2;
 		}
 		if (c.kind.equals("request")) return h + 26;
+		if (c.kind.equals("chunk")) return h + 82;
 		return h + lines(c, w).size() * 10;
 	}
 
@@ -417,6 +439,20 @@ public class DeflinkScreen extends Screen {
 				}
 			}
 			case "wheel" -> ctx.drawText(textRenderer, "» " + c.text, x + 14, by, ACC, false);
+			case "chunk" -> {
+				int tw = 140, th = 80;
+				Identifier thumb = chunkThumb(c);
+				ctx.fill(x + 13, by - 1, x + 15 + tw, by + th + 1, 0xFF000000);
+				if (thumb != null) ctx.drawTexture(RenderPipelines.GUI_TEXTURED, thumb, x + 14, by, 0f, 0f, tw, th, tw, th);
+				else ctx.drawText(textRenderer, "[3D view can't be read]", x + 18, by + 30, DIM, false);
+				ctx.fill(x + 14, by + th - 11, x + 14 + tw, by + th, 0xA0000000);
+				ctx.drawText(textRenderer, "3D · " + dev.luca.deflink.net.Wire.str(c.raw, "at", "") + " · click", x + 17, by + th - 10, TXT, false);
+				String nm = c.name;
+				areas.add(new Area(x + 14, by, tw, th, () -> {
+					var grid = dev.luca.deflink.chunk.ChunkShare.decode(c.raw);
+					if (grid != null) client.setScreen(new dev.luca.deflink.chunk.ChunkViewScreen(this, grid, nm + "'s chunk"));
+				}));
+			}
 			default -> {
 				for (OrderedText line : lines(c, w)) {
 					ctx.drawText(textRenderer, line, x + 14, by, TXT, false);
@@ -1185,6 +1221,9 @@ public class DeflinkScreen extends Screen {
 				y += 22;
 				toggle(x, y, h2, "Pings on rim", () -> c.compassPings, v -> c.compassPings = v);
 				toggle(x2, y, h2, "Deaths on rim", () -> c.compassDeaths, v -> c.compassDeaths = v);
+				y += 26;
+				ctx2Label = "World";
+				toggle(x, y, h2, "Powder snow outline", () -> c.powderSnowOutline, v -> c.powderSnowOutline = v);
 			}
 			case MARKS -> {
 				toggle(x, y, h2, "Marks", () -> c.marksEnabled, v -> c.marksEnabled = v);
@@ -1382,6 +1421,7 @@ public class DeflinkScreen extends Screen {
 
 	// ================================================================== visuals: wardrobe & emotes
 
+	private String ctx2Label = "";
 	private static Catalog.Slot wardSlot = Catalog.Slot.WINGS;
 	private static float spin = 200f;
 	private static boolean dragging;
@@ -1421,15 +1461,25 @@ public class DeflinkScreen extends Screen {
 		ctx.drawCenteredTextWithShadow(textRenderer, "drag to turn", (b[0] + b[2]) / 2, b[3] - 12, DIM);
 	}
 
+	private static boolean wardSets = false;
+	private TextFieldWidget setName;
+
 	private void initWardrobe(int top) {
 		int x0 = px + 158, w = pw - 166;
 		Catalog.Slot[] slots = Catalog.Slot.values();
-		int cw = (w - 6) / 4;
-		for (int i = 0; i < slots.length; i++) {
+		int cw = (w - 8) / 5;
+		for (int i = 0; i <= slots.length; i++) {
+			int bx = x0 + (i % 5) * (cw + 2), by = top + (i / 5) * 20;
+			if (i == slots.length) {
+				ButtonWidget b = button(bx, by, cw, "Sets", () -> { wardSets = true; reopen(); });
+				b.active = !wardSets;
+				break;
+			}
 			Catalog.Slot sl = slots[i];
-			ButtonWidget b = button(x0 + (i % 4) * (cw + 2), top + (i / 4) * 20, cw, sl.label, () -> { wardSlot = sl; reopen(); });
-			b.active = sl != wardSlot;
+			ButtonWidget b = button(bx, by, cw, sl.label, () -> { wardSlot = sl; wardSets = false; reopen(); });
+			b.active = wardSets || sl != wardSlot;
 		}
+		if (wardSets) { initSets(top + 44, x0, w); return; }
 		int y = top + 44;
 		iconSpots.clear();
 		Profile mine = Cosmetics.mine();
@@ -1463,8 +1513,40 @@ public class DeflinkScreen extends Screen {
 		toggle(x0 + bw + 2, by, bw, "Only teammates'", () -> c.cosmeticsTeamOnly, v -> c.cosmeticsTeamOnly = v);
 	}
 
+	private void initSets(int y, int x0, int w) {
+		iconSpots.clear();
+		Config c = cfg();
+		setName = new TextFieldWidget(textRenderer, x0, y, w - 84, 18, Text.literal("Set name"));
+		setName.setPlaceholder(Text.literal("Name this look (e.g. PvP)"));
+		setName.setMaxLength(24);
+		addDrawableChild(setName);
+		button(x0 + w - 80, y - 1, 80, "Save current", () -> {
+			String n = setName.getText().trim();
+			if (n.isEmpty()) n = "Set " + (c.outfits.size() + 1);
+			Cosmetics.saveSet(n);
+			reopen();
+		});
+		y += 24;
+		for (String name : new ArrayList<>(c.outfits.keySet())) {
+			if (y > py + ph - 56) break;
+			Map<String, String> items = c.outfits.get(name);
+			button(x0, y, w - 50, name + "  (" + items.size() + " items)", () -> { Cosmetics.wearSet(name); reopen(); });
+			button(x0 + w - 46, y, 46, "Delete", () -> { c.outfits.remove(name); Config.save(); reopen(); });
+			y += 22;
+		}
+		int by = py + ph - 28, bw = (w - 2) / 2;
+		toggle(x0, by, bw, "Hide in fights", () -> c.hideCosmeticsInFights, v -> c.hideCosmeticsInFights = v);
+		toggle(x0 + bw + 2, by, bw, "Emote camera", () -> c.emoteCamera, v -> c.emoteCamera = v);
+	}
+
 	private void renderWardrobe(DrawContext ctx, int mouseX, int mouseY) {
 		preview(ctx);
+		if (wardSets) {
+			int x0 = px + 158;
+			if (cfg().outfits.isEmpty()) ctx.drawText(textRenderer, "No sets yet: put things on, name it, Save.", x0, py + 104, MUT, false);
+			ctx.drawText(textRenderer, "Click a set to wear it all at once.", x0, py + ph - 40, DIM, false);
+			return;
+		}
 		for (Object[] o : iconSpots) {
 			int x = (Integer) o[1], y = (Integer) o[2];
 			ctx.drawItem((ItemStack) o[0], x, y);
@@ -1479,6 +1561,7 @@ public class DeflinkScreen extends Screen {
 			case AURA -> "Particles around you (others see them too).";
 			case TRAIL -> "Particles behind you when you move.";
 			case HALO -> "Floats above your head (and your hat).";
+			case KILL -> "Plays where players you kill die (others see it).";
 			default -> "Every Deflink player sees what you wear.";
 		};
 		ctx.drawText(textRenderer, textRenderer.trimToWidth(hint, w), x0, py + ph - 40, DIM, false);
@@ -1510,25 +1593,40 @@ public class DeflinkScreen extends Screen {
 		if (tab == Tab.WARDROBE) useCapeFile(paths.get(0));
 	}
 
+	private static int wheelSlot = -1;
+
 	private void initEmotes(int top) {
-		int x0 = px + 158, w = pw - 166, bw = (w - 2) / 2;
+		int x0 = px + 158, w = pw - 166, bw = (w - 4) / 3;
 		iconSpots.clear();
+		Config c = cfg();
 		for (int i = 0; i < Catalog.EMOTES.length; i++) {
 			Catalog.Emote e = Catalog.EMOTES[i];
-			int bx = x0 + (i % 2) * (bw + 2), by = top + (i / 2) * 22;
-			button(bx, by, bw, "   " + e.name(), () -> Cosmetics.playEmote(e.id()));
+			int bx = x0 + (i % 3) * (bw + 2), by = top + (i / 3) * 21;
+			button(bx, by, bw, "   " + e.name(), () -> {
+				if (wheelSlot >= 0) { c.emoteWheel.set(wheelSlot, e.id()); wheelSlot = -1; Config.save(); reopen(); }
+				else Cosmetics.playEmote(e.id());
+			});
 			iconSpots.add(new Object[]{new ItemStack(e.icon()), bx + 3, by + 2, false});
 		}
-		int y = top + ((Catalog.EMOTES.length + 1) / 2) * 22 + 4;
-		button(x0, y, bw, "Stop", () -> Cosmetics.playEmote(""));
+		int y = top + ((Catalog.EMOTES.length + 2) / 3) * 21 + 6;
+		int sw = (w - 6) / 4;
+		emoteWheelY = y;
+		for (int i = 0; i < 8; i++) {
+			int idx = i;
+			Catalog.Emote e = Catalog.emote(c.emoteWheel.get(i));
+			ButtonWidget b = button(x0 + (i % 4) * (sw + 2), y + 12 + (i / 4) * 20, sw, (i + 1) + ". " + (e == null ? "-" : e.name()), () -> { wheelSlot = wheelSlot == idx ? -1 : idx; reopen(); });
+			b.active = wheelSlot != i;
+		}
 	}
+
+	private int emoteWheelY;
 
 	private void renderEmotes(DrawContext ctx, int mouseX, int mouseY) {
 		preview(ctx);
 		for (Object[] o : iconSpots) ctx.drawItem((ItemStack) o[0], (Integer) o[1], (Integer) o[2]);
 		int x0 = px + 158;
-		ctx.drawText(textRenderer, "Everyone with Deflink sees your emotes.", x0, py + ph - 30, DIM, false);
-		ctx.drawText(textRenderer, "Dance lasts until you move.  /deflink emote <name>", x0, py + ph - 20, DIM, false);
+		ctx.drawText(textRenderer, wheelSlot >= 0 ? "Now click an emote for slot " + (wheelSlot + 1) : "Emote wheel (hold Y) - click a slot to change it:", x0, emoteWheelY, wheelSlot >= 0 ? ACC : MUT, false);
+		ctx.drawText(textRenderer, "Everyone with Deflink sees your emotes. Dances last until you move.", x0, py + ph - 18, DIM, false);
 	}
 
 	/** One of the two big Team / Visuals switches in the header. */

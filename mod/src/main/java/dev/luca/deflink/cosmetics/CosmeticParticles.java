@@ -71,6 +71,16 @@ final class CosmeticParticles {
 			case "clouds" -> add(mc, ParticleTypes.CLOUD, x, y, z, 0, 0.01, 0);
 			case "totem" -> add(mc, ParticleTypes.TOTEM_OF_UNDYING, x, y + 0.2, z, (R.nextDouble() - 0.5) * 0.1, 0.1, (R.nextDouble() - 0.5) * 0.1);
 			case "fire" -> add(mc, ParticleTypes.FLAME, x, y, z, 0, 0.01, 0);
+			case "blood" -> {
+				add(mc, new net.minecraft.particle.BlockStateParticleEffect(ParticleTypes.BLOCK, net.minecraft.block.Blocks.REDSTONE_BLOCK.getDefaultState()), x, y, z, 0, 0.05, 0);
+				if (R.nextInt(3) == 0) add(mc, new DustParticleEffect(0x7A0A0A, 1.4f), x, y + 0.1, z, 0, 0, 0);
+				if (R.nextInt(6) == 0) add(mc, ParticleTypes.DAMAGE_INDICATOR, x, y + 0.3, z, 0, 0.05, 0);
+			}
+			case "metal" -> {
+				add(mc, ParticleTypes.ELECTRIC_SPARK, x, y + 0.1, z, (R.nextDouble() - 0.5) * 0.2, 0.08, (R.nextDouble() - 0.5) * 0.2);
+				if (R.nextInt(2) == 0) add(mc, new net.minecraft.particle.BlockStateParticleEffect(ParticleTypes.BLOCK, net.minecraft.block.Blocks.IRON_BLOCK.getDefaultState()), x, y, z, 0, 0.05, 0);
+				if (R.nextInt(4) == 0) add(mc, ParticleTypes.CRIT, x, y + 0.2, z, 0, 0.05, 0);
+			}
 			case "rainbow" -> {
 				float hue = (System.currentTimeMillis() % 3000) / 3000f;
 				int rgb = MathHelper.hsvToRgb(hue, 0.85f, 1f);

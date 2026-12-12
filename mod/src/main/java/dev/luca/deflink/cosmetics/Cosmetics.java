@@ -47,6 +47,12 @@ public final class Cosmetics {
 				MinecraftClient.getInstance().execute(() -> CapeTextures.received(hash, png));
 			}
 			@Override public void emote(String uuid, JsonObject e) {
+				if (e.has("k")) {
+					String fx = Wire.str(e, "k", "");
+					net.minecraft.util.math.Vec3d at = new net.minecraft.util.math.Vec3d(Wire.dbl(e, "x", 0), Wire.dbl(e, "y", 0), Wire.dbl(e, "z", 0));
+					if (Catalog.find(Catalog.Slot.KILL, fx) != null && Config.get().showCosmetics) MinecraftClient.getInstance().execute(() -> KillEffects.play(fx, at));
+					return;
+				}
 				String id = Wire.str(e, "e", "");
 				MinecraftClient.getInstance().execute(() -> {
 					if (id.isEmpty() || Catalog.emote(id) == null) { emoteId.remove(uuid); emoteStart.remove(uuid); }
@@ -96,12 +102,42 @@ public final class Cosmetics {
 		dirty = true;
 	}
 
+	/** Save what I'm wearing as a set. */
+	public static void saveSet(String name) {
+		Config c = Config.get();
+		c.outfits.put(name, new java.util.LinkedHashMap<>(c.cosmetics));
+		while (c.outfits.size() > 20) c.outfits.remove(c.outfits.keySet().iterator().next());
+		Config.save();
+	}
+
+	public static void wearSet(String name) {
+		Config c = Config.get();
+		Map<String, String> s = c.outfits.get(name);
+		if (s == null) return;
+		c.cosmetics.clear();
+		c.cosmetics.putAll(s);
+		// the custom cape only if I still have a picture
+		if ("custom".equals(c.cosmetics.get(Catalog.Slot.CAPE.name())) && c.capeHash.isEmpty()) c.cosmetics.remove(Catalog.Slot.CAPE.name());
+		changed();
+	}
+
 	// ------------------------------------------------------------------ others
 
 	public static String id(UUID u) { return CosmeticNet.id(u.toString()); }
 
 	/** What this player wears, or null (nothing, hidden, or turned off). */
+	private static long lastCombat;
+	private static boolean cameraChanged;
+
+	/** You hit something or got hit (used to hide cosmetics during fights, if turned on). */
+	public static void combat() { lastCombat = System.currentTimeMillis(); }
+
+	public static boolean inFight() {
+		return Config.get().hideCosmeticsInFights && System.currentTimeMillis() - lastCombat < 8000;
+	}
+
 	public static Profile of(UUID uuid) {
+		if (inFight()) return null;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player != null && uuid.equals(mc.player.getUuid())) return mine();
 		Config c = Config.get();
@@ -132,6 +168,11 @@ public final class Cosmetics {
 		} else {
 			emoteId.put(me, id);
 			emoteStart.put(me, new long[]{System.currentTimeMillis()});
+			// see yourself do it (like Essential); back to normal when it ends
+			if (Config.get().emoteCamera && mc.options.getPerspective() == net.minecraft.client.option.Perspective.FIRST_PERSON) {
+				mc.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT);
+				cameraChanged = true;
+			}
 		}
 		JsonObject e = new JsonObject();
 		e.addProperty("e", id);
@@ -183,6 +224,12 @@ public final class Cosmetics {
 		if (mc.world == null || mc.player == null) return;
 		start();
 		long now = System.currentTimeMillis();
+		if (mc.player.hurtTime > 0) combat();
+		if (cameraChanged && emoteOf(mc.player.getUuid()) == null) {
+			cameraChanged = false;
+			if (mc.options.getPerspective() == net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT)
+				mc.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON);
+		}
 		// a dance stops when you walk away
 		String me = id(mc.player.getUuid());
 		if (emoteId.containsKey(me) && mc.player.getVelocity().horizontalLengthSquared() > 0.004 && now - emoteStart.get(me)[0] > 400) playEmote("");

@@ -107,6 +107,14 @@ public final class Events {
 		if (target != null) d.addProperty("target", target);
 		d.addProperty("dim", mc.world.getRegistryKey().getValue().toString());
 		d.addProperty("srv", StateSender.currentServer(mc));
+		// show it right away for me (also when not connected); the copy coming back just replaces it
+		TeamStore.Ping lp = new TeamStore.Ping();
+		lp.from = ts().myUuid(); lp.name = ts().myName(); lp.kind = kind; lp.target = target;
+		lp.pos = at; lp.dim = Wire.str(d, "dim", ""); lp.server = Wire.str(d, "srv", "");
+		lp.time = System.currentTimeMillis();
+		ts().pings.removeIf(o -> o.from.equals(lp.from));
+		ts().pings.add(lp);
+		if (Config.get().pingSound) Warnings.playId("minecraft:block.note_block.pling");
 		ts().sendEvent("ping", d);
 	}
 
@@ -277,9 +285,11 @@ public final class Events {
 				p.pos = new Vec3d(m.get("x").getAsDouble(), m.get("y").getAsDouble(), m.get("z").getAsDouble());
 				p.dim = Wire.str(m, "dim", ""); p.server = Wire.str(m, "srv", "");
 				p.time = System.currentTimeMillis();
+				// my own ping is already showing: keep its start time so it doesn't jump
+				for (TeamStore.Ping o : ts.pings) if (mine && o.from.equals(p.from)) p.time = o.time;
 				ts.pings.removeIf(o -> o.from.equals(p.from));
 				ts.pings.add(p);
-				if (cfg.pingSound) {
+				if (cfg.pingSound && !mine) {
 					if (p.kind.equals("enemy") || p.kind.equals("danger")) { if (!mine) Warnings.play(cfg.alertEnemyPing); }
 					else Warnings.playId("minecraft:block.note_block.pling"); // the little CS2-style "ping"
 				}

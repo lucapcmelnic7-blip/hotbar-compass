@@ -81,7 +81,7 @@ public final class HostServer {
 	private static final int MAX_CHAT_CHARS = 2000;
 	private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
 	private static final Pattern UUID32 = Pattern.compile("[0-9a-fA-F]{32}");
-	private static final Set<String> CHAT_KINDS = Set.of("text", "image", "request", "wheel");
+	private static final Set<String> CHAT_KINDS = Set.of("text", "image", "request", "wheel", "chunk");
 	private static volatile HostServer running;
 
 	private final Path dir;
@@ -455,7 +455,8 @@ public final class HostServer {
 				if (!CHAT_KINDS.contains(kind)) return;
 				if (text.isEmpty() && kind.equals("text")) return;
 				if (text.length() > MAX_CHAT_CHARS) text = text.substring(0, MAX_CHAT_CHARS);
-				if (m.toString().length() > 16_000) return; // chat lines are small; pictures go separately
+				// chat lines are small (pictures go separately); a shared 3D chunk is packed but bigger
+				if (m.toString().length() > (kind.equals("chunk") ? 96_000 : 16_000)) return;
 				String ch = Wire.str(m, "ch", "team");
 				if (!ch.equals("team") && !data.members.containsKey(ch)) return;
 				m.addProperty("text", text);

@@ -148,6 +148,18 @@ public class Config {
 	public List<String> hideCosmeticsOf = new ArrayList<>();
 	/** Discord-style list of who's talking. */
 	public boolean voiceList = true;
+	/** Visuals: red outline on powder snow. */
+	public boolean powderSnowOutline = true;
+	/** Hide all cosmetics for a few seconds after you hit or get hit. */
+	public boolean hideCosmeticsInFights = false;
+	/** Switch to third person while you do an emote. */
+	public boolean emoteCamera = true;
+	/** Effect where players you kill die (others with Deflink see it too). */
+	public String killEffect = "";
+	/** Emote wheel slots. */
+	public List<String> emoteWheel = new ArrayList<>(List.of("wave", "dance", "clap", "cheer", "point", "bow", "facepalm", "shrug"));
+	/** Saved cosmetic sets: name -> worn items (slot -> id). */
+	public Map<String, Map<String, String>> outfits = new LinkedHashMap<>();
 	/** Show team waypoints in the world and the kill feed. */
 	public boolean showWaypoints = true, killFeed = true;
 	/** Chess: minutes per side for new games. */
@@ -275,6 +287,9 @@ public class Config {
 		capeFrames = Math.max(1, Math.min(32, capeFrames));
 		capeMs = Math.max(30, Math.min(1000, capeMs));
 		if (hideCosmeticsOf == null) hideCosmeticsOf = new ArrayList<>();
+		if (killEffect == null) killEffect = "";
+		if (emoteWheel == null || emoteWheel.size() != 8) emoteWheel = d.emoteWheel;
+		if (outfits == null) outfits = new LinkedHashMap<>();
 		if (framesPos == null) framesPos = d.framesPos;
 		if (toastPos == null) toastPos = d.toastPos;
 		if (pingListPos == null) pingListPos = d.pingListPos;

@@ -186,6 +186,7 @@ public final class StateSender {
 		if (killer.equals(me) || victim.equals(me)) Events.kill(killer, victim);
 		else if (ts.isMateName(killer) || ts.isMateName(victim)) ts.addKill(killer, victim);
 		if (killer.equals(me) && !victim.equals(me)) {
+			dev.luca.deflink.cosmetics.KillEffects.onMyKill(victim);
 			Events.stat("kills");
 			Map<String, Config.Mark> marks = Config.get().marks;
 			Config.Mark m = marks.get(Config.key(victim));

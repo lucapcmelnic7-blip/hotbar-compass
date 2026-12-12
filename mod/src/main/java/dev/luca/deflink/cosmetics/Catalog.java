@@ -8,7 +8,7 @@ public final class Catalog {
 	private Catalog() {}
 
 	public enum Slot {
-		WINGS("Wings"), BACK("Back"), HEAD("Head"), HALO("Halo"), FACE("Face"), CAPE("Cape"), AURA("Aura"), TRAIL("Trail");
+		WINGS("Wings"), BACK("Back"), HEAD("Head"), HALO("Halo"), FACE("Face"), CAPE("Cape"), AURA("Aura"), TRAIL("Trail"), KILL("Kill FX");
 		public final String label;
 		Slot(String l) { label = l; }
 	}
@@ -47,6 +47,14 @@ public final class Catalog {
 			new Entry(Slot.TRAIL, "clouds", "Clouds", Items.WHITE_WOOL),
 			new Entry(Slot.TRAIL, "totem", "Totem", Items.TOTEM_OF_UNDYING),
 			new Entry(Slot.TRAIL, "fire", "Fire", Items.FIRE_CHARGE),
+			new Entry(Slot.TRAIL, "blood", "Blood", Items.REDSTONE),
+			new Entry(Slot.TRAIL, "metal", "Metal sparks", Items.IRON_INGOT),
+			new Entry(Slot.KILL, "lightning", "Lightning", Items.LIGHTNING_ROD),
+			new Entry(Slot.KILL, "confetti", "Confetti", Items.FIREWORK_STAR),
+			new Entry(Slot.KILL, "blood", "Blood burst", Items.REDSTONE_BLOCK),
+			new Entry(Slot.KILL, "souls", "Souls", Items.SOUL_SAND),
+			new Entry(Slot.KILL, "explosion", "Boom", Items.TNT),
+			new Entry(Slot.KILL, "ender", "Void", Items.ENDER_PEARL),
 	};
 
 	public static Entry find(Slot s, String id) {
@@ -58,15 +66,25 @@ public final class Catalog {
 	public record Emote(String id, String name, int ms, Item icon) {}
 
 	public static final Emote[] EMOTES = {
-			new Emote("wave", "Wave", 2000, Items.LEATHER_HORSE_ARMOR),
-			new Emote("clap", "Clap", 2200, Items.GOLDEN_CARROT),
-			new Emote("dance", "Dance", 0, Items.MUSIC_DISC_CAT),
-			new Emote("cheer", "Cheer", 2200, Items.FIREWORK_ROCKET),
+			new Emote("wave", "Wave", 2200, Items.LEATHER_HORSE_ARMOR),
+			new Emote("clap", "Clap", 2000, Items.GOLDEN_CARROT),
+			new Emote("cheer", "Cheer", 2400, Items.FIREWORK_ROCKET),
+			new Emote("dance", "Groove", 0, Items.MUSIC_DISC_CAT),
+			new Emote("disco", "Disco", 0, Items.MUSIC_DISC_BLOCKS),
+			new Emote("headbang", "Headbang", 0, Items.NOTE_BLOCK),
 			new Emote("point", "Point", 2000, Items.SPECTRAL_ARROW),
 			new Emote("salute", "Salute", 2000, Items.IRON_HELMET),
-			new Emote("facepalm", "Facepalm", 2200, Items.PUFFERFISH),
+			new Emote("bow", "Bow", 2200, Items.GOLDEN_HELMET),
+			new Emote("facepalm", "Facepalm", 2400, Items.PUFFERFISH),
 			new Emote("think", "Think", 3000, Items.BOOK),
+			new Emote("shrug", "Shrug", 1600, Items.PAPER),
+			new Emote("yes", "Yes", 1500, Items.LIME_DYE),
+			new Emote("no", "No", 1500, Items.RED_DYE),
+			new Emote("flex", "Flex", 2200, Items.IRON_INGOT),
+			new Emote("zombie", "Zombie", 0, Items.ROTTEN_FLESH),
+			new Emote("tpose", "T-pose", 3000, Items.ARMOR_STAND),
 	};
+
 
 	public static Emote emote(String id) {
 		for (Emote e : EMOTES) if (e.id.equals(id)) return e;

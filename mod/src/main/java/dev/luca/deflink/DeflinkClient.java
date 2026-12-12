@@ -56,7 +56,7 @@ public class DeflinkClient implements ClientModInitializer {
 		panicKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.panic", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		shotKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.screenshot", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		KeyBinding.Category visualsCat = KeyBinding.Category.create(Identifier.of(MOD_ID, "visuals"));
-		emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.emotes", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, visualsCat));
+		emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.emotes", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Y, visualsCat));
 		wardrobeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.wardrobe", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, visualsCat));
 
 		CompassHud compass = new CompassHud();
@@ -88,6 +88,10 @@ public class DeflinkClient implements ClientModInitializer {
 			dev.luca.deflink.team.LitematicaShare.clear();
 			dev.luca.deflink.cosmetics.Cosmetics.clearOthers();
 		}));
+		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+			if (world.isClient()) dev.luca.deflink.cosmetics.Cosmetics.combat();
+			return net.minecraft.util.ActionResult.PASS;
+		});
 		// cosmetics on players
 		net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
 			if (renderer instanceof net.minecraft.client.render.entity.PlayerEntityRenderer pr) {
@@ -147,7 +151,7 @@ public class DeflinkClient implements ClientModInitializer {
 			pendingScreen = null;
 			mc.setScreen(s);
 		}
-		while (emoteKey.wasPressed()) if (mc.currentScreen == null) mc.setScreen(DeflinkScreen.open(true, DeflinkScreen.Tab.EMOTES));
+		while (emoteKey.wasPressed()) if (mc.currentScreen == null && mc.player != null) mc.setScreen(new dev.luca.deflink.ui.EmoteWheelScreen());
 		while (wardrobeKey.wasPressed()) if (mc.currentScreen == null) mc.setScreen(DeflinkScreen.open(true, DeflinkScreen.Tab.WARDROBE));
 		while (openKey.wasPressed()) {
 			if (mc.currentScreen != null) continue;

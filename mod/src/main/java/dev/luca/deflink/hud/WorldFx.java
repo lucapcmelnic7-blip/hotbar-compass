@@ -20,9 +20,45 @@ public final class WorldFx {
 
 	private static final Identifier BEAM = Identifier.ofVanilla("textures/entity/beacon_beam.png");
 
+	private static final java.util.List<net.minecraft.util.math.BlockPos> snow = new java.util.ArrayList<>();
+	private static long lastScan;
+
+	/** Red outlines on powder snow near you, so you never walk into it by accident. */
+	private static void powderSnow(WorldRenderContext context, MinecraftClient mc) {
+		long now = System.currentTimeMillis();
+		if (now - lastScan > 500) {
+			lastScan = now;
+			snow.clear();
+			net.minecraft.util.math.BlockPos me = mc.player.getBlockPos();
+			net.minecraft.util.math.BlockPos.Mutable p = new net.minecraft.util.math.BlockPos.Mutable();
+			int r = 16;
+			for (int dy = -8; dy <= 8; dy++)
+				for (int dz = -r; dz <= r; dz++)
+					for (int dx = -r; dx <= r; dx++) {
+						p.set(me.getX() + dx, me.getY() + dy, me.getZ() + dz);
+						if (mc.world.getBlockState(p).isOf(net.minecraft.block.Blocks.POWDER_SNOW)) {
+							snow.add(p.toImmutable());
+							if (snow.size() > 400) break;
+						}
+					}
+		}
+		if (snow.isEmpty()) return;
+		MatrixStack matrices = context.matrices();
+		VertexConsumerProvider consumers = context.consumers();
+		if (matrices == null || consumers == null) return;
+		Vec3d cp = mc.gameRenderer.getCamera().getCameraPos();
+		VertexConsumer vc = consumers.getBuffer(RenderLayers.lines());
+		net.minecraft.util.shape.VoxelShape cube = net.minecraft.util.shape.VoxelShapes.fullCube();
+		for (net.minecraft.util.math.BlockPos b : snow) {
+			// only the outer edges of a patch would be nicer; every block is clear enough
+			net.minecraft.client.render.VertexRendering.drawOutline(matrices, vc, cube, b.getX() - cp.x, b.getY() - cp.y, b.getZ() - cp.z, 0xFFFF3030, 2.5f);
+		}
+	}
+
 	public static void render(WorldRenderContext context) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		Config cfg = Config.get();
+		if (mc.world != null && mc.player != null && cfg.powderSnowOutline && !cfg.panicHidden) powderSnow(context, mc);
 		if (mc.world == null || cfg.panicHidden || !cfg.deathBeacon) return;
 		TeamStore ts = TeamStore.get();
 		if (ts.deaths.isEmpty()) return;
