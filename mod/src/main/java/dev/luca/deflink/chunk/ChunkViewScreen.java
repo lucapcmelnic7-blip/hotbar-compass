@@ -34,9 +34,9 @@ public class ChunkViewScreen extends Screen {
 
 	@Override
 	protected void init() {
-		addDrawableChild(DButton.builder(Text.literal("Close"), b -> close()).dimensions(width - 64, 6, 58, 18).build());
-		addDrawableChild(DButton.builder(Text.literal("Top"), b -> { pitch = -89; dirty = true; }).dimensions(width - 128, 6, 60, 18).build());
-		addDrawableChild(DButton.builder(Text.literal("Reset"), b -> { yaw = 35; pitch = -32; zoom = 1; dirty = true; }).dimensions(width - 192, 6, 60, 18).build());
+		addDrawableChild(DButton.make(Text.literal("Close"), b -> close()).dimensions(width - 64, 6, 58, 18).build());
+		addDrawableChild(DButton.make(Text.literal("Top"), b -> { pitch = -89; dirty = true; }).dimensions(width - 128, 6, 60, 18).build());
+		addDrawableChild(DButton.make(Text.literal("Reset"), b -> { yaw = 35; pitch = -32; zoom = 1; dirty = true; }).dimensions(width - 192, 6, 60, 18).build());
 		dirty = true;
 	}
 

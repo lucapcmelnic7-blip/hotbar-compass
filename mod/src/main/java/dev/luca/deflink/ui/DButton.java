@@ -19,7 +19,7 @@ public class DButton extends ButtonWidget {
 		super(x, y, w, h, msg, onPress, DEFAULT_NARRATION_SUPPLIER);
 	}
 
-	public static B builder(net.minecraft.text.Text msg, PressAction onPress) { return new B(msg, onPress); }
+	public static B make(net.minecraft.text.Text msg, PressAction onPress) { return new B(msg, onPress); }
 
 	public static final class B {
 		private final net.minecraft.text.Text msg;

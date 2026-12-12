@@ -37,11 +37,11 @@ public class WatchScreen extends Screen {
 
 	@Override
 	protected void init() {
-		controlBtn = addDrawableChild(DButton.builder(Text.literal("Take control"), b -> {
+		controlBtn = addDrawableChild(DButton.make(Text.literal("Take control"), b -> {
 			if (RemoteControl.controlling != null) RemoteControl.stopControlling();
 			else RemoteControl.requestControl(uuid);
 		}).dimensions(width - 196, 4, 96, 18).build());
-		addDrawableChild(DButton.builder(Text.literal("Stop watching"), b -> close()).dimensions(width - 98, 4, 94, 18).build());
+		addDrawableChild(DButton.make(Text.literal("Stop watching"), b -> close()).dimensions(width - 98, 4, 94, 18).build());
 	}
 
 	@Override

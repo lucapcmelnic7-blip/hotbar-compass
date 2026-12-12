@@ -152,7 +152,7 @@ public class DeflinkScreen extends Screen {
 		int tx = px + pw - 8 - total;
 		for (int i = 0; i < names.length; i++) {
 			Tab t = tabs[i];
-			ButtonWidget b = addDrawableChild(DButton.builder(Text.literal(names[i]), x -> { tab = t; reopen(); })
+			ButtonWidget b = addDrawableChild(DButton.make(Text.literal(names[i]), x -> { tab = t; reopen(); })
 					.icon(new ItemStack(tabIcon(t))).dimensions(tx, py + 5, ws[i], 19).build());
 			b.active = t != tab;
 			tx += ws[i] + 2;
@@ -1139,7 +1139,7 @@ public class DeflinkScreen extends Screen {
 		for (int i = 0; i < all.length; i++) {
 			Page p = all[i];
 			if (visuals != VISUAL_PAGES.contains(p)) continue;
-			ButtonWidget b = addDrawableChild(DButton.builder(Text.literal(allNames[i]), x -> { page = p; reopen(); })
+			ButtonWidget b = addDrawableChild(DButton.make(Text.literal(allNames[i]), x -> { page = p; reopen(); })
 					.dimensions(px + 8, top + row * 21, 96, 19).build());
 			b.active = p != page;
 			row++;
@@ -1822,7 +1822,7 @@ public class DeflinkScreen extends Screen {
 	}
 
 	private ButtonWidget button(int x, int y, int w, String label, Runnable action) {
-		return addDrawableChild(DButton.builder(Text.literal(label), b -> action.run()).dimensions(x, y, w, 19).build());
+		return addDrawableChild(DButton.make(Text.literal(label), b -> action.run()).dimensions(x, y, w, 19).build());
 	}
 
 	private TextFieldWidget field(int x, int y, int w, String value, String placeholder) {
@@ -1836,7 +1836,7 @@ public class DeflinkScreen extends Screen {
 
 	private void toggle(int x, int y, int w, String label, BooleanSupplier get, Consumer<Boolean> set) {
 		Supplier<Text> msg = () -> Text.literal(label + ": " + (get.getAsBoolean() ? "ON" : "OFF"));
-		addDrawableChild(DButton.builder(msg.get(), b -> {
+		addDrawableChild(DButton.make(msg.get(), b -> {
 			set.accept(!get.getAsBoolean());
 			b.setMessage(msg.get());
 			Config.save();
@@ -1845,7 +1845,7 @@ public class DeflinkScreen extends Screen {
 
 	private <E> void cycle(int x, int y, int w, String label, E[] values, Supplier<E> get, Consumer<E> set, Function<E, String> name) {
 		Supplier<Text> msg = () -> Text.literal(label + ": " + name.apply(get.get()));
-		addDrawableChild(DButton.builder(msg.get(), b -> {
+		addDrawableChild(DButton.make(msg.get(), b -> {
 			int i = 0;
 			for (int k = 0; k < values.length; k++) if (values[k] == get.get()) i = k;
 			set.accept(values[(i + 1) % values.length]);

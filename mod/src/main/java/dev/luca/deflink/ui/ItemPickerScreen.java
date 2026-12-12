@@ -91,7 +91,7 @@ public class ItemPickerScreen extends PanelScreen {
 			String name = tabNames.get(i);
 			int bw = Math.min(70, textRenderer.getWidth(name) + 10);
 			if (tx + bw > px + pw - 10) break;
-			var b = addDrawableChild(DButton.builder(Text.literal(textRenderer.trimToWidth(name, bw - 6)), bb -> {
+			var b = addDrawableChild(DButton.make(Text.literal(textRenderer.trimToWidth(name, bw - 6)), bb -> {
 				tabIndex = idx; scroll = 0; search.setText(""); filter(); clearAndInit();
 			}).dimensions(tx, py + 35, bw, 20).build());
 			b.active = i != tabIndex;
