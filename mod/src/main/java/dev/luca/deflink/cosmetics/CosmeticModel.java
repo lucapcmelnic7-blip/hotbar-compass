@@ -1,0 +1,177 @@
+package dev.luca.deflink.cosmetics;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.luca.deflink.DeflinkClient;
+import net.minecraft.client.render.LightmapTextureManager;
+import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.Identifier;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * A detailed cosmetic model (made by Deflink's model builder): parts with pivots and rotations, boxes with
+ * their own painted faces, and flat pieces (feathers, wing skin). Parts can move (wings flap, tips sway).
+ */
+public final class CosmeticModel {
+	/** Extra rotation (degrees: pitch, yaw, roll) for an animated part, or null. */
+	public interface Animator {
+		float[] rot(String part, String anim);
+	}
+
+	private static final class Box { float[] f, t; float[][] uv = new float[6][]; boolean glow; }
+	private static final class Quad { float[][] p = new float[4][]; float[] uv; boolean glow; }
+	private static final class Part {
+		String name, anim;
+		float[] pivot, rot;
+		List<Box> boxes = new ArrayList<>();
+		List<Quad> quads = new ArrayList<>();
+		List<Part> children = new ArrayList<>();
+	}
+
+	private static final Map<String, CosmeticModel> CACHE = new HashMap<>();
+	private static final String[] FACES = {"u", "d", "n", "s", "w", "e"};
+
+	final Identifier texture;
+	final float tw, th;
+	final boolean translucentGlow, hasGlow;
+	final String attach;
+	private final List<Part> parts = new ArrayList<>();
+
+	public static CosmeticModel get(String name) {
+		if (CACHE.containsKey(name)) return CACHE.get(name);
+		CosmeticModel m = null;
+		try (InputStream in = CosmeticModel.class.getResourceAsStream("/assets/deflink/models/cosmetics/" + name + ".json")) {
+			if (in != null) m = new CosmeticModel(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
+		} catch (Exception e) {
+			DeflinkClient.LOGGER.warn("Cosmetic model " + name + " failed", e);
+		}
+		CACHE.put(name, m);
+		return m;
+	}
+
+	private CosmeticModel(JsonObject j) {
+		texture = Identifier.of(j.get("texture").getAsString());
+		tw = j.get("tw").getAsFloat();
+		th = j.get("th").getAsFloat();
+		translucentGlow = j.has("translucentGlow") && j.get("translucentGlow").getAsBoolean();
+		attach = j.has("attach") ? j.get("attach").getAsString() : "head";
+		boolean[] glow = {false};
+		for (JsonElement e : j.getAsJsonArray("parts")) parts.add(part(e.getAsJsonObject(), glow));
+		hasGlow = glow[0];
+	}
+
+	private static float[] f3(JsonArray a) { return new float[]{a.get(0).getAsFloat(), a.get(1).getAsFloat(), a.get(2).getAsFloat()}; }
+
+	private Part part(JsonObject o, boolean[] glow) {
+		Part p = new Part();
+		p.name = o.has("name") ? o.get("name").getAsString() : "";
+		p.anim = o.has("anim") ? o.get("anim").getAsString() : null;
+		p.pivot = f3(o.getAsJsonArray("pivot"));
+		p.rot = f3(o.getAsJsonArray("rot"));
+		for (JsonElement be : o.getAsJsonArray("boxes")) {
+			JsonObject b = be.getAsJsonObject();
+			Box box = new Box();
+			box.f = f3(b.getAsJsonArray("f"));
+			box.t = f3(b.getAsJsonArray("t"));
+			box.glow = b.has("glow");
+			JsonObject uv = b.getAsJsonObject("uv");
+			for (int i = 0; i < 6; i++) {
+				JsonArray a = uv.getAsJsonArray(FACES[i]);
+				box.uv[i] = new float[]{a.get(0).getAsFloat() / tw, a.get(1).getAsFloat() / th, a.get(2).getAsFloat() / tw, a.get(3).getAsFloat() / th};
+			}
+			if (box.glow) glow[0] = true;
+			p.boxes.add(box);
+		}
+		for (JsonElement qe : o.getAsJsonArray("quads")) {
+			JsonObject q = qe.getAsJsonObject();
+			Quad quad = new Quad();
+			JsonArray pts = q.getAsJsonArray("p");
+			for (int i = 0; i < 4; i++) quad.p[i] = f3(pts.get(i).getAsJsonArray());
+			JsonArray a = q.getAsJsonArray("uv");
+			quad.uv = new float[]{a.get(0).getAsFloat() / tw, a.get(1).getAsFloat() / th, a.get(2).getAsFloat() / tw, a.get(3).getAsFloat() / th};
+			quad.glow = q.has("glow");
+			if (quad.glow) glow[0] = true;
+			p.quads.add(quad);
+		}
+		for (JsonElement ce : o.getAsJsonArray("children")) p.children.add(part(ce.getAsJsonObject(), glow));
+		return p;
+	}
+
+	/** Draws the model at the current matrix (head or body space). */
+	public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, Animator anim) {
+		queue.submitCustom(matrices, RenderLayers.entityCutoutNoCull(texture), (e, vc) -> emit(e, vc, light, false, anim));
+		if (hasGlow) {
+			int full = LightmapTextureManager.MAX_LIGHT_COORDINATE;
+			queue.submitCustom(matrices, RenderLayers.entityTranslucentEmissive(texture), (e, vc) -> emit(e, vc, full, true, anim));
+		}
+	}
+
+	private void emit(MatrixStack.Entry e, VertexConsumer vc, int light, boolean glowPass, Animator anim) {
+		Matrix4f m = new Matrix4f();
+		for (Part p : parts) emitPart(p, m, e, vc, light, glowPass, anim);
+	}
+
+	private void emitPart(Part p, Matrix4f parent, MatrixStack.Entry e, VertexConsumer vc, int light, boolean glowPass, Animator anim) {
+		float rx = p.rot[0], ry = p.rot[1], rz = p.rot[2];
+		if (p.anim != null && anim != null) {
+			float[] d = anim.rot(p.name, p.anim);
+			if (d != null) { rx += d[0]; ry += d[1]; rz += d[2]; }
+		}
+		Matrix4f m = new Matrix4f(parent).translate(p.pivot[0] / 16f, p.pivot[1] / 16f, p.pivot[2] / 16f)
+				.rotateZYX((float) Math.toRadians(rz), (float) Math.toRadians(ry), (float) Math.toRadians(rx));
+		for (Box b : p.boxes) if (b.glow == glowPass) box(b, m, e, vc, light);
+		for (Quad q : p.quads) if (q.glow == glowPass) quad(q, m, e, vc, light);
+		for (Part c : p.children) emitPart(c, m, e, vc, light, glowPass, anim);
+	}
+
+	private static final Vector3f TMP = new Vector3f(), NRM = new Vector3f();
+
+	private static void vert(VertexConsumer vc, MatrixStack.Entry e, Matrix4f m, float x, float y, float z, float u, float v, int light, Vector3f n) {
+		m.transformPosition(x / 16f, y / 16f, z / 16f, TMP);
+		vc.vertex(e, TMP.x, TMP.y, TMP.z).color(0xFFFFFFFF).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(e, n.x, n.y, n.z);
+	}
+
+	private static void face(VertexConsumer vc, MatrixStack.Entry e, Matrix4f m, float[][] c, float[] uv, int light, float nx, float ny, float nz) {
+		m.transformDirection(nx, ny, nz, NRM).normalize();
+		Vector3f n = new Vector3f(NRM);
+		vert(vc, e, m, c[0][0], c[0][1], c[0][2], uv[0], uv[1], light, n);
+		vert(vc, e, m, c[1][0], c[1][1], c[1][2], uv[2], uv[1], light, n);
+		vert(vc, e, m, c[2][0], c[2][1], c[2][2], uv[2], uv[3], light, n);
+		vert(vc, e, m, c[3][0], c[3][1], c[3][2], uv[0], uv[3], light, n);
+	}
+
+	private static void box(Box b, Matrix4f m, MatrixStack.Entry e, VertexConsumer vc, int light) {
+		float x1 = b.f[0], y1 = b.f[1], z1 = b.f[2], x2 = b.t[0], y2 = b.t[1], z2 = b.t[2];
+		face(vc, e, m, new float[][]{{x1, y1, z1}, {x2, y1, z1}, {x2, y1, z2}, {x1, y1, z2}}, b.uv[0], light, 0, -1, 0);
+		face(vc, e, m, new float[][]{{x1, y2, z2}, {x2, y2, z2}, {x2, y2, z1}, {x1, y2, z1}}, b.uv[1], light, 0, 1, 0);
+		face(vc, e, m, new float[][]{{x2, y1, z1}, {x1, y1, z1}, {x1, y2, z1}, {x2, y2, z1}}, b.uv[2], light, 0, 0, -1);
+		face(vc, e, m, new float[][]{{x1, y1, z2}, {x2, y1, z2}, {x2, y2, z2}, {x1, y2, z2}}, b.uv[3], light, 0, 0, 1);
+		face(vc, e, m, new float[][]{{x1, y1, z1}, {x1, y1, z2}, {x1, y2, z2}, {x1, y2, z1}}, b.uv[4], light, -1, 0, 0);
+		face(vc, e, m, new float[][]{{x2, y1, z2}, {x2, y1, z1}, {x2, y2, z1}, {x2, y2, z2}}, b.uv[5], light, 1, 0, 0);
+	}
+
+	private static void quad(Quad q, Matrix4f m, MatrixStack.Entry e, VertexConsumer vc, int light) {
+		float[][] p = q.p;
+		// facing direction from the corners; drawn from both sides
+		float ax = p[1][0] - p[0][0], ay = p[1][1] - p[0][1], az = p[1][2] - p[0][2];
+		float bx = p[3][0] - p[0][0], by = p[3][1] - p[0][1], bz = p[3][2] - p[0][2];
+		float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+		face(vc, e, m, p, q.uv, light, nx, ny, nz);
+		face(vc, e, m, new float[][]{p[1], p[0], p[3], p[2]}, new float[]{q.uv[2], q.uv[1], q.uv[0], q.uv[3]}, light, -nx, -ny, -nz);
+	}
+}

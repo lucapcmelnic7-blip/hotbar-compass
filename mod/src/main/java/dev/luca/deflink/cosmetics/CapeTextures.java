@@ -34,8 +34,8 @@ public final class CapeTextures {
 
 	private static final Map<String, Cape> capes = new HashMap<>();
 	private static final Map<String, Long> asked = new HashMap<>();
-	private static final String[] BUILT_IN = {"copper", "night", "ember"};
-	private static final int[] BUILT_IN_MS = {100, 160, 90};
+	private static final String[] BUILT_IN = {"copper", "night", "ember", "aurora", "sakura", "ocean"};
+	private static final int[] BUILT_IN_MS = {100, 150, 80, 140, 120, 110};
 
 	static Path dir() { return Config.dataDir().resolve("capes"); }
 
