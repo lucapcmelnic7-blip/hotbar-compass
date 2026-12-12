@@ -12,6 +12,17 @@ Everyone in a team needs the same Deflink version.
 
 ## What it does
 
+The menu (J) has two halves: **Team** (everything Deflink) and **Visuals** (cosmetics, emotes, the compass,
+shield and sounds).
+
+- **Cosmetics** that every Deflink player sees: angel, demon, dragon and butterfly wings, backpack, quiver,
+  halo, crown, top/witch/cowboy hats, beanie, santa hat, sunglasses, mask, capes (3 built in, or your own
+  PNG/GIF, animated too), particle auras and trails. Wardrobe with a live, turnable preview of you.
+  Shared through the free public relays (retained messages), so no server is needed.
+  `/deflink hidecosmetics NAME` hides someone's; "Only teammates'" shows just your team's
+- **Emotes**: wave, clap, dance, cheer, point, salute, facepalm, think (`/deflink emote NAME`)
+- **Who's talking**: a Discord-style list with heads that light up
+
 - **Setup wizard** on first open (join or create, a PvP / Survival / Minimal look, the keys)
 - **Team chat** and private messages, with history saved on the host's PC; `@name` mentions, typing indicator
 - **Live teammate info**: health, armor, effects, totem/cart/pearl counters, inventory, position and server,

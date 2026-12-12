@@ -204,13 +204,13 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
 
 	private static void face(MatrixStack m, OrderedRenderCommandQueue q, String type, int light) {
 		if (type.equals("sunglasses")) {
-			q.submitCustom(m, RenderLayers.entityCutoutNoCull(GLASSES), (e, vc) -> Geo.planeXY(e, vc, -4.05f, -6.5f, 4.05f, -2.5f, -4.08f, 0xFFFFFFFF, light, false));
+			q.submitCustom(m, RenderLayers.entityCutoutNoCull(GLASSES), (e, vc) -> Geo.planeXY(e, vc, -4.05f, -5.75f, 4.05f, -1.75f, -4.08f, 0xFFFFFFFF, light, false));
 			q.submitCustom(m, RenderLayers.entityCutoutNoCull(GRAIN), (e, vc) -> {
-				Geo.box(e, vc, -4.3f, -5.1f, -4.1f, -4.02f, -4.7f, 0.5f, 0xFF141418, light);
-				Geo.box(e, vc, 4.02f, -5.1f, -4.1f, 4.3f, -4.7f, 0.5f, 0xFF141418, light);
+				Geo.box(e, vc, -4.3f, -4.35f, -4.1f, -4.02f, -3.95f, 0.5f, 0xFF141418, light);
+				Geo.box(e, vc, 4.02f, -4.35f, -4.1f, 4.3f, -3.95f, 0.5f, 0xFF141418, light);
 			});
 		} else if (type.equals("mask")) {
-			q.submitCustom(m, RenderLayers.entityCutoutNoCull(MASK), (e, vc) -> Geo.planeXY(e, vc, -4.1f, -6, 4.1f, 0.2f, -4.1f, 0xFFFFFFFF, light, false));
+			q.submitCustom(m, RenderLayers.entityCutoutNoCull(MASK), (e, vc) -> Geo.planeXY(e, vc, -4.1f, -5, 4.1f, 0.2f, -4.1f, 0xFFFFFFFF, light, false));
 		}
 	}
 }
