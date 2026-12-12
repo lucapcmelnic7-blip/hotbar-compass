@@ -1395,7 +1395,7 @@ public class DeflinkScreen extends Screen {
 		}
 		if (!dragging && System.currentTimeMillis() - lastDrag > 2500) spin += 0.4f;
 		try {
-			var st = net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(client.player);
+			var st = dev.luca.deflink.mixin.InventoryScreenInvoker.deflink$renderState(client.player);
 			if (st instanceof net.minecraft.client.render.entity.state.LivingEntityRenderState l) {
 				l.bodyYaw = spin;
 				l.relativeHeadYaw = 0;
