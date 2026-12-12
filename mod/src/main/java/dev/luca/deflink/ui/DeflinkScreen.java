@@ -448,7 +448,9 @@ public class DeflinkScreen extends Screen {
 		if (c.kind.equals("request")) return h + 26;
 		if (c.kind.equals("chunk")) return h + 82;
 		if (c.kind.equals("invite")) return h + 12;
-		return h + lines(c, w).size() * 10;
+		String link = dev.luca.deflink.team.LinkPreview.find(c.text);
+		int card = link != null && !dev.luca.deflink.team.LinkPreview.failed(link) ? 50 : 0;
+		return h + lines(c, w).size() * 10 + card;
 	}
 
 	private void drawMessage(DrawContext ctx, TeamStore.ChatMsg c, int x, int y, int w, SimpleDateFormat fmt, int mouseX, int mouseY) {
@@ -514,8 +516,50 @@ public class DeflinkScreen extends Screen {
 					ctx.drawText(textRenderer, line, x + 14, by, TXT, false);
 					by += 10;
 				}
+				String link = dev.luca.deflink.team.LinkPreview.find(c.text);
+				if (link != null && !dev.luca.deflink.team.LinkPreview.failed(link)) linkCard(ctx, link, x + 14, by + 2, Math.min(230, w - 14), mouseX, mouseY);
 			}
 		}
+	}
+
+	/** A YouTube / Spotify card: picture, title, channel, and Open. */
+	private void linkCard(DrawContext ctx, String url, int x, int y, int w, int mouseX, int mouseY) {
+		var info = dev.luca.deflink.team.LinkPreview.get(url);
+		int h = 44;
+		boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+		ctx.fill(x, y, x + w, y + h, hover ? 0xFF2C2C34 : 0xFF232329);
+		boolean yt = info == null ? url.contains("you") : info.youtube();
+		int brand = yt ? 0xFFFF3030 : 0xFF1ED760;
+		ctx.fill(x, y, x + 2, y + h, brand);
+		int tx = x + 6;
+		if (info == null) {
+			int dots = (int) (System.currentTimeMillis() / 300 % 4);
+			ctx.drawText(textRenderer, "Loading" + ".".repeat(dots), x + 8, y + 18, DIM, false);
+			return;
+		}
+		if (info.thumb() != null) {
+			int th = 36, tw = yt ? 64 : 36;
+			// crop to fit the box without stretching
+			float srcAspect = info.w() / (float) info.h(), boxAspect = tw / (float) th;
+			int sw = info.w(), sh = info.h(), sx = 0, sy = 0;
+			if (srcAspect > boxAspect) { sw = Math.round(info.h() * boxAspect); sx = (info.w() - sw) / 2; }
+			else { sh = Math.round(info.w() / boxAspect); sy = (info.h() - sh) / 2; }
+			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, info.thumb(), x + 6, y + 4, sx, sy, tw, th, sw, sh, info.w(), info.h());
+			if (yt) {
+				// play badge
+				int cx = x + 6 + tw / 2, cy = y + 4 + th / 2;
+				ctx.fill(cx - 8, cy - 6, cx + 8, cy + 6, 0xE0FF2020);
+				ctx.drawText(textRenderer, "▶", cx - 3, cy - 4, 0xFFFFFFFF, false);
+			}
+			tx = x + 6 + tw + 6;
+		}
+		int tw2 = x + w - tx - 4;
+		List<OrderedText> tl = textRenderer.wrapLines(Text.literal(info.title()), tw2);
+		for (int i = 0; i < Math.min(2, tl.size()); i++) ctx.drawText(textRenderer, tl.get(i), tx, y + 4 + i * 10, TXT, false);
+		ctx.drawText(textRenderer, textRenderer.trimToWidth((yt ? "YouTube · " : "Spotify · ") + info.author(), tw2), tx, y + 25, brand, false);
+		String open = hover ? "Click to open" : "";
+		ctx.drawText(textRenderer, open, tx, y + 35, DIM, false);
+		areas.add(new Area(x, y, w, h, () -> Util.getOperatingSystem().open(url)));
 	}
 
 	private TeamStore.Request findRequest(String id) {
@@ -1275,6 +1319,30 @@ public class DeflinkScreen extends Screen {
 
 	private static final java.util.EnumSet<Page> VISUAL_PAGES = java.util.EnumSet.of(Page.COMPASS, Page.SHIELD, Page.SOUNDS);
 	private static Page teamPage = Page.FRAMES, visualPage = Page.COMPASS;
+	private int settingsIntroY;
+
+	private static net.minecraft.item.Item pageIcon(Page p) {
+		return switch (p) {
+			case FRAMES -> Items.PLAYER_HEAD; case ABOVE -> Items.NAME_TAG; case HUD -> Items.ITEM_FRAME; case COMPASS -> Items.COMPASS;
+			case MARKS -> Items.TARGET; case WHEEL -> Items.CLOCK; case SHIELD -> Items.SHIELD; case SOUNDS -> Items.NOTE_BLOCK;
+			case PRIVACY -> Items.ENDER_EYE; case KEYS -> Items.TRIPWIRE_HOOK;
+		};
+	}
+
+	private static String pageIntro(Page p) {
+		return switch (p) {
+			case FRAMES -> "Small cards with your teammates' health, armor and items.";
+			case ABOVE -> "What shows above teammates' heads in the world.";
+			case HUD -> "Move and size everything Deflink draws on screen.";
+			case COMPASS -> "The compass next to your hotbar and what it shows.";
+			case MARKS -> "Pings and marks you place for the team.";
+			case WHEEL -> "Quick messages you send from the wheel.";
+			case SHIELD -> "How your shield looks and its cooldown bar.";
+			case SOUNDS -> "Sounds for pings, messages and alerts.";
+			case PRIVACY -> "What your team can see about you.";
+			case KEYS -> "Change any Deflink key. Click one, then press the new key. Esc clears it.";
+		};
+	}
 
 	private void initSettings(int top) {
 		keyRows.clear();
@@ -1288,10 +1356,11 @@ public class DeflinkScreen extends Screen {
 			Page p = all[i];
 			if (visuals != VISUAL_PAGES.contains(p)) continue;
 			ButtonWidget b = addDrawableChild(DButton.make(Text.literal(allNames[i]), x -> { page = p; reopen(); })
-					.dimensions(px + 8, top + row * 21, 96, 19).build());
+					.icon(new ItemStack(pageIcon(p))).dimensions(px + 8, top + row * 21, 96, 19).build());
 			b.active = p != page;
 			row++;
 		}
+		settingsIntroY = top + row * 21 + 6;
 		Config c = cfg();
 		int x = px + 112, w = pw - 120, h2 = (w - 4) / 2, x2 = x + h2 + 4, y = top;
 		switch (page) {
@@ -1543,6 +1612,16 @@ public class DeflinkScreen extends Screen {
 	private void renderSettings(DrawContext ctx) {
 		Config c = cfg();
 		int x = px + 112, top = py + 32;
+		{
+			// a short intro for the page, under the page list
+			int iy = settingsIntroY;
+			ctx.fill(px + 8, iy - 3, px + 104, iy - 2, 0x22FFFFFF);
+			for (OrderedText line : textRenderer.wrapLines(Text.literal(pageIntro(page)), 94)) {
+				if (iy > py + ph - 12) break;
+				ctx.drawText(textRenderer, line, px + 9, iy, DIM, false);
+				iy += 10;
+			}
+		}
 		switch (page) {
 			case WHEEL -> ctx.drawText(textRenderer, "Quick messages (hold V, release to send):", x, top, MUT, false);
 			case SHIELD -> {
@@ -1634,21 +1713,49 @@ public class DeflinkScreen extends Screen {
 	}
 
 	private static boolean wardSets = false;
+
+	static net.minecraft.item.Item slotIcon(Catalog.Slot s) {
+		return switch (s) {
+			case WINGS -> Items.ELYTRA; case BACK -> Items.BUNDLE; case TAIL -> Items.STRING; case HEAD -> Items.GOLDEN_HELMET;
+			case HALO -> Items.GLOWSTONE_DUST; case FACE -> Items.CARVED_PUMPKIN; case CAPE -> Items.WHITE_BANNER;
+			case AURA -> Items.BLAZE_POWDER; case TRAIL -> Items.FIREWORK_ROCKET; case KILL -> Items.NETHERITE_SWORD;
+		};
+	}
+
+	static String slotIntro(Catalog.Slot s) {
+		return switch (s) {
+			case WINGS -> "Animated wings on your back. They flap when you fly or glide.";
+			case BACK -> "Things you carry on your back: bags, a jetpack, a guitar, a sword.";
+			case TAIL -> "A tail that sways as you walk.";
+			case HEAD -> "Hats, horns, ears and helmets.";
+			case HALO -> "A glowing ring or crown floating above your head.";
+			case FACE -> "Glasses, masks and other face items.";
+			case CAPE -> "Capes, including your own picture or GIF.";
+			case AURA -> "Particles that float around you.";
+			case TRAIL -> "Particles left behind where you walk.";
+			case KILL -> "Plays where something you killed died. Others with Deflink see it.";
+		};
+	}
 	private TextFieldWidget setName;
 
 	private void initWardrobe(int top) {
 		int x0 = px + 158, w = pw - 166;
 		Catalog.Slot[] slots = Catalog.Slot.values();
-		int cw = (w - 10) / 6;
-		for (int i = 0; i <= slots.length; i++) {
-			int bx = x0 + (i % 6) * (cw + 2), by = top + (i / 6) * 20;
+		// one row of icon buttons; the chosen category's name and a short intro sit under it
+		int n = slots.length + 1, cw = (w - 2 * (n - 1)) / n;
+		for (int i = 0; i < n; i++) {
+			int bx = x0 + i * (cw + 2);
 			if (i == slots.length) {
-				ButtonWidget b = button(bx, by, cw, "Sets", () -> { wardSets = true; reopen(); });
+				ButtonWidget b = addDrawableChild(DButton.make(Text.literal(""), x -> { wardSets = true; reopen(); })
+						.icon(new ItemStack(Items.ARMOR_STAND)).tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal("Sets")))
+						.dimensions(bx, top, cw, 20).build());
 				b.active = !wardSets;
 				break;
 			}
 			Catalog.Slot sl = slots[i];
-			ButtonWidget b = button(bx, by, cw, sl.label, () -> { wardSlot = sl; wardSets = false; reopen(); });
+			ButtonWidget b = addDrawableChild(DButton.make(Text.literal(""), x -> { wardSlot = sl; wardSets = false; reopen(); })
+					.icon(new ItemStack(slotIcon(sl))).tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal(sl.label)))
+					.dimensions(bx, top, cw, 20).build());
 			b.active = wardSets || sl != wardSlot;
 		}
 		if (wardSets) { initSets(top + 44, x0, w); return; }
@@ -1715,6 +1822,15 @@ public class DeflinkScreen extends Screen {
 
 	private void renderWardrobe(DrawContext ctx, int mouseX, int mouseY) {
 		preview(ctx);
+		{
+			// category name + a short intro under the icon row
+			int hx = px + 158, hw = pw - 166, hy = py + 32 + 23;
+			String name = wardSets ? "Sets" : wardSlot.label;
+			String intro = wardSets ? "Save everything you're wearing as a set, wear it in one click." : slotIntro(wardSlot);
+			ctx.drawText(textRenderer, name, hx, hy, ACC, true);
+			ctx.drawText(textRenderer, textRenderer.trimToWidth(intro, hw - textRenderer.getWidth(name) - 8), hx + textRenderer.getWidth(name) + 6, hy, MUT, false);
+			ctx.fill(hx, hy + 11, hx + hw, hy + 12, 0x22FFFFFF);
+		}
 		if (wardSets) {
 			int x0 = px + 158;
 			if (cfg().outfits.isEmpty()) ctx.drawText(textRenderer, "No sets yet: put things on, name it, Save.", x0, py + 104, MUT, false);
@@ -1770,19 +1886,19 @@ public class DeflinkScreen extends Screen {
 	private static int wheelSlot = -1;
 
 	private void initEmotes(int top) {
-		int x0 = px + 158, w = pw - 166, bw = (w - 4) / 3;
+		int cols = 4, x0 = px + 158, w = pw - 166, bw = (w - 2 * (cols - 1)) / cols;
 		iconSpots.clear();
 		Config c = cfg();
+		top += 14; // room for the intro line
 		for (int i = 0; i < Catalog.EMOTES.length; i++) {
 			Catalog.Emote e = Catalog.EMOTES[i];
-			int bx = x0 + (i % 3) * (bw + 2), by = top + (i / 3) * 21;
-			button(bx, by, bw, "   " + e.name(), () -> {
+			int bx = x0 + (i % cols) * (bw + 2), by = top + (i / cols) * 19;
+			ibutton(bx, by, bw, 18, e.icon(), e.name(), () -> {
 				if (wheelSlot >= 0) { c.emoteWheel.set(wheelSlot, e.id()); wheelSlot = -1; Config.save(); reopen(); }
 				else Cosmetics.playEmote(e.id());
 			});
-			iconSpots.add(new Object[]{new ItemStack(e.icon()), bx + 3, by + 2, false});
 		}
-		int y = top + ((Catalog.EMOTES.length + 2) / 3) * 21 + 6;
+		int y = top + ((Catalog.EMOTES.length + cols - 1) / cols) * 19 + 4;
 		int sw = (w - 6) / 4;
 		emoteWheelY = y;
 		for (int i = 0; i < 8; i++) {
@@ -1799,6 +1915,8 @@ public class DeflinkScreen extends Screen {
 		preview(ctx);
 		for (Object[] o : iconSpots) ctx.drawItem((ItemStack) o[0], (Integer) o[1], (Integer) o[2]);
 		int x0 = px + 158;
+		ctx.drawText(textRenderer, "Emotes", x0, py + 33, ACC, true);
+		ctx.drawText(textRenderer, textRenderer.trimToWidth("Click to play. Moving stops looping ones. Everyone with Deflink sees them.", pw - 166 - 46), x0 + 44, py + 33, MUT, false);
 		ctx.drawText(textRenderer, wheelSlot >= 0 ? "Now click an emote for slot " + (wheelSlot + 1) : "Emote wheel (hold Y) - click a slot to change it:", x0, emoteWheelY, wheelSlot >= 0 ? ACC : MUT, false);
 		ctx.drawText(textRenderer, "Everyone with Deflink sees your emotes. Dances last until you move.", x0, py + ph - 18, DIM, false);
 	}
@@ -1840,9 +1958,14 @@ public class DeflinkScreen extends Screen {
 		mat.translate(width / 2f, height / 2f);
 		mat.scale(sc, sc);
 		mat.translate(-width / 2f, -height / 2f);
-		// solid dark panel
+		// soft shadow around the panel and the tab strip
+		for (int i = 1; i <= 6; i++) {
+			int a = (int) (40 * (1 - i / 7f)) << 24;
+			ctx.fill(px - i, py - TAB_ROW - i, px + pw + i, py + ph + i, a);
+		}
+		// dark panel with a gentle top-to-bottom shade
 		ctx.fill(px, py, px + pw, py + ph, 0xFF000000);
-		ctx.fill(px + 1, py + 1, px + pw - 1, py + ph - 1, 0xFF1C1C1F);
+		ctx.fillGradient(px + 1, py + 1, px + pw - 1, py + ph - 1, 0xFF222227, 0xFF18181B);
 		// header band: real deepslate tiles, darkened, with a cut-copper trim underneath
 		ctx.enableScissor(px + 1, py + 1, px + pw - 1, py + 29);
 		for (int tx = px + 1; tx < px + pw - 1; tx += 16) {
@@ -1854,6 +1977,17 @@ public class DeflinkScreen extends Screen {
 		ctx.fill(px + 1, py + 1, px + pw - 1, py + 27, 0xB4101012);
 		ctx.fill(px + 1, py + 29, px + pw - 1, py + 30, 0xFF0E0E10);
 		ctx.fill(px + 1, py + 1, px + pw - 1, py + 2, 0x30FFFFFF);
+		{
+			// a slow shine travelling along the copper trim
+			long now = System.currentTimeMillis();
+			int sx = px + (int) ((now / 6) % (pw + 120)) - 60;
+			for (int i = -30; i <= 30; i += 2) {
+				int xx = sx + i;
+				if (xx < px + 1 || xx >= px + pw - 2) continue;
+				int a = (int) (110 * (1 - Math.abs(i) / 30f));
+				ctx.fill(xx, py + 27, xx + 2, py + 29, (a << 24) | 0xFFE0C0);
+			}
+		}
 		ctx.fill(px + 1, py + ph - 2, px + pw - 1, py + ph - 1, 0xFF0E0E10);
 		ctx.drawText(textRenderer, "Deflink", px + 10, py + 10, ACC, true);
 		section(ctx, px + 52, "Team", !visuals, mouseX, mouseY);
@@ -1882,7 +2016,11 @@ public class DeflinkScreen extends Screen {
 	@Override
 	public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
 		if (client.world == null) super.renderBackground(ctx, mouseX, mouseY, delta);
-		else ctx.fill(0, 0, width, height, 0x80000000);
+		else {
+			// darker at the edges, lighter in the middle
+			ctx.fillGradient(0, 0, width, height / 2, 0xA0000000, 0x60000000);
+			ctx.fillGradient(0, height / 2, width, height, 0x60000000, 0xA0000000);
+		}
 	}
 
 	@Override
@@ -1998,6 +2136,10 @@ public class DeflinkScreen extends Screen {
 
 	private static String pretty(Enum<?> e) {
 		return cap(e.name().replace('_', ' '));
+	}
+
+	private ButtonWidget ibutton(int x, int y, int w, int h, net.minecraft.item.Item icon, String label, Runnable action) {
+		return addDrawableChild(DButton.make(Text.literal(label), b -> action.run()).icon(new ItemStack(icon)).dimensions(x, y, w, h).build());
 	}
 
 	private ButtonWidget button(int x, int y, int w, String label, Runnable action) {

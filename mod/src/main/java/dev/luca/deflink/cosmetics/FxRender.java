@@ -42,6 +42,7 @@ public final class FxRender {
 	public static void render(WorldRenderContext ctx) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.world == null) { synchronized (FX) { FX.clear(); } return; }
+		if (dev.luca.deflink.config.Config.get().panicHidden) return;
 		MatrixStack m = ctx.matrices();
 		VertexConsumerProvider vcp = ctx.consumers();
 		if (m == null || vcp == null) return;

@@ -225,6 +225,13 @@ public final class Cosmetics {
 		start();
 		long now = System.currentTimeMillis();
 		if (mc.player.hurtTime > 0) combat();
+		// walking, jumping or sneaking stops your emote (after a short moment so the key that started it doesn't)
+		Object[] mineNow = emoteOf(mc.player.getUuid());
+		if (mineNow != null && (Long) mineNow[1] > 400 && mc.currentScreen == null) {
+			var o = mc.options;
+			if (o.forwardKey.isPressed() || o.backKey.isPressed() || o.leftKey.isPressed() || o.rightKey.isPressed()
+					|| o.jumpKey.isPressed() || o.sneakKey.isPressed() || o.attackKey.isPressed()) playEmote("");
+		}
 		if (cameraChanged && emoteOf(mc.player.getUuid()) == null) {
 			cameraChanged = false;
 			if (mc.options.getPerspective() == net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT)

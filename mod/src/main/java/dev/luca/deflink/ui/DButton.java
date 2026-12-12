@@ -41,35 +41,70 @@ public class DButton extends ButtonWidget {
 		}
 	}
 
+	private float hoverAnim, pressAnim;
+	private long lastFrame;
+
+	@Override
+	public void onPress(net.minecraft.client.input.AbstractInput input) {
+		pressAnim = 1f;
+		super.onPress(input);
+	}
+
+	private static int mix(int a, int b, float t) {
+		t = Math.max(0, Math.min(1, t));
+		int aa = (a >>> 24), ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+		int ba = (b >>> 24), br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+		return (Math.round(aa + (ba - aa) * t) << 24) | (Math.round(ar + (br - ar) * t) << 16) | (Math.round(ag + (bg - ag) * t) << 8) | Math.round(ab + (bb - ab) * t);
+	}
+
 	@Override
 	protected void drawIcon(DrawContext ctx, int mouseX, int mouseY, float delta) {
 		int x = getX(), y = getY(), w = getWidth(), h = getHeight();
 		boolean hover = isHovered() && active;
 		boolean selected = !active;
-		// body (drawn over Minecraft's own button)
-		ctx.fill(x, y, x + w, y + h, 0xFF0B0B0D);
-		int body = selected ? 0xFF3A2A20 : hover ? 0xFF3A3A44 : 0xFF2A2A31;
-		ctx.fill(x + 1, y + 1, x + w - 1, y + h - 1, body);
-		ctx.fill(x + 1, y + 1, x + w - 1, y + 2, selected ? 0x40FFC090 : hover ? 0x40FFFFFF : 0x26FFFFFF);
-		ctx.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, selected ? 0xFFE89868 : 0x40000000);
-		if (hover) ctx.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, 0x80E89868);
+		// smooth hover / press animation
+		long now = System.currentTimeMillis();
+		float dt = lastFrame == 0 ? 0 : Math.min(0.1f, (now - lastFrame) / 1000f);
+		lastFrame = now;
+		hoverAnim += ((hover ? 1 : 0) - hoverAnim) * Math.min(1, dt * 14);
+		pressAnim = Math.max(0, pressAnim - dt * 5);
+		float hv = hoverAnim;
+		// body with rounded corners and a soft vertical gradient
+		int top = selected ? 0xFF4A3426 : mix(0xFF34343C, 0xFF464652, hv);
+		int bot = selected ? 0xFF2E2019 : mix(0xFF24242A, 0xFF30303A, hv);
+		ctx.fill(x + 1, y, x + w - 1, y + h, 0xFF09090B);
+		ctx.fill(x, y + 1, x + w, y + h - 1, 0xFF09090B);
+		ctx.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, top, bot);
+		// top light and bottom accent
+		ctx.fill(x + 2, y + 1, x + w - 2, y + 2, selected ? 0x50FFC090 : mix(0x22FFFFFF, 0x48FFFFFF, hv));
+		if (selected) ctx.fill(x + 2, y + h - 2, x + w - 2, y + h - 1, 0xFFE89868);
+		else if (hv > 0.02f) {
+			// the copper line grows out from the middle on hover
+			int half = Math.round((w - 4) / 2f * hv);
+			ctx.fill(x + w / 2 - half, y + h - 2, x + w / 2 + half, y + h - 1, 0xE0E89868);
+		}
+		if (pressAnim > 0) ctx.fill(x + 1, y + 1, x + w - 1, y + h - 1, ((int) (pressAnim * 70) << 24) | 0xFFD0A0);
+		if (!active && !selected) ctx.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0x60000000);
 
 		TextRenderer tr = MinecraftClient.getInstance().textRenderer;
 		String s = getMessage().getString();
 		int tx = x + w / 2, ty = y + (h - 8) / 2;
-		int col = selected ? 0xFFFFE2CC : hover ? 0xFFFFFFFF : 0xFFDCDDE2;
+		int col = selected ? 0xFFFFE2CC : mix(0xFFDCDDE2, 0xFFFFFFFF, hv);
 		int iconW = 0;
 		if (!icon.isEmpty()) {
-			iconW = 12;
 			var m = ctx.getMatrices();
-			m.pushMatrix();
 			float sc = Math.min(1f, (h - 4) / 16f);
-			int textW = tr.getWidth(s);
-			int ix = tx - (textW + iconW) / 2;
-			m.translate(ix, y + (h - 16 * sc) / 2f);
+			iconW = s.isEmpty() ? 0 : Math.round(16 * sc) + 3;
+			int textW = s.isEmpty() ? 0 : tr.getWidth(s);
+			int iw = Math.round(16 * sc);
+			int ix = s.isEmpty() ? x + (w - iw) / 2 : tx - (textW + iconW) / 2;
+			float bob = hv * -1f;
+			m.pushMatrix();
+			m.translate(ix, y + (h - 16 * sc) / 2f + bob);
 			m.scale(sc, sc);
 			ctx.drawItem(icon, 0, 0);
 			m.popMatrix();
+			if (s.isEmpty()) return;
 			tx += iconW / 2;
 		}
 		// ON / OFF in colour
@@ -80,7 +115,9 @@ public class DButton extends ButtonWidget {
 			int lw = tr.getWidth(label), sw = tr.getWidth(state);
 			int sx = tx - (lw + sw) / 2;
 			ctx.drawText(tr, label, sx, ty, col, false);
-			ctx.drawText(tr, state, sx + lw, ty, on ? 0xFF7CE07C : 0xFF8A8C92, false);
+			// a little pill behind the state
+			ctx.fill(sx + lw - 2, ty - 2, sx + lw + sw + 2, ty + 9, on ? 0x5040C060 : 0x40000000);
+			ctx.drawText(tr, state, sx + lw, ty, on ? 0xFF8CF08C : 0xFF8A8C92, false);
 			return;
 		}
 		String t = tr.getWidth(s) > w - 6 - iconW ? tr.trimToWidth(s, w - 10 - iconW) + "…" : s;
