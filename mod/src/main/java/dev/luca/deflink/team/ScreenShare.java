@@ -256,8 +256,11 @@ public final class ScreenShare {
 			texture = new NativeImageBackedTexture(() -> "deflink screen share", img);
 			mc.getTextureManager().registerTexture(FRAME_ID, texture);
 		} else {
+			NativeImage old = texture.getImage();
 			texture.setImage(img);
 			texture.upload();
+			// free the previous frame (closing twice is harmless if the game already did)
+			if (old != null && old != img) old.close();
 		}
 	}
 

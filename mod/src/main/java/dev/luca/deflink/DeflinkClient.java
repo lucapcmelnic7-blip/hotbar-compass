@@ -55,6 +55,9 @@ public class DeflinkClient implements ClientModInitializer {
 		talkKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.talk", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, cat));
 		panicKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.panic", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		shotKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.screenshot", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
+		KeyBinding.Category visualsCat = KeyBinding.Category.create(Identifier.of(MOD_ID, "visuals"));
+		emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.emotes", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, visualsCat));
+		wardrobeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.wardrobe", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, visualsCat));
 
 		CompassHud compass = new CompassHud();
 		// every part is wrapped so a Deflink bug can never crash the game
@@ -144,6 +147,8 @@ public class DeflinkClient implements ClientModInitializer {
 			pendingScreen = null;
 			mc.setScreen(s);
 		}
+		while (emoteKey.wasPressed()) if (mc.currentScreen == null) mc.setScreen(DeflinkScreen.open(true, DeflinkScreen.Tab.EMOTES));
+		while (wardrobeKey.wasPressed()) if (mc.currentScreen == null) mc.setScreen(DeflinkScreen.open(true, DeflinkScreen.Tab.WARDROBE));
 		while (openKey.wasPressed()) {
 			if (mc.currentScreen != null) continue;
 			Config cfg = Config.get();
@@ -189,6 +194,8 @@ public class DeflinkClient implements ClientModInitializer {
 			}
 		}
 	}
+
+	public static KeyBinding emoteKey, wardrobeKey;
 
 	private static net.minecraft.client.gui.screen.Screen pendingScreen;
 

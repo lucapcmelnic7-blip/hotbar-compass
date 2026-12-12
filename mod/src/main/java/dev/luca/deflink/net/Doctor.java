@@ -40,7 +40,8 @@ public final class Doctor {
 		Check relays = add("Free relays");
 		Check login = add("Minecraft login");
 		Check team = add("Your team");
-		Thread t = new Thread(() -> run(net, relays, login, team), "Deflink fix-it");
+		Check cos = add("Cosmetics");
+		Thread t = new Thread(() -> { run(net, relays, login, team); cosmetics(cos); }, "Deflink fix-it");
 		t.setDaemon(true);
 		t.start();
 	}
@@ -138,6 +139,12 @@ public final class Doctor {
 			for (Check c : checks) if (c.state == State.CHECKING) c.set(State.SKIP, "Skipped", null);
 			done = true;
 		}
+	}
+
+	private void cosmetics(Check c) {
+		int n = CosmeticNet.connected();
+		if (n > 0) c.set(State.OK, "Sharing (" + n + " relays)", null);
+		else c.set(State.WARN, "Not connected", "Others can't see your cosmetics right now. It retries by itself.");
 	}
 
 	private static boolean tcp(String host, int port) {

@@ -60,6 +60,15 @@ public class DeflinkScreen extends Screen {
 	/** The two halves of the menu: everything team (Deflink) and everything visual (compass, cosmetics). */
 	private static boolean visuals = false;
 	private static Tab teamTab = Tab.CHATS, visualTab = Tab.WARDROBE;
+
+	/** Open the menu on a given section and tab (e.g. the emotes key). */
+	public static DeflinkScreen open(boolean visualsSection, Tab t) {
+		visuals = visualsSection;
+		if (visualsSection) visualTab = t; else teamTab = t;
+		DeflinkScreen s = new DeflinkScreen();
+		tab = t;
+		return s;
+	}
 	public enum Page { FRAMES, ABOVE, HUD, COMPASS, MARKS, WHEEL, SHIELD, SOUNDS, PRIVACY, KEYS }
 
 	private static Tab tab = Tab.CHATS;

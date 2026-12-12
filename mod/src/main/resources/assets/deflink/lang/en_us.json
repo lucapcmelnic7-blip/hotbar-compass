@@ -1,10 +1,13 @@
 {
-	"key.category.deflink.main": "Deflink",
-	"key.deflink.open": "Open Deflink",
-	"key.deflink.wheel": "Chat wheel (hold)",
-	"key.deflink.ping": "Ping (tap) / ping wheel (hold)",
-	"key.deflink.talk": "Talk to team (hold)",
-	"key.deflink.panic": "Hide everything",
-	"key.deflink.screenshot": "Share screenshot",
-	"key.deflink.compass": "Compass settings"
+  "key.category.deflink.main": "Deflink: Team",
+  "key.deflink.open": "Open Deflink",
+  "key.deflink.wheel": "Chat wheel (hold)",
+  "key.deflink.ping": "Ping (tap) / ping wheel (hold)",
+  "key.deflink.talk": "Talk to team (hold)",
+  "key.deflink.panic": "Hide everything",
+  "key.deflink.screenshot": "Share screenshot",
+  "key.deflink.compass": "Compass settings",
+  "key.category.deflink.visuals": "Deflink: Visuals",
+  "key.deflink.emotes": "Emotes",
+  "key.deflink.wardrobe": "Wardrobe (cosmetics)"
 }
