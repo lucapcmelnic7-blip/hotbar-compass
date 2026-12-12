@@ -6,7 +6,9 @@
 	"client": [
 		"HeldItemRendererInvoker",
 		"HeldItemRendererMixin",
-		"SoundManagerMixin"
+		"SoundManagerMixin",
+		"PlayerEntityRendererMixin",
+		"BipedEntityModelMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

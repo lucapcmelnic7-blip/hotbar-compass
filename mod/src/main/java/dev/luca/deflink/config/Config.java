@@ -137,6 +137,17 @@ public class Config {
 	public boolean shareStash = true;
 	/** Share my Litematica placements with the team (and show theirs). */
 	public boolean shareLitematica = true;
+	/** Cosmetics I wear: slot name -> id. */
+	public Map<String, String> cosmetics = new java.util.LinkedHashMap<>();
+	/** My own cape picture (hash), frames and ms per frame (GIFs). */
+	public String capeHash = "";
+	public int capeFrames = 1, capeMs = 100;
+	public long cosmeticsTime = 0;
+	/** See other players' cosmetics; only teammates'; players whose cosmetics I hid. */
+	public boolean showCosmetics = true, cosmeticsTeamOnly = false;
+	public List<String> hideCosmeticsOf = new ArrayList<>();
+	/** Discord-style list of who's talking. */
+	public boolean voiceList = true;
 	/** Show team waypoints in the world and the kill feed. */
 	public boolean showWaypoints = true, killFeed = true;
 	/** Chess: minutes per side for new games. */
@@ -259,6 +270,11 @@ public class Config {
 		if (backupAddresses == null) backupAddresses = new ArrayList<>();
 		if (hideFrom == null) hideFrom = new LinkedHashMap<>();
 		if (wheel == null || wheel.size() != 8) wheel = d.wheel;
+		if (cosmetics == null) cosmetics = new LinkedHashMap<>();
+		if (capeHash == null || !capeHash.matches("[0-9a-f]{24}|")) capeHash = "";
+		capeFrames = Math.max(1, Math.min(32, capeFrames));
+		capeMs = Math.max(30, Math.min(1000, capeMs));
+		if (hideCosmeticsOf == null) hideCosmeticsOf = new ArrayList<>();
 		if (framesPos == null) framesPos = d.framesPos;
 		if (toastPos == null) toastPos = d.toastPos;
 		if (pingListPos == null) pingListPos = d.pingListPos;

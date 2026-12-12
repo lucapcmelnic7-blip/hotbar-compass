@@ -81,7 +81,18 @@ public class DeflinkClient implements ClientModInitializer {
 			if (overlay) return message;
 			try { return JoinLinks.decorate(message, ""); } catch (Exception e) { return message; }
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> Safe.run("leave", dev.luca.deflink.team.LitematicaShare::clear));
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> Safe.run("leave", () -> {
+			dev.luca.deflink.team.LitematicaShare.clear();
+			dev.luca.deflink.cosmetics.Cosmetics.clearOthers();
+		}));
+		// cosmetics on players
+		net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
+			if (renderer instanceof net.minecraft.client.render.entity.PlayerEntityRenderer pr) {
+				@SuppressWarnings("unchecked")
+				var ctx = (net.minecraft.client.render.entity.feature.FeatureRendererContext<net.minecraft.client.render.entity.state.PlayerEntityRenderState, net.minecraft.client.render.entity.model.PlayerEntityModel>) (Object) pr;
+				helper.register(new dev.luca.deflink.cosmetics.CosmeticsFeature(ctx));
+			}
+		});
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> Safe.run("join", () -> {
 			TeamClient.get().retryNow(); // a world join often means the network is back
 			Config cfg = Config.get();
@@ -119,6 +130,7 @@ public class DeflinkClient implements ClientModInitializer {
 		Safe.run("screen share", dev.luca.deflink.team.ScreenShare::tick);
 		Safe.run("stash", () -> dev.luca.deflink.team.StashTracker.tick(mc));
 		Safe.run("litematica", () -> dev.luca.deflink.team.LitematicaShare.tick(mc));
+		Safe.run("cosmetics", () -> dev.luca.deflink.cosmetics.Cosmetics.tick(mc));
 		Safe.run("remote control", () -> dev.luca.deflink.team.RemoteControl.tick(mc));
 		Safe.run("keys", () -> keys(mc));
 	}

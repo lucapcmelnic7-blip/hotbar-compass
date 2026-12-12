@@ -1,0 +1,75 @@
+package dev.luca.deflink.cosmetics;
+
+import net.minecraft.item.Item;
+import net.minecraft.item.Items;
+
+/** Every cosmetic there is, by slot. The ids are what gets sent to other players. */
+public final class Catalog {
+	private Catalog() {}
+
+	public enum Slot {
+		WINGS("Wings"), BACK("Back"), HEAD("Head"), HALO("Halo"), FACE("Face"), CAPE("Cape"), AURA("Aura"), TRAIL("Trail");
+		public final String label;
+		Slot(String l) { label = l; }
+	}
+
+	public record Entry(Slot slot, String id, String name, Item icon) {}
+
+	public static final Entry[] ALL = {
+			new Entry(Slot.WINGS, "angel", "Angel wings", Items.FEATHER),
+			new Entry(Slot.WINGS, "demon", "Demon wings", Items.NETHER_WART),
+			new Entry(Slot.WINGS, "dragon", "Dragon wings", Items.DRAGON_BREATH),
+			new Entry(Slot.WINGS, "butterfly", "Butterfly wings", Items.LIGHT_BLUE_DYE),
+			new Entry(Slot.BACK, "backpack", "Backpack", Items.BUNDLE),
+			new Entry(Slot.BACK, "quiver", "Quiver", Items.ARROW),
+			new Entry(Slot.HEAD, "crown", "Crown", Items.GOLD_INGOT),
+			new Entry(Slot.HEAD, "top_hat", "Top hat", Items.BLACK_WOOL),
+			new Entry(Slot.HEAD, "witch_hat", "Witch hat", Items.PURPLE_WOOL),
+			new Entry(Slot.HEAD, "cowboy_hat", "Cowboy hat", Items.LEATHER),
+			new Entry(Slot.HEAD, "beanie", "Beanie", Items.RED_WOOL),
+			new Entry(Slot.HEAD, "santa_hat", "Santa hat", Items.SNOWBALL),
+			new Entry(Slot.HALO, "halo", "Halo", Items.GLOWSTONE_DUST),
+			new Entry(Slot.FACE, "sunglasses", "Sunglasses", Items.TINTED_GLASS),
+			new Entry(Slot.FACE, "mask", "Mask", Items.BLACK_DYE),
+			new Entry(Slot.CAPE, "copper", "Copper cape", Items.COPPER_INGOT),
+			new Entry(Slot.CAPE, "night", "Night sky cape", Items.ENDER_EYE),
+			new Entry(Slot.CAPE, "ember", "Ember cape", Items.BLAZE_POWDER),
+			new Entry(Slot.CAPE, "custom", "My own picture", Items.PAINTING),
+			new Entry(Slot.AURA, "flames", "Flames", Items.BLAZE_POWDER),
+			new Entry(Slot.AURA, "hearts", "Hearts", Items.POPPY),
+			new Entry(Slot.AURA, "snow", "Snow", Items.SNOWBALL),
+			new Entry(Slot.AURA, "enchant", "Runes", Items.ENCHANTING_TABLE),
+			new Entry(Slot.AURA, "souls", "Soul fire", Items.SOUL_LANTERN),
+			new Entry(Slot.AURA, "notes", "Music", Items.NOTE_BLOCK),
+			new Entry(Slot.AURA, "cherry", "Cherry petals", Items.CHERRY_SAPLING),
+			new Entry(Slot.TRAIL, "sparkle", "Sparkles", Items.END_ROD),
+			new Entry(Slot.TRAIL, "rainbow", "Rainbow", Items.PRISMARINE_CRYSTALS),
+			new Entry(Slot.TRAIL, "clouds", "Clouds", Items.WHITE_WOOL),
+			new Entry(Slot.TRAIL, "totem", "Totem", Items.TOTEM_OF_UNDYING),
+			new Entry(Slot.TRAIL, "fire", "Fire", Items.FIRE_CHARGE),
+	};
+
+	public static Entry find(Slot s, String id) {
+		for (Entry e : ALL) if (e.slot == s && e.id.equals(id)) return e;
+		return null;
+	}
+
+	/** Emotes: id, name, how long it plays (ms, 0 = until you move). */
+	public record Emote(String id, String name, int ms, Item icon) {}
+
+	public static final Emote[] EMOTES = {
+			new Emote("wave", "Wave", 2000, Items.LEATHER_HORSE_ARMOR),
+			new Emote("clap", "Clap", 2200, Items.GOLDEN_CARROT),
+			new Emote("dance", "Dance", 0, Items.MUSIC_DISC_CAT),
+			new Emote("cheer", "Cheer", 2200, Items.FIREWORK_ROCKET),
+			new Emote("point", "Point", 2000, Items.SPECTRAL_ARROW),
+			new Emote("salute", "Salute", 2000, Items.IRON_HELMET),
+			new Emote("facepalm", "Facepalm", 2200, Items.PUFFERFISH),
+			new Emote("think", "Think", 3000, Items.BOOK),
+	};
+
+	public static Emote emote(String id) {
+		for (Emote e : EMOTES) if (e.id.equals(id)) return e;
+		return null;
+	}
+}

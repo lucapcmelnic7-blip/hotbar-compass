@@ -237,6 +237,9 @@ public final class TeamStore {
 
 	public Collection<MateState> mates() { return mates.values(); }
 
+	/** A team member by UUID (with dashes), or null if they aren't in my team. */
+	public Member mateByUuid(String uuid) { return members.get(uuid); }
+
 	public void toast(String text, String sub, String item, int color, Request req) {
 		Toast t = new Toast();
 		t.text = text; t.sub = sub; t.item = item; t.color = color; t.time = System.currentTimeMillis(); t.request = req;

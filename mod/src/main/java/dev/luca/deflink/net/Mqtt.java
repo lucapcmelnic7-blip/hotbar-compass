@@ -98,10 +98,23 @@ final class Mqtt implements AutoCloseable {
 	}
 
 	void publish(String topic, byte[] payload) throws IOException {
+		publish(topic, payload, false);
+	}
+
+	/** Retained: the broker keeps the last one and gives it to anyone who subscribes later. */
+	void publish(String topic, byte[] payload, boolean retain) throws IOException {
 		ByteArrayOutputStream body = new ByteArrayOutputStream(payload.length + topic.length() + 4);
 		str(body, topic);
 		body.write(payload);
-		packet(0x30, body.toByteArray());
+		packet(retain ? 0x31 : 0x30, body.toByteArray());
+	}
+
+	void unsubscribe(String topic) throws IOException {
+		ByteArrayOutputStream body = new ByteArrayOutputStream();
+		int pid = nextId();
+		body.write(pid >> 8); body.write(pid & 0xFF);
+		str(body, topic);
+		packet(0xA2, body.toByteArray());
 	}
 
 	private synchronized int nextId() {
