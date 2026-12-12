@@ -6,7 +6,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
+
 
 /**
  * Deflink's own button look: dark slate with a soft top light, warm copper when it's the one selected
@@ -15,20 +15,20 @@ import net.minecraft.text.Text;
 public class DButton extends ButtonWidget {
 	private ItemStack icon = ItemStack.EMPTY;
 
-	protected DButton(int x, int y, int w, int h, Text msg, PressAction onPress) {
+	protected DButton(int x, int y, int w, int h, net.minecraft.text.Text msg, PressAction onPress) {
 		super(x, y, w, h, msg, onPress, DEFAULT_NARRATION_SUPPLIER);
 	}
 
-	public static B builder(Text msg, PressAction onPress) { return new B(msg, onPress); }
+	public static B builder(net.minecraft.text.Text msg, PressAction onPress) { return new B(msg, onPress); }
 
 	public static final class B {
-		private final Text msg;
+		private final net.minecraft.text.Text msg;
 		private final PressAction onPress;
 		private int x, y, w = 150, h = 20;
 		private Tooltip tooltip;
 		private ItemStack icon = ItemStack.EMPTY;
 
-		B(Text msg, PressAction onPress) { this.msg = msg; this.onPress = onPress; }
+		B(net.minecraft.text.Text msg, PressAction onPress) { this.msg = msg; this.onPress = onPress; }
 		public B dimensions(int x, int y, int w, int h) { this.x = x; this.y = y; this.w = w; this.h = h; return this; }
 		public B tooltip(Tooltip t) { this.tooltip = t; return this; }
 		public B icon(ItemStack s) { this.icon = s; return this; }
