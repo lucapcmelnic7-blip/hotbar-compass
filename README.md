@@ -20,7 +20,13 @@ shield and sounds).
   PNG/GIF, animated too), particle auras and trails. Wardrobe with a live, turnable preview of you.
   Shared through the free public relays (retained messages), so no server is needed.
   `/deflink hidecosmetics NAME` hides someone's; "Only teammates'" shows just your team's
-- **Emotes**: wave, clap, dance, cheer, point, salute, facepalm, think (`/deflink emote NAME`)
+- **Emotes**: 17 smooth keyframed emotes (wave, clap, cheer, groove, disco, headbang, bow, flex...), an emote
+  wheel (hold Y), third-person camera while emoting (`/deflink emote NAME`)
+- **Kill effects**: lightning, confetti, blood, souls, boom, void, where players you kill die
+- **Cosmetic sets**: save looks and switch in one click; optional "hide cosmetics in fights"
+- **3D chunk share**: the "3D" button in chat sends the chunk you stand in; teammates turn it around
+  with real block textures
+- **Powder snow outline** (Visuals > Compass & more)
 - **Who's talking**: a Discord-style list with heads that light up
 
 - **Setup wizard** on first open (join or create, a PvP / Survival / Minimal look, the keys)
