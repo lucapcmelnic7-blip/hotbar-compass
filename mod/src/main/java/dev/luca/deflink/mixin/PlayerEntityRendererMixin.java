@@ -25,7 +25,7 @@ public abstract class PlayerEntityRendererMixin {
 			AssetInfo.TextureAsset cape = Cosmetics.capeFor(p.getUuid());
 			if (cape == null) return;
 			state.skinTextures = state.skinTextures.withOverride(
-					SkinTextures.SkinOverride.create(Optional.empty(), Optional.of(cape), Optional.empty(), Optional.empty()));
+					SkinTextures.SkinOverride.create(Optional.empty(), Optional.of((AssetInfo.TextureAssetInfo) cape), Optional.empty(), Optional.empty()));
 			state.capeVisible = true;
 		} catch (Throwable ignored) {
 			// never break player rendering over a cosmetic
