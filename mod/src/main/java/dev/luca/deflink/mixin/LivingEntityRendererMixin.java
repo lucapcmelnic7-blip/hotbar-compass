@@ -23,10 +23,17 @@ public abstract class LivingEntityRendererMixin {
 			matrices.translate(0, r[0], 0);
 			if (r[2] != 0) matrices.multiply(new Quaternionf().rotationY((float) Math.toRadians(r[2])));
 			if (r[1] != 0) {
-				// turn around the middle of the body
+				// flip the whole body around its middle
 				matrices.translate(0, 0.9, 0);
 				matrices.multiply(new Quaternionf().rotationX((float) Math.toRadians(r[1])));
 				matrices.translate(0, -0.9, 0);
+			}
+			if (r[3] != 0 || r[4] != 0) {
+				// bend / lean at the hips (the legs are turned back by the emote so they stay planted)
+				matrices.translate(0, 0.75, 0);
+				if (r[3] != 0) matrices.multiply(new Quaternionf().rotationX((float) Math.toRadians(r[3])));
+				if (r[4] != 0) matrices.multiply(new Quaternionf().rotationZ((float) Math.toRadians(r[4])));
+				matrices.translate(0, -0.75, 0);
 			}
 		} catch (Throwable ignored) {
 		}

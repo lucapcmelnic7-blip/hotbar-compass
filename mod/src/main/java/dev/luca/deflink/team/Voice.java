@@ -65,10 +65,95 @@ public final class Voice {
 
 	public static boolean isTalking() { return talking; }
 
+	// ------------------------------------------------------------------ team call
+
+	/** In the team call: only people in the call talk to and hear each other. */
+	public static volatile boolean inCall, muted, deafened;
+	/** Who else is in the call: name -> {muted, deafened, last seen ms}. */
+	public static final Map<String, long[]> callers = new ConcurrentHashMap<>();
+	private static long lastCallPing;
+	/** Open mic: talk without holding the key (only sends when you actually make sound). */
+	private static volatile long loudUntil;
+
+	public static void joinCall() {
+		if (inCall) return;
+		inCall = true;
+		muted = false;
+		deafened = false;
+		callSound(true);
+		sendCall();
+	}
+
+	public static void leaveCall() {
+		if (!inCall) return;
+		inCall = false;
+		talking = false;
+		callSound(false);
+		sendCall();
+		for (Speaker sp : speakers.values()) try { sp.line.close(); } catch (Exception ignored) {}
+		speakers.clear();
+	}
+
+	public static void toggleMute() {
+		if (!inCall) { joinCall(); return; }
+		muted = !muted;
+		if (!muted) deafened = false;
+		click(muted ? 0.7f : 1.2f);
+		sendCall();
+	}
+
+	public static void toggleDeafen() {
+		if (!inCall) { joinCall(); return; }
+		deafened = !deafened;
+		muted = deafened;
+		click(deafened ? 0.6f : 1.3f);
+		sendCall();
+	}
+
+	private static void click(float pitch) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.player != null) mc.player.playSound(net.minecraft.sound.SoundEvents.UI_BUTTON_CLICK.value(), 0.4f, pitch);
+	}
+
+	private static void callSound(boolean join) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.player != null) mc.player.playSound(join ? net.minecraft.sound.SoundEvents.BLOCK_NOTE_BLOCK_PLING.value()
+				: net.minecraft.sound.SoundEvents.BLOCK_NOTE_BLOCK_BASS.value(), 0.5f, join ? 1.5f : 0.8f);
+	}
+
+	private static void sendCall() {
+		lastCallPing = System.currentTimeMillis();
+		if (!TeamClient.get().isOnline()) return;
+		JsonObject m = Wire.msg("call");
+		m.addProperty("in", inCall);
+		m.addProperty("mu", muted);
+		m.addProperty("de", deafened);
+		TeamClient.get().send(m);
+	}
+
+	static void receiveCall(JsonObject m) {
+		String from = Wire.str(m, "from", "");
+		if (from.isEmpty()) return;
+		boolean in = Wire.bool(m, "in");
+		boolean was = callers.containsKey(from);
+		if (in) callers.put(from, new long[]{Wire.bool(m, "mu") ? 1 : 0, Wire.bool(m, "de") ? 1 : 0, System.currentTimeMillis()});
+		else callers.remove(from);
+		if (inCall && was != in) callSound(in);
+		// someone new joined: tell them we're here too
+		if (in && !was && inCall) sendCall();
+	}
+
 	public static void tick() {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		boolean want = TeamClient.get().isOnline() && DeflinkClient.held(DeflinkClient.talkKey)
-				&& (mc.currentScreen == null || mc.currentScreen instanceof dev.luca.deflink.ui.DeflinkScreen);
+		long now0 = System.currentTimeMillis();
+		if (inCall && now0 - lastCallPing > 10_000) sendCall();
+		callers.values().removeIf(v -> now0 - v[2] > 25_000);
+		if (DeflinkClient.muteKey != null) while (DeflinkClient.muteKey.wasPressed()) toggleMute();
+		if (DeflinkClient.deafenKey != null) while (DeflinkClient.deafenKey.wasPressed()) toggleDeafen();
+		boolean openMic = inCall && Config.get().openMic;
+		boolean want = TeamClient.get().isOnline() && inCall && !muted
+				&& (openMic || DeflinkClient.held(DeflinkClient.talkKey))
+				&& (openMic || mc.currentScreen == null || mc.currentScreen instanceof dev.luca.deflink.ui.DeflinkScreen);
 		if (want && !talking) startTalking();
 		else if (!want && talking) talking = false;
 		long now = System.currentTimeMillis();
@@ -136,6 +221,14 @@ public final class Voice {
 					int s = (short) ((buf[i * 2] & 0xFF) | (buf[i * 2 + 1] << 8));
 					pcm[i] = (short) Math.max(-32768, Math.min(32767, Math.round(s * gain)));
 				}
+				if (Config.get().openMic && !DeflinkClient.held(DeflinkClient.talkKey)) {
+					long sum = 0;
+					for (int i = 0; i < frame; i++) sum += (long) pcm[i] * pcm[i];
+					double rms = Math.sqrt(sum / (double) frame);
+					long nowMs = System.currentTimeMillis();
+					if (rms > 450) loudUntil = nowMs + 350;
+					if (nowMs > loudUntil) { if (batch.size() > 0) { send(batch, seq); seq += batch.size(); batch = new JsonArray(); } continue; }
+				}
 				int len = enc.encode(pcm, 0, frame, packet, 0, packet.length);
 				batch.add(Base64.getEncoder().encodeToString(java.util.Arrays.copyOf(packet, len)));
 				if (batch.size() >= FRAMES_PER_MSG) {
@@ -165,6 +258,7 @@ public final class Voice {
 	static void receive(JsonObject m) {
 		String from = Wire.str(m, "from", "");
 		if (from.isEmpty() || !m.has("o") || !m.get("o").isJsonArray()) return;
+		if (!inCall || deafened) return; // only the call is heard
 		JsonArray frames = m.getAsJsonArray("o");
 		if (frames.isEmpty() || frames.size() > 6) return;
 		long now = System.currentTimeMillis();

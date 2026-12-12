@@ -122,6 +122,8 @@ public final class ScreenShare {
 		TeamStore ts = TeamStore.get();
 		switch (op) {
 			case "req" -> {
+				// screens are shared inside the team call only
+				if (!Voice.inCall || !Voice.callers.containsKey(from)) { send(from, "nocall"); return; }
 				wish(from, m);
 				if (watchers.containsKey(from)) { send(from, "ok"); return; }
 				if (Config.get().shareScreenNoAsk) { allow(from); return; }
@@ -132,6 +134,7 @@ public final class ScreenShare {
 			}
 			case "ok" -> { if (from.equals(watching)) watchState = "Connected, waiting for picture..."; }
 			case "no" -> { if (from.equals(watching)) watchState = ts.nameOf(from) + " said no"; }
+			case "nocall" -> { if (from.equals(watching)) watchState = ts.nameOf(from) + " isn't in the call. Ask them to join it."; }
 			case "alive" -> {
 				if (watchers.containsKey(from)) watchers.put(from, System.currentTimeMillis());
 				wish(from, m);

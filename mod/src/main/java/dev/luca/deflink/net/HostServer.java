@@ -444,7 +444,7 @@ public final class HostServer {
 		if (me == null) { c.close(); return; }
 		String t = Wire.str(m, "t", "");
 		switch (t) {
-			case "state", "voice", "typing", "share", "ctl", "schem" -> {
+			case "state", "voice", "typing", "share", "ctl", "schem", "call" -> {
 				m.addProperty("from", c.uuid);
 				String to = Wire.str(m, "to", null);
 				if (to != null) sendTo(to, m); else broadcast(m, c.uuid);

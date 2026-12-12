@@ -151,6 +151,7 @@ public class Config {
 	/** Visuals: red outline on powder snow. */
 	public boolean powderSnowOutline = true;
 	/** Screen share I ask for when watching: frames per second, lines (0 = full size), JPEG quality. */
+	public boolean openMic = false;
 	public int shareFps = 20, shareRes = 720;
 	public double shareQuality = 0.75;
 	/** Hide all cosmetics for a few seconds after you hit or get hit. */

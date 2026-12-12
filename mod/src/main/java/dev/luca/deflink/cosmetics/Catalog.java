@@ -80,6 +80,13 @@ public final class Catalog {
 			new Entry(Slot.KILL, "souls", "Souls", Items.SOUL_SAND),
 			new Entry(Slot.KILL, "explosion", "Boom", Items.TNT),
 			new Entry(Slot.KILL, "ender", "Void", Items.ENDER_PEARL),
+			new Entry(Slot.KILL, "meteor", "Meteor", Items.MAGMA_BLOCK),
+			new Entry(Slot.KILL, "tornado", "Tornado", Items.WIND_CHARGE),
+			new Entry(Slot.KILL, "totem", "Totem", Items.TOTEM_OF_UNDYING),
+			new Entry(Slot.KILL, "frost", "Frost", Items.PACKED_ICE),
+			new Entry(Slot.KILL, "hearts", "Love", Items.PINK_DYE),
+			new Entry(Slot.KILL, "sculk", "Warden", Items.SCULK_SHRIEKER),
+			new Entry(Slot.KILL, "rainbow", "Rainbow", Items.PRISMARINE_CRYSTALS),
 	};
 
 	public static Entry find(Slot s, String id) {

@@ -42,7 +42,7 @@ public class DeflinkClient implements ClientModInitializer {
 	public static final String MOD_ID = "deflink";
 	public static final Logger LOGGER = LoggerFactory.getLogger("Deflink");
 
-	public static KeyBinding openKey, wheelKey, pingKey, talkKey, panicKey, shotKey;
+	public static KeyBinding openKey, wheelKey, pingKey, talkKey, panicKey, shotKey, muteKey, deafenKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -53,6 +53,8 @@ public class DeflinkClient implements ClientModInitializer {
 		wheelKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.wheel", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		pingKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.ping", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, cat));
 		talkKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.talk", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, cat));
+		muteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.mute", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
+		deafenKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.deafen", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		panicKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.panic", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		shotKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.screenshot", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		yesKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.yes", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, cat));
@@ -74,6 +76,7 @@ public class DeflinkClient implements ClientModInitializer {
 				});
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("marks", () -> MarkRenderer.render(ctx)));
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("world effects", () -> WorldFx.render(ctx)));
+		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("cosmetic fx", () -> dev.luca.deflink.cosmetics.FxRender.render(ctx)));
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> MarkCommands.register(dispatcher));
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> JoinLinks.register(dispatcher));
@@ -147,7 +150,8 @@ public class DeflinkClient implements ClientModInitializer {
 		Safe.run("stash", () -> dev.luca.deflink.team.StashTracker.tick(mc));
 		Safe.run("litematica", () -> dev.luca.deflink.team.LitematicaShare.tick(mc));
 		Safe.run("cosmetics", () -> dev.luca.deflink.cosmetics.Cosmetics.tick(mc));
-		Safe.run("kill fx", () -> dev.luca.deflink.cosmetics.KillEffects.tick(mc));
+		Safe.run("kill fx", () -> { dev.luca.deflink.cosmetics.KillEffects.tick(mc); dev.luca.deflink.cosmetics.KillEffects.tickRuns(mc); });
+		Safe.run("emote fx", () -> dev.luca.deflink.cosmetics.EmoteFx.tick(mc));
 		Safe.run("keys", () -> keys(mc));
 	}
 
@@ -211,7 +215,7 @@ public class DeflinkClient implements ClientModInitializer {
 
 	/** Every Deflink key, for the key editor in the menu. */
 	public static KeyBinding[] allKeys() {
-		return new KeyBinding[]{openKey, pingKey, talkKey, emoteKey, yesKey, noKey, wheelKey, shotKey, wardrobeKey, panicKey};
+		return new KeyBinding[]{openKey, pingKey, talkKey, muteKey, deafenKey, emoteKey, yesKey, noKey, wheelKey, shotKey, wardrobeKey, panicKey};
 	}
 
 	private static net.minecraft.client.gui.screen.Screen pendingScreen;

@@ -189,6 +189,15 @@ public class DeflinkScreen extends Screen {
 			areas.add(new Area(lx, yy, 104, 22, () -> { ts.openChat = ch; chatScroll = 0; reopen(); }));
 			y += 24;
 		}
+		// team call controls at the bottom of the channel list
+		int cb = py + ph - 30;
+		if (!Voice.inCall) button(lx, cb, 104, "☎ Join call", () -> { Voice.joinCall(); reopen(); });
+		else {
+			button(lx, cb, 34, Voice.muted ? "§cMuted" : "Mute", () -> { Voice.toggleMute(); reopen(); });
+			button(lx + 35, cb, 34, Voice.deafened ? "§cDeaf" : "Deaf", () -> { Voice.toggleDeafen(); reopen(); });
+			button(lx + 70, cb, 34, "§cLeave", () -> { Voice.leaveCall(); reopen(); });
+			button(lx, cb - 21, 104, cfg().openMic ? "Open mic: on" : "Push to talk", () -> { cfg().openMic = !cfg().openMic; Config.save(); reopen(); });
+		}
 		int mx = px + 120, mw = pw - 128;
 		input = new TextFieldWidget(textRenderer, mx, py + ph - 26, mw - 186, 18, Text.literal("Message"));
 		input.setMaxLength(256);
@@ -332,6 +341,30 @@ public class DeflinkScreen extends Screen {
 			}
 			y += 24;
 		}
+		// who's in the call
+		{
+			int cy = py + ph - (Voice.inCall ? 54 : 33);
+			List<String[]> inCall = new ArrayList<>();
+			if (Voice.inCall) inCall.add(new String[]{ts.myUuid(), Voice.muted ? "1" : "0", Voice.deafened ? "1" : "0"});
+			for (var e : Voice.callers.entrySet()) inCall.add(new String[]{e.getKey(), String.valueOf(e.getValue()[0]), String.valueOf(e.getValue()[1])});
+			if (!inCall.isEmpty()) {
+				cy -= 4 + inCall.size() * 13;
+				ctx.fill(lx, cy - 1, lx + 104, cy, 0x30FFFFFF);
+				ctx.drawText(textRenderer, "In call", lx + 2, cy - 10, DIM, false);
+				for (String[] c : inCall) {
+					boolean talk = Voice.speaking.containsKey(c[0]) || (c[0].equals(ts.myUuid()) && Voice.isTalking());
+					if (talk) ctx.fill(lx + 2, cy + 1, lx + 14, cy + 13, 0xFF55FF55);
+					TeamHud.head(ctx, c[0], lx + 3, cy + 2, 10);
+					String nm = c[0].equals(ts.myUuid()) ? "You" : ts.nameOf(c[0]);
+					ctx.drawText(textRenderer, textRenderer.trimToWidth(nm, 62), lx + 18, cy + 3, talk ? 0xFF55FF55 : TXT, false);
+					String ic = c[2].equals("1") ? "D" : c[1].equals("1") ? "M" : "";
+					if (!ic.isEmpty()) ctx.drawText(textRenderer, ic, lx + 96, cy + 3, 0xFFFF5555, false);
+					cy += 13;
+				}
+			} else if (!Voice.inCall) {
+				ctx.drawText(textRenderer, "No one in call", lx + 2, cy - 11, DIM, false);
+			}
+		}
 		// messages
 		int mx = px + 120, mw = pw - 128, mTop = top - 2, mBottom = py + ph - (requestOpen ? 54 : 32);
 		well(ctx, mx - 2, mTop, mx + mw, mBottom);
@@ -367,9 +400,12 @@ public class DeflinkScreen extends Screen {
 			ctx.drawText(textRenderer, who + ".".repeat(dots), mx + 6, mBottom - 12, DIM, false);
 		}
 		if (msgs.isEmpty()) ctx.drawCenteredTextWithShadow(textRenderer, TeamClient.get().isOnline() ? "No messages yet" : "Not connected. Open the Host tab.", mx + mw / 2, (mTop + mBottom) / 2, MUT);
-		if (Voice.isTalking()) ctx.drawText(textRenderer, "● Talking (B)", mx + 4, mTop + 4, 0xFF55FF55, true);
+		String talkKeyName = DeflinkClient.talkKey.getBoundKeyLocalizedText().getString();
+		String hint = !Voice.inCall ? "Join the call to talk" : Voice.deafened ? "Deafened" : Voice.muted ? "Muted"
+				: cfg().openMic ? "Open mic" : "Hold " + talkKeyName + " to talk";
+		if (Voice.isTalking()) ctx.drawText(textRenderer, "● Talking", mx + 4, mTop + 4, 0xFF55FF55, true);
 		else if (!Voice.error.isEmpty()) ctx.drawText(textRenderer, Voice.error, mx + 4, mTop + 4, 0xFFFF5555, true);
-		else ctx.drawText(textRenderer, "Hold B to talk", mx + mw - 4 - textRenderer.getWidth("Hold B to talk"), mTop + 4, DIM, false);
+		else ctx.drawText(textRenderer, hint, mx + mw - 4 - textRenderer.getWidth(hint), mTop + 4, Voice.muted || Voice.deafened ? 0xFFFF7070 : DIM, false);
 	}
 
 	/** Wrapped text per message, kept between frames so long chats open and scroll instantly. */
@@ -517,7 +553,10 @@ public class DeflinkScreen extends Screen {
 			String uuid = selectedMate;
 			button(bx - 50, top, 50, "Chat", () -> { ts.openChat = uuid; tab = Tab.CHATS; reopen(); });
 			button(bx - 104, top, 50, "Chess", () -> Chess.invite(uuid, cfg().chessMinutes));
-			if (ts.members.get(uuid).online) button(bx - 104, top + 20, 104, "Watch screen", () -> client.setScreen(new WatchScreen(this, uuid)));
+			if (ts.members.get(uuid).online) button(bx - 104, top + 20, 104, Voice.inCall ? "Watch screen" : "Call + watch", () -> {
+				Voice.joinCall(); // watching happens in the call
+				client.setScreen(new WatchScreen(this, uuid));
+			});
 			if (ms != null && !ms.server.isEmpty() && !ms.server.equals("Singleplayer")
 					&& !ms.server.equalsIgnoreCase(dev.luca.deflink.team.StateSender.currentServer(client))) {
 				button(bx - 158, top, 50, "Join", () -> Join.server(this, ms.server, ms.name));
@@ -741,29 +780,120 @@ public class DeflinkScreen extends Screen {
 		return new int[]{boardX + c * sq + sq / 2, boardY + r * sq + sq / 2};
 	}
 
-	/** A thick, see-through arrow from one square to another (like chess.com). */
+	/**
+	 * A thick, see-through arrow from one square to another (like chess.com). Knight moves get an
+	 * L-shaped arrow. The shape is filled as one mask, so overlapping parts don't get darker.
+	 */
 	private void arrow(DrawContext ctx, int from, int to, boolean white) {
 		int[] a = center(from, white), b = center(to, white);
-		double dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
-		if (len < 1) return;
-		double ux = dx / len, uy = dy / len;
-		int col = 0xE0F0A030;
-		int half = Math.max(2, sq / 9);
-		double head = sq * 0.45;
-		// shaft: short overlapping squares along the line
-		for (double t = sq * 0.25; t < len - head + 1; t += 0.7) {
-			for (double s2 = -half; s2 <= half; s2 += 0.7) {
-				int x = (int) Math.round(a[0] + ux * t - uy * s2), y = (int) Math.round(a[1] + uy * t + ux * s2);
-				ctx.fill(x, y, x + 1, y + 1, col);
+		int fr = from / 8, fc = from % 8, tr = to / 8, tc = to % 8;
+		int adr = Math.abs(tr - fr), adc = Math.abs(tc - fc);
+		boolean knight = (adr == 1 && adc == 2) || (adr == 2 && adc == 1);
+		// path points: start, (corner), end
+		double[][] pts;
+		if (knight) {
+			double[] corner = adr == 2 ? new double[]{a[0], b[1]} : new double[]{b[0], a[1]};
+			pts = new double[][]{{a[0], a[1]}, corner, {b[0], b[1]}};
+		} else pts = new double[][]{{a[0], a[1]}, {b[0], b[1]}};
+		double half = Math.max(2, sq * 0.11), head = sq * 0.48, headW = sq * 0.32;
+		// shorten the start (begin at the edge of the piece) and the end (where the head starts)
+		double[] p0 = pts[0], p1 = pts[1];
+		double l0 = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+		if (l0 < 1) return;
+		double start = knight ? sq * 0.25 : Math.min(sq * 0.3, l0 * 0.3);
+		pts[0] = new double[]{p0[0] + (p1[0] - p0[0]) / l0 * start, p0[1] + (p1[1] - p0[1]) / l0 * start};
+		double[] e0 = pts[pts.length - 2], e1 = pts[pts.length - 1];
+		double le = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]);
+		if (le < head + 1) return;
+		double ux = (e1[0] - e0[0]) / le, uy = (e1[1] - e0[1]) / le;
+		double[] tip = {e1[0] - ux * sq * 0.08, e1[1] - uy * sq * 0.08};
+		double[] base = {tip[0] - ux * head, tip[1] - uy * head};
+		double[][] segs = new double[pts.length - 1][];
+		for (int i = 0; i < pts.length - 1; i++) {
+			double[] q1 = i == pts.length - 2 ? base : pts[i + 1];
+			segs[i] = new double[]{pts[i][0], pts[i][1], q1[0], q1[1]};
+		}
+		int minX = boardX, maxX = boardX + sq * 8, minY = boardY, maxY = boardY + sq * 8;
+		int col = 0xC8F0A030;
+		for (int y = minY; y < maxY; y++) {
+			int run = -1;
+			for (int x = minX; x <= maxX; x++) {
+				boolean in = x < maxX && inArrow(x + 0.5, y + 0.5, segs, half, tip, base, ux, uy, headW, knight);
+				if (in && run < 0) run = x;
+				else if (!in && run >= 0) { ctx.fill(run, y, x, y + 1, col); run = -1; }
 			}
 		}
-		// head: a filled triangle, row by row
-		for (double t = 0; t < head; t += 0.7) {
-			double w = (head - t) * 0.75;
-			double cx = b[0] - ux * t, cy = b[1] - uy * t;
-			for (double s2 = -w; s2 <= w; s2 += 0.7) {
-				int x = (int) Math.round(cx - uy * s2), y = (int) Math.round(cy + ux * s2);
-				ctx.fill(x, y, x + 1, y + 1, col);
+	}
+
+	private static boolean inArrow(double x, double y, double[][] segs, double half, double[] tip, double[] base,
+								   double ux, double uy, double headW, boolean roundJoin) {
+		for (double[] sgm : segs) {
+			double dx = sgm[2] - sgm[0], dy = sgm[3] - sgm[1], l = Math.hypot(dx, dy);
+			if (l < 1e-6) continue;
+			double vx = dx / l, vy = dy / l;
+			double px0 = x - sgm[0], py0 = y - sgm[1];
+			double t = px0 * vx + py0 * vy, d = Math.abs(-px0 * vy + py0 * vx);
+			// square-ish join at the corner of knight arrows: extend each segment by half its width
+			double ext = roundJoin ? half : 0;
+			if (t >= -ext && t <= l + 0.5 && d <= half) return true;
+		}
+		// head triangle
+		double px0 = x - base[0], py0 = y - base[1];
+		double hl = Math.hypot(tip[0] - base[0], tip[1] - base[1]);
+		double t = px0 * ux + py0 * uy, d = Math.abs(-px0 * uy + py0 * ux);
+		return t >= 0 && t <= hl && d <= headW * (1 - t / hl);
+	}
+
+	private static String lastResultShown;
+	private static long resultAt;
+
+	/** "You won" / "You lost" / "Draw" from the game's result text. */
+	private static int outcome(Chess.Game g) {
+		if (g.result == null || g.result.startsWith("Draw")) return 0;
+		boolean whiteWon = g.result.startsWith("White");
+		return whiteWon == g.iAmWhite ? 1 : -1;
+	}
+
+	/** A big banner over the board when the game ends. */
+	private void resultBanner(DrawContext ctx, Chess.Game g) {
+		if (g.result == null) { lastResultShown = null; return; }
+		if (!g.result.equals(lastResultShown)) {
+			lastResultShown = g.result;
+			resultAt = System.currentTimeMillis();
+			int o = outcome(g);
+			if (client != null && client.player != null)
+				client.player.playSound(o > 0 ? net.minecraft.sound.SoundEvents.UI_TOAST_CHALLENGE_COMPLETE
+						: o < 0 ? net.minecraft.sound.SoundEvents.ENTITY_VILLAGER_NO : net.minecraft.sound.SoundEvents.BLOCK_NOTE_BLOCK_CHIME.value(), 0.7f, 1f);
+		}
+		float t = Math.min(1f, (System.currentTimeMillis() - resultAt) / 350f);
+		float e = 1 - (1 - t) * (1 - t);
+		int o = outcome(g);
+		String big = o > 0 ? "You won!" : o < 0 ? "You lost" : "Draw";
+		int color = o > 0 ? 0xFF55E07A : o < 0 ? 0xFFE05555 : 0xFFE0C055;
+		int bw = sq * 8;
+		int cy = boardY + sq * 4;
+		int h = Math.round(46 * e);
+		ctx.fill(boardX, cy - h / 2, boardX + bw, cy + h / 2, 0xD0101014);
+		ctx.fill(boardX, cy - h / 2, boardX + bw, cy - h / 2 + 2, color);
+		ctx.fill(boardX, cy + h / 2 - 2, boardX + bw, cy + h / 2, color);
+		if (t < 0.6f) return;
+		var m = ctx.getMatrices();
+		m.pushMatrix();
+		m.translate(boardX + bw / 2f, cy - 13);
+		m.scale(2f, 2f);
+		ctx.drawText(textRenderer, big, -textRenderer.getWidth(big) / 2, 0, color, true);
+		m.popMatrix();
+		String why = g.result;
+		ctx.drawText(textRenderer, why, boardX + (bw - textRenderer.getWidth(why)) / 2, cy + 9, MUT, false);
+		// a little confetti for a win
+		if (o > 0) {
+			long now = System.currentTimeMillis();
+			java.util.Random r = new java.util.Random(7);
+			for (int i = 0; i < 40; i++) {
+				float speed = 20 + r.nextInt(40);
+				int x = boardX + r.nextInt(bw), y = boardY + (int) (((now - resultAt) / 1000f * speed + r.nextInt(sq * 8)) % (sq * 8));
+				int c = net.minecraft.util.math.MathHelper.hsvToRgb(r.nextFloat(), 0.7f, 1f) | 0xFF000000;
+				ctx.fill(x, y, x + 2, y + 3, c);
 			}
 		}
 	}
@@ -812,6 +942,7 @@ public class DeflinkScreen extends Screen {
 		// arrows drawn with right-drag
 		for (int[] a : chessArrows) arrow(ctx, a[0], a[1], g == null || g.iAmWhite);
 		if (g != null && rightFrom >= 0 && hoverSq >= 0 && hoverSq != rightFrom) arrow(ctx, rightFrom, hoverSq, g.iAmWhite);
+		if (live != null && g == live && Chess.viewPly < 0) resultBanner(ctx, live);
 		int sx = boardX + sq * 8 + 12, sw = px + pw - 8 - sx;
 		if (g == null) {
 			ctx.drawText(textRenderer, "Chess", sx, boardY, ACC, true);

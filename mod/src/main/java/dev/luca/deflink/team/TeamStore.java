@@ -384,6 +384,7 @@ public final class TeamStore {
 			case "event" -> Events.handle(m);
 			case "chess" -> Chess.receive(m);
 			case "voice" -> Voice.receive(m);
+			case "call" -> Voice.receiveCall(m);
 			case "image" -> Images.receive(m);
 			case "share" -> ScreenShare.receive(m);
 			case "ctl" -> RemoteControl.receive(m);
