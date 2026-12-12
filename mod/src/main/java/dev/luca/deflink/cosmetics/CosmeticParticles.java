@@ -91,6 +91,16 @@ final class CosmeticParticles {
 	}
 
 	private static void extras(MinecraftClient mc, PlayerEntity p, Profile pr) {
+		// jetpack: flames under the nozzles when moving up or flying
+		if ("jetpack".equals(pr.get(Catalog.Slot.BACK)) && (p.getAbilities().flying || p.getVelocity().y > 0.05 || p.isGliding())) {
+			float yaw0 = (float) Math.toRadians(p.getBodyYaw());
+			for (int s = -1; s <= 1; s += 2) {
+				double nx = p.getX() + Math.sin(yaw0) * 0.32 + Math.cos(yaw0) * 0.14 * s;
+				double nz = p.getZ() - Math.cos(yaw0) * 0.32 + Math.sin(yaw0) * 0.14 * s;
+				add(mc, ParticleTypes.FLAME, nx, p.getY() + 0.75, nz, 0, -0.08, 0);
+				if (R.nextInt(2) == 0) add(mc, ParticleTypes.SMOKE, nx, p.getY() + 0.6, nz, 0, -0.05, 0);
+			}
+		}
 		String w = pr.get(Catalog.Slot.WINGS);
 		if (w.isEmpty() || tick % 5 != 0) return;
 		// from the wings, behind the shoulders
@@ -103,6 +113,9 @@ final class CosmeticParticles {
 			case "demon" -> add(mc, ParticleTypes.SMALL_FLAME, bx, by, bz, 0, 0.01, 0);
 			case "dragon" -> add(mc, ParticleTypes.REVERSE_PORTAL, bx, by, bz, 0, 0.02, 0);
 			case "butterfly" -> add(mc, ParticleTypes.GLOW, bx, by, bz, 0, 0.01, 0);
+			case "phoenix" -> { add(mc, ParticleTypes.FLAME, bx, by, bz, 0, 0.02, 0); if (R.nextInt(3) == 0) add(mc, ParticleTypes.LAVA, bx, by, bz, 0, 0, 0); }
+			case "fairy" -> add(mc, ParticleTypes.END_ROD, bx, by, bz, 0, 0.01, 0);
+			case "mech" -> add(mc, ParticleTypes.ELECTRIC_SPARK, bx, by, bz, 0, 0.02, 0);
 			default -> {}
 		}
 	}

@@ -1508,9 +1508,9 @@ public class DeflinkScreen extends Screen {
 	private void initWardrobe(int top) {
 		int x0 = px + 158, w = pw - 166;
 		Catalog.Slot[] slots = Catalog.Slot.values();
-		int cw = (w - 8) / 5;
+		int cw = (w - 10) / 6;
 		for (int i = 0; i <= slots.length; i++) {
-			int bx = x0 + (i % 5) * (cw + 2), by = top + (i / 5) * 20;
+			int bx = x0 + (i % 6) * (cw + 2), by = top + (i / 6) * 20;
 			if (i == slots.length) {
 				ButtonWidget b = button(bx, by, cw, "Sets", () -> { wardSets = true; reopen(); });
 				b.active = !wardSets;
@@ -1525,13 +1525,14 @@ public class DeflinkScreen extends Screen {
 		iconSpots.clear();
 		Profile mine = Cosmetics.mine();
 		String worn = mine.get(wardSlot);
-		int bw = (w - 2) / 2;
 		List<Catalog.Entry> list = new ArrayList<>();
 		for (Catalog.Entry e : Catalog.ALL) if (e.slot() == wardSlot) list.add(e);
+		int cols = list.size() > 9 ? 3 : 2;
+		int bw = (w - 2 * (cols - 1)) / cols;
 		button(x0, y, bw, worn.isEmpty() ? "None  ✔" : "None", () -> { Cosmetics.wear(wardSlot, ""); reopen(); });
 		int i = 1;
 		for (Catalog.Entry e : list) {
-			int bx = x0 + (i % 2) * (bw + 2), by = y + (i / 2) * 21;
+			int bx = x0 + (i % cols) * (bw + 2), by = y + (i / cols) * 21;
 			boolean on = e.id().equals(worn);
 			if (e.id().equals("custom")) {
 				button(bx, by, bw, "   " + e.name() + (on ? "  ✔" : ""), () -> {
@@ -1543,7 +1544,8 @@ public class DeflinkScreen extends Screen {
 			iconSpots.add(new Object[]{new ItemStack(e.icon()), bx + 3, by + 2, on});
 			i++;
 		}
-		y += ((i + 1) / 2) * 21 + 4;
+		y += ((i + cols - 1) / cols) * 21 + 4;
+		bw = (w - 2) / 2;
 		if (wardSlot == Catalog.Slot.CAPE) {
 			button(x0, y, bw, "Choose picture...", this::chooseCape);
 			itemsY = y + 24;

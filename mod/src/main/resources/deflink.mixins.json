@@ -12,7 +12,8 @@
 		"InventoryScreenInvoker",
 		"SpriteContentsAccessor",
 		"KeyboardInvoker",
-		"MouseInvoker"
+		"MouseInvoker",
+		"LivingEntityRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

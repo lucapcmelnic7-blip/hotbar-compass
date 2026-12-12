@@ -115,6 +115,92 @@ public final class Emotes {
 				p(0, z, z, a(0, 0, 90), a(0, 0, -90), z, z), p(1, z, z, a(0, 0, 90), a(0, 0, -90), z, z)));
 	}
 
+	/**
+	 * Whole-body movement for some emotes (flips, sitting, lying down, spinning): keyframes of
+	 * {t, up (blocks), flip (degrees, forward/back), turn (degrees)}.
+	 */
+	static final Map<String, float[][]> ROOT = new HashMap<>();
+
+	static {
+		float[] z = a(0, 0, 0);
+		ANIMS.put("backflip", new Anim(1100, false,
+				p(0, a(0, 0, 0), null, a(-20, 0, 20), a(-20, 0, -20), a(-10, 0, 0), a(-10, 0, 0)),
+				p(0.2f, a(-20, 0, 0), null, a(-170, 0, 15), a(-170, 0, -15), a(0, 0, 0), a(0, 0, 0)),
+				p(0.5f, a(30, 0, 0), null, a(-60, 0, 20), a(-60, 0, -20), a(-80, 0, 0), a(-80, 0, 0)),
+				p(0.85f, a(0, 0, 0), null, a(-30, 0, 30), a(-30, 0, -30), a(-10, 0, 0), a(-10, 0, 0)),
+				p(1, z, null, a(0, 0, 10), a(0, 0, -10), z, z)));
+		ROOT.put("backflip", new float[][]{{0, 0, 0, 0}, {0.15f, 0.15f, 0, 0}, {0.5f, 1.15f, -180, 0}, {0.85f, 0.2f, -340, 0}, {1, 0, -360, 0}});
+		ANIMS.put("sit", new Anim(1000, true,
+				p(0, a(0, 0, 0), null, a(-35, 10, 0), a(-35, -10, 0), a(-90, 10, 0), a(-90, -10, 0)),
+				p(0.5f, a(4, 0, 0), null, a(-35, 10, 0), a(-35, -10, 0), a(-90, 10, 0), a(-90, -10, 0)),
+				p(1, a(0, 0, 0), null, a(-35, 10, 0), a(-35, -10, 0), a(-90, 10, 0), a(-90, -10, 0))));
+		ROOT.put("sit", new float[][]{{0, -0.62f, 0, 0}, {1, -0.62f, 0, 0}});
+		ANIMS.put("lay", new Anim(2000, true,
+				p(0, a(-15, 0, 0), null, a(-170, 0, 20), a(-170, 0, -20), a(0, 0, 8), a(0, 0, -8)),
+				p(0.5f, a(-15, 10, 0), null, a(-172, 0, 22), a(-172, 0, -22), a(0, 0, 8), a(0, 0, -8)),
+				p(1, a(-15, 0, 0), null, a(-170, 0, 20), a(-170, 0, -20), a(0, 0, 8), a(0, 0, -8))));
+		ROOT.put("lay", new float[][]{{0, 0.15f, -90, 0}, {1, 0.15f, -90, 0}});
+		ANIMS.put("spin", new Anim(1200, true,
+				p(0, a(-10, 0, 0), null, a(0, 0, 80), a(0, 0, -80), null, null),
+				p(1, a(-10, 0, 0), null, a(0, 0, 80), a(0, 0, -80), null, null)));
+		ROOT.put("spin", new float[][]{{0, 0, 0, 0}, {1, 0, 0, 360}});
+		ANIMS.put("jumpingjacks", new Anim(700, true,
+				p(0, z, null, a(0, 0, 10), a(0, 0, -10), a(0, 0, 3), a(0, 0, -3)),
+				p(0.5f, z, null, a(0, 0, 165), a(0, 0, -165), a(0, 0, 18), a(0, 0, -18)),
+				p(1, z, null, a(0, 0, 10), a(0, 0, -10), a(0, 0, 3), a(0, 0, -3))));
+		ROOT.put("jumpingjacks", new float[][]{{0, 0, 0, 0}, {0.25f, 0.25f, 0, 0}, {0.5f, 0, 0, 0}, {0.75f, 0.25f, 0, 0}, {1, 0, 0, 0}});
+		ANIMS.put("cry", new Anim(3000, false,
+				p(0, a(30, 0, 0), null, a(-130, -25, 0), a(-130, 25, 0), null, null),
+				p(0.25f, a(34, 0, 3), null, a(-134, -25, 0), a(-134, 25, 0), null, null),
+				p(0.5f, a(30, 0, -3), null, a(-128, -25, 0), a(-128, 25, 0), null, null),
+				p(0.75f, a(34, 0, 3), null, a(-134, -25, 0), a(-134, 25, 0), null, null),
+				p(1, a(30, 0, 0), null, a(-130, -25, 0), a(-130, 25, 0), null, null)));
+		ANIMS.put("laugh", new Anim(2200, false,
+				p(0, a(-20, 0, 0), a(-5, 0, 0), a(-30, 0, 20), a(-30, 0, -20), null, null),
+				p(0.2f, a(-30, 0, 0), a(-8, 0, 0), a(-40, 0, 25), a(-40, 0, -25), null, null),
+				p(0.4f, a(-15, 0, 0), a(-3, 0, 0), a(-30, 0, 20), a(-30, 0, -20), null, null),
+				p(0.6f, a(-30, 0, 0), a(-8, 0, 0), a(-40, 0, 25), a(-40, 0, -25), null, null),
+				p(0.8f, a(10, 0, 0), a(10, 0, 0), a(-60, 0, 10), a(-60, 0, -10), null, null),
+				p(1, a(0, 0, 0), null, a(-20, 0, 10), a(-20, 0, -10), null, null)));
+		ANIMS.put("hug", new Anim(2500, false,
+				p(0, z, null, a(-80, -40, 0), a(-80, 40, 0), null, null),
+				p(0.4f, a(5, 0, 0), null, a(-85, 30, 0), a(-85, -30, 0), null, null),
+				p(1, a(5, 0, 0), null, a(-85, 30, 0), a(-85, -30, 0), null, null)));
+		ANIMS.put("kneel", new Anim(3000, false,
+				p(0, a(15, 0, 0), null, a(-10, 0, 5), a(-10, 0, -5), a(-90, 0, 0), a(0, 0, 0)),
+				p(1, a(15, 0, 0), null, a(-10, 0, 5), a(-10, 0, -5), a(-90, 0, 0), a(0, 0, 0))));
+		ROOT.put("kneel", new float[][]{{0, -0.3f, 0, 0}, {1, -0.3f, 0, 0}});
+		ANIMS.put("victory", new Anim(2400, false,
+				p(0, a(-15, 0, 0), null, a(-170, 0, 10), null, null, null),
+				p(0.25f, a(-20, 0, 0), null, a(-130, 0, 20), null, null, null),
+				p(0.5f, a(-15, 0, 0), null, a(-175, 0, 10), null, null, null),
+				p(0.75f, a(-20, 0, 0), null, a(-130, 0, 20), null, null, null),
+				p(1, a(-15, 0, 0), null, a(-170, 0, 10), null, null, null)));
+		ANIMS.put("sleep", new Anim(3000, true,
+				p(0, a(0, 0, 25), null, a(-5, 0, 10), a(-5, 0, -10), z, z), p(1, a(0, 0, 25), null, a(-5, 0, 10), a(-5, 0, -10), z, z)));
+		ROOT.put("sleep", new float[][]{{0, 0.15f, -90, 0}, {1, 0.15f, -90, 0}});
+	}
+
+	/** Whole-body move for an emote, applied by the renderer: {up, flip, turn}, or null. */
+	public static float[] root(int entityId) {
+		Object[] em = Cosmetics.emoteOfEntity(entityId);
+		if (em == null) return null;
+		String id = (String) em[0];
+		float[][] k = ROOT.get(id);
+		Anim an = ANIMS.get(id);
+		if (k == null || an == null) return null;
+		float t = ((Long) em[1]) / 1000f, dur = an.ms / 1000f;
+		float w = smooth(Math.min(1f, t / BLEND_IN));
+		if (!an.loop) w *= smooth(Math.min(1f, Math.max(0f, (dur - t) / BLEND_OUT)));
+		if (id.equals("backflip")) w = 1; // a flip must finish its full turn
+		float f = an.loop ? (t % dur) / dur : Math.min(1f, t / dur);
+		int i = 0;
+		while (i < k.length - 2 && f > k[i + 1][0]) i++;
+		float[] a0 = k[i], a1 = k[Math.min(k.length - 1, i + 1)];
+		float u = a1[0] > a0[0] ? smooth(Math.max(0, Math.min(1, (f - a0[0]) / (a1[0] - a0[0])))) : 0;
+		return new float[]{(a0[1] + (a1[1] - a0[1]) * u) * w, (a0[2] + (a1[2] - a0[2]) * u) * w, (a0[3] + (a1[3] - a0[3]) * u) * w};
+	}
+
 	private static final float BLEND_IN = 0.18f, BLEND_OUT = 0.25f;
 
 	public static void apply(BipedEntityModel<?> m, PlayerEntityRenderState s) {

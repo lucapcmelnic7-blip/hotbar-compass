@@ -19,7 +19,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
 	private static String model(Catalog.Slot slot, String id) {
 		return switch (slot) {
 			case WINGS -> id + "_wings";
-			case BACK, HEAD, FACE -> id;
+			case BACK, HEAD, FACE, TAIL -> id;
 			case HALO -> "halo";
 			default -> null;
 		};
@@ -34,7 +34,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
 		Motion mo = motion(state, limbDistance);
 		CosmeticModel.Animator anim = (part, a) -> animate(part, a, mo);
 
-		for (Catalog.Slot s : new Catalog.Slot[]{Catalog.Slot.BACK, Catalog.Slot.WINGS}) {
+		for (Catalog.Slot s : new Catalog.Slot[]{Catalog.Slot.BACK, Catalog.Slot.WINGS, Catalog.Slot.TAIL}) {
 			String id = p.get(s);
 			if (id.isEmpty()) continue;
 			CosmeticModel m = CosmeticModel.get(model(s, id));
@@ -106,6 +106,18 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
 			}
 			case "bounce":
 				return new float[]{(float) Math.sin(t * 0.3) * m.speed * 12, 0, 0};
+			case "spin":
+				return new float[]{0, t * (m.speed > 0.1f || m.flying ? 40 : 12), 0};
+			case "ear":
+				return new float[]{0, 0, (float) (Math.max(0, Math.sin(t * 0.05)) > 0.97 ? Math.sin(t * 2) * 12 : 0) * side};
+			case "flame": {
+				float f = 0.85f + (float) Math.sin(t * 2.3) * 0.15f;
+				return new float[]{(float) Math.sin(t * 1.7) * 6, 0, (float) Math.cos(t * 1.3) * 6 * f};
+			}
+			case "tail":
+				return new float[]{-m.speed * 25, (float) Math.sin(t * 0.12) * 18, 0};
+			case "tailSeg":
+				return new float[]{(float) Math.sin(t * 0.15) * 4, (float) Math.sin(t * 0.12 - 0.5) * 6, 0};
 			default:
 				return null;
 		}

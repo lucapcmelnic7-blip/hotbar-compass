@@ -8,7 +8,7 @@ public final class Catalog {
 	private Catalog() {}
 
 	public enum Slot {
-		WINGS("Wings"), BACK("Back"), HEAD("Head"), HALO("Halo"), FACE("Face"), CAPE("Cape"), AURA("Aura"), TRAIL("Trail"), KILL("Kill FX");
+		WINGS("Wings"), BACK("Back"), TAIL("Tail"), HEAD("Head"), HALO("Halo"), FACE("Face"), CAPE("Cape"), AURA("Aura"), TRAIL("Trail"), KILL("Kill FX");
 		public final String label;
 		Slot(String l) { label = l; }
 	}
@@ -20,7 +20,15 @@ public final class Catalog {
 			new Entry(Slot.WINGS, "demon", "Demon wings", Items.NETHER_WART),
 			new Entry(Slot.WINGS, "dragon", "Dragon wings", Items.DRAGON_BREATH),
 			new Entry(Slot.WINGS, "butterfly", "Butterfly wings", Items.LIGHT_BLUE_DYE),
+			new Entry(Slot.WINGS, "phoenix", "Phoenix wings", Items.BLAZE_ROD),
+			new Entry(Slot.WINGS, "fairy", "Fairy wings", Items.PINK_DYE),
+			new Entry(Slot.WINGS, "mech", "Mech wings", Items.IRON_BARS),
 			new Entry(Slot.BACK, "backpack", "Backpack", Items.BUNDLE),
+			new Entry(Slot.BACK, "jetpack", "Jetpack", Items.FIREWORK_ROCKET),
+			new Entry(Slot.BACK, "guitar", "Guitar", Items.NOTE_BLOCK),
+			new Entry(Slot.BACK, "sword", "Sword", Items.DIAMOND_SWORD),
+			new Entry(Slot.TAIL, "fox_tail", "Fox tail", Items.SWEET_BERRIES),
+			new Entry(Slot.TAIL, "cat_tail", "Cat tail", Items.STRING),
 			new Entry(Slot.BACK, "quiver", "Quiver", Items.ARROW),
 			new Entry(Slot.HEAD, "crown", "Crown", Items.GOLD_INGOT),
 			new Entry(Slot.HEAD, "top_hat", "Top hat", Items.BLACK_WOOL),
@@ -28,9 +36,23 @@ public final class Catalog {
 			new Entry(Slot.HEAD, "cowboy_hat", "Cowboy hat", Items.LEATHER),
 			new Entry(Slot.HEAD, "beanie", "Beanie", Items.RED_WOOL),
 			new Entry(Slot.HEAD, "santa_hat", "Santa hat", Items.SNOWBALL),
+			new Entry(Slot.HEAD, "party_hat", "Party hat", Items.CAKE),
+			new Entry(Slot.HEAD, "wizard_hat", "Wizard hat", Items.BLUE_WOOL),
+			new Entry(Slot.HEAD, "pirate_hat", "Pirate hat", Items.BLACK_BANNER),
+			new Entry(Slot.HEAD, "viking_helmet", "Viking helmet", Items.IRON_HELMET),
+			new Entry(Slot.HEAD, "chef_hat", "Chef hat", Items.BREAD),
+			new Entry(Slot.HEAD, "propeller_cap", "Propeller cap", Items.FEATHER),
+			new Entry(Slot.HEAD, "headphones", "Headphones", Items.JUKEBOX),
+			new Entry(Slot.HEAD, "flower_crown", "Flower crown", Items.POPPY),
+			new Entry(Slot.HEAD, "cat_ears", "Cat ears", Items.STRING),
+			new Entry(Slot.HEAD, "bunny_ears", "Bunny ears", Items.RABBIT_FOOT),
+			new Entry(Slot.HEAD, "devil_horns", "Devil horns", Items.NETHER_WART),
 			new Entry(Slot.HALO, "halo", "Halo", Items.GLOWSTONE_DUST),
 			new Entry(Slot.FACE, "sunglasses", "Sunglasses", Items.TINTED_GLASS),
 			new Entry(Slot.FACE, "mask", "Mask", Items.BLACK_DYE),
+			new Entry(Slot.FACE, "monocle", "Monocle", Items.GOLD_NUGGET),
+			new Entry(Slot.FACE, "3d_glasses", "3D glasses", Items.CYAN_STAINED_GLASS_PANE),
+			new Entry(Slot.FACE, "clown_nose", "Clown nose", Items.RED_DYE),
 			new Entry(Slot.CAPE, "copper", "Deflink cape", Items.COPPER_INGOT),
 			new Entry(Slot.CAPE, "night", "Night sky cape", Items.ENDER_EYE),
 			new Entry(Slot.CAPE, "ember", "Ember cape", Items.BLAZE_POWDER),
@@ -86,6 +108,17 @@ public final class Catalog {
 			new Emote("flex", "Flex", 2200, Items.IRON_INGOT),
 			new Emote("zombie", "Zombie", 0, Items.ROTTEN_FLESH),
 			new Emote("tpose", "T-pose", 3000, Items.ARMOR_STAND),
+			new Emote("backflip", "Backflip", 1100, Items.SLIME_BALL),
+			new Emote("sit", "Sit", 0, Items.OAK_STAIRS),
+			new Emote("lay", "Lay down", 0, Items.RED_BED),
+			new Emote("sleep", "Sleep", 0, Items.WHITE_BED),
+			new Emote("spin", "Spin", 0, Items.HEART_OF_THE_SEA),
+			new Emote("jumpingjacks", "Jumping jacks", 0, Items.RABBIT_HIDE),
+			new Emote("cry", "Cry", 3000, Items.GHAST_TEAR),
+			new Emote("laugh", "Laugh", 2200, Items.EMERALD),
+			new Emote("hug", "Hug", 2500, Items.PINK_TULIP),
+			new Emote("kneel", "Kneel", 3000, Items.SHIELD),
+			new Emote("victory", "Victory", 2400, Items.GOLD_BLOCK),
 	};
 
 
