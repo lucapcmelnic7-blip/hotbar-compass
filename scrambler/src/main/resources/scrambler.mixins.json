@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.luca.scrambler.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["NamespaceResourceManagerMixin", "TranslationStorageMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

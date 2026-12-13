@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "scrambler",
+  "version": "${version}",
+  "name": "Scrambler",
+  "description": "Every join scrambles item names and textures (optionally EVERY texture).",
+  "authors": ["Luca"],
+  "environment": "client",
+  "entrypoints": { "client": ["com.luca.scrambler.ScramblerClient"] },
+  "mixins": ["scrambler.mixins.json"],
+  "depends": { "fabricloader": "*", "fabric-api": "*", "minecraft": "~1.21.11", "java": ">=21" }
+}
