@@ -22,8 +22,8 @@ public class ScramblerClient implements ClientModInitializer {
 
     /** 0 = nothing scrambled (game start, before the first join). */
     public static volatile long seed = 0;
-    /** false = items only, true = EVERY texture in the game. */
-    public static volatile boolean everything = false;
+    /** 0 = items only, 1 = everything (sky, skins, buttons...), 2 = chaos (any size anywhere). */
+    public static volatile int mode = 0;
     /** Translation key -> translation key whose text it should show. */
     public static volatile Map<String, String> nameMap = Map.of();
 
@@ -47,7 +47,7 @@ public class ScramblerClient implements ClientModInitializer {
             }).dimensions(4, 4, 90, 20).build());
 
             Screens.getButtons(screen).add(ButtonWidget.builder(modeText(), b -> {
-                everything = !everything;
+                mode = (mode + 1) % 3;
                 saveConfig();
                 b.setMessage(modeText());
                 rescramble();
@@ -56,7 +56,7 @@ public class ScramblerClient implements ClientModInitializer {
     }
 
     private static Text modeText() {
-        return Text.literal(everything ? "Mode: EVERYTHING" : "Mode: Items");
+        return Text.literal(mode == 2 ? "Mode: CHAOS" : mode == 1 ? "Mode: EVERYTHING" : "Mode: Items");
     }
 
     /** New random seed, new name shuffle, then reload textures. */
@@ -85,11 +85,15 @@ public class ScramblerClient implements ClientModInitializer {
 
     private static void loadConfig() {
         try {
-            if (Files.exists(CONFIG)) everything = Files.readString(CONFIG).trim().equals("everything=true");
-        } catch (IOException ignored) {}
+            if (Files.exists(CONFIG)) {
+                String t = Files.readString(CONFIG).trim();
+                if (t.equals("everything=true")) mode = 1; // older setting
+                else if (t.startsWith("mode=")) mode = Math.max(0, Math.min(2, Integer.parseInt(t.substring(5).trim())));
+            }
+        } catch (IOException | NumberFormatException ignored) {}
     }
 
     private static void saveConfig() {
-        try { Files.writeString(CONFIG, "everything=" + everything); } catch (IOException ignored) {}
+        try { Files.writeString(CONFIG, "mode=" + mode); } catch (IOException ignored) {}
     }
 }

@@ -36,28 +36,34 @@ public abstract class NamespaceResourceManagerMixin {
 
     @Unique private volatile Map<Identifier, Identifier> scrambler$map;
     @Unique private volatile long scrambler$mapSeed;
-    @Unique private volatile boolean scrambler$mapEverything;
+    @Unique private volatile int scrambler$mapMode;
 
     @Unique
     private Map<Identifier, Identifier> scrambler$map() {
         long seed = ScramblerClient.seed;
-        boolean everything = ScramblerClient.everything;
+        int mode = ScramblerClient.mode;
         if (seed == 0 || type != ResourceType.CLIENT_RESOURCES) return Map.of();
         Map<Identifier, Identifier> m = scrambler$map;
-        if (m != null && scrambler$mapSeed == seed && scrambler$mapEverything == everything) return m;
+        if (m != null && scrambler$mapSeed == seed && scrambler$mapMode == mode) return m;
         synchronized (this) {
-            if (scrambler$map != null && scrambler$mapSeed == seed && scrambler$mapEverything == everything) return scrambler$map;
+            if (scrambler$map != null && scrambler$mapSeed == seed && scrambler$mapMode == mode) return scrambler$map;
             scrambler$bypass.set(true);
             try {
                 Map<Identifier, Resource> all = findResources("textures", id -> id.getPath().endsWith(".png"));
-                m = TextureShuffle.build(all, seed, everything);
+                m = new HashMap<>(TextureShuffle.build(all, seed, mode));
+                if (mode > 0) {
+                    try {
+                        TextureShuffle.addSounds(m, findResources("sounds", id -> id.getPath().endsWith(".ogg")).keySet(), seed, mode);
+                    } catch (Throwable ignored) {
+                    }
+                }
             } catch (Throwable t) {
                 m = Map.of(); // can't build a shuffle: show normal textures instead of failing
             } finally {
                 scrambler$bypass.set(false);
             }
             scrambler$mapSeed = seed;
-            scrambler$mapEverything = everything;
+            scrambler$mapMode = mode;
             scrambler$map = m;
             return m;
         }
