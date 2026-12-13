@@ -50,7 +50,9 @@ public abstract class NamespaceResourceManagerMixin {
             scrambler$bypass.set(true);
             try {
                 Map<Identifier, Resource> all = findResources("textures", id -> id.getPath().endsWith(".png"));
-                m = TextureShuffle.build(all.keySet(), seed, everything);
+                m = TextureShuffle.build(all, seed, everything);
+            } catch (Throwable t) {
+                m = Map.of(); // can't build a shuffle: show normal textures instead of failing
             } finally {
                 scrambler$bypass.set(false);
             }
@@ -70,17 +72,22 @@ public abstract class NamespaceResourceManagerMixin {
     @Inject(method = "getResource", at = @At("HEAD"), cancellable = true)
     private void scrambler$getResource(Identifier id, CallbackInfoReturnable<Optional<Resource>> cir) {
         if (scrambler$bypass.get()) return;
-        Identifier source = scrambler$map().get(id);
-        if (source == null || source.equals(id)) return;
-        Optional<Resource> swapped = scrambler$original(source);
-        if (swapped.isPresent()) cir.setReturnValue(swapped);
+        try {
+            Identifier source = scrambler$map().get(id);
+            if (source == null || source.equals(id)) return;
+            Optional<Resource> swapped = scrambler$original(source);
+            if (swapped.isPresent()) cir.setReturnValue(swapped);
+        } catch (Throwable ignored) {
+            // something odd: just load the real texture
+        }
     }
 
     @Inject(method = "findResources", at = @At("RETURN"), cancellable = true)
     private void scrambler$findResources(String startingPath, Predicate<Identifier> allowedPathPredicate,
                                          CallbackInfoReturnable<Map<Identifier, Resource>> cir) {
         if (scrambler$bypass.get()) return;
-        Map<Identifier, Identifier> map = scrambler$map();
+        Map<Identifier, Identifier> map;
+        try { map = scrambler$map(); } catch (Throwable t) { return; }
         if (map.isEmpty()) return;
         Map<Identifier, Resource> original = cir.getReturnValue();
         Map<Identifier, Resource> out = new HashMap<>(original);
