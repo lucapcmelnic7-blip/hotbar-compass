@@ -1,6 +1,9 @@
 name: scrambler
 on: [push, workflow_dispatch]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -20,3 +23,15 @@ jobs:
         with:
           name: scrambler-jar
           path: scrambler/build/libs/
+      - name: publish jar to the scrambler-builds branch
+        run: |
+          mkdir /tmp/out && cp build/libs/*.jar /tmp/out/ && rm -f /tmp/out/*-sources.jar
+          cd ..
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan scrambler-builds
+          git rm -rfq .
+          cp /tmp/out/*.jar .
+          git add *.jar
+          git commit -qm "Build ${GITHUB_SHA::7}"
+          git push -f origin scrambler-builds
