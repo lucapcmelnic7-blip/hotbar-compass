@@ -15,7 +15,10 @@ repositories.remove(centralMirror)
 repositories.addFirst(centralMirror)
 
 repositories {
-	maven { url = 'https://maven.nucleoid.xyz/' }
+	exclusiveContent {
+		forRepository { maven { url = 'https://maven.nucleoid.xyz/' } }
+		filter { includeGroup 'xyz.nucleoid' }
+	}
 }
 
 dependencies {
