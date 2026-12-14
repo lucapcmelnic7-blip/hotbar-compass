@@ -25,7 +25,7 @@ import java.util.function.*;
 /** The Worldsmith editor: dimension cards on the left, icon tabs and live settings on the right. */
 public class EditorScreen extends Screen {
 	public enum Tab {
-		MAIN("Main", Items.FILLED_MAP), SKY("Sky", Items.SUNFLOWER), FOG("Fog", Items.COBWEB), PARTICLES("Particles", Items.BLAZE_POWDER),
+		MAIN("Main", Items.FILLED_MAP), SKY("Sky", Items.ELYTRA), FOG("Fog", Items.COBWEB), PARTICLES("Particles", Items.BLAZE_POWDER),
 		TIME("Time & weather", Items.CLOCK), WORLD("World", Items.GRASS_BLOCK), PHYSICS("Physics", Items.FEATHER),
 		RULES("Rules", Items.WRITABLE_BOOK), SOUND("Sound", Items.JUKEBOX);
 		final String title;
@@ -420,17 +420,17 @@ public class EditorScreen extends Screen {
 				return true;
 			}
 		}
-		// bottom buttons
-		int by = py + ph - 26, bw = (listW - 4) / 3;
+		// bottom buttons: "+ New dimension" on top, "Clone | Delete" below
+		int by = py + ph - 26, bw = (listW - 2) / 2;
+		if (my >= by - 20 && my < by - 2 && mx >= listX && mx < listX + listW) { creating = true; newName = ""; newField.setText(""); setFocused(newField); return true; }
 		if (my >= by && my < by + 18) {
-			if (mx >= listX && mx < listX + bw) { creating = true; newName = ""; newField.setText(""); setFocused(newField); return true; }
-			if (mx >= listX + bw + 2 && mx < listX + 2 * bw + 2 && edit != null) {
+			if (mx >= listX && mx < listX + bw && edit != null) {
 				String to = uniqueName(edit.id + "_copy");
 				send(new Net.Action("clone", edit.id, to));
 				selected = to;
 				return true;
 			}
-			if (mx >= listX + 2 * bw + 4 && mx < listX + listW && edit != null) {
+			if (mx >= listX + bw + 2 && mx < listX + listW && edit != null) {
 				if (System.currentTimeMillis() - deleteArmed < 4000) {
 					send(new Net.Action("delete", edit.id, ""));
 					deleteArmed = 0;
@@ -521,7 +521,7 @@ public class EditorScreen extends Screen {
 		return super.keyPressed(key);
 	}
 
-	private int cardsVisible() { return Math.max(1, (ph - 30 - 34) / 30); }
+	private int cardsVisible() { return Math.max(1, (ph - 30 - 54) / 30); }
 
 	private String uniqueName(String base) {
 		String n = DimSettings.cleanId(base);
@@ -611,14 +611,14 @@ public class EditorScreen extends Screen {
 			ctx.drawText(textRenderer, textRenderer.trimToWidth(sub, listW - 36), listX + 32, y + 16, d.id.equals(here) ? ACC : DIM, false);
 		}
 		// bottom buttons
-		int by = py + ph - 26, bw = (listW - 4) / 3;
+		int by = py + ph - 26, bw = (listW - 2) / 2;
 		boolean armed = System.currentTimeMillis() - deleteArmed < 4000;
-		flatButton(ctx, listX, by, bw, 18, "+ New", true, mx, my, false);
-		flatButton(ctx, listX + bw + 2, by, bw, 18, "Clone", edit != null, mx, my, false);
-		flatButton(ctx, listX + 2 * bw + 4, by, listW - 2 * bw - 4, 18, armed ? "Sure?" : "Delete", edit != null, mx, my, armed);
+		flatButton(ctx, listX, by - 20, listW, 18, "+ New dimension", true, mx, my, false);
+		flatButton(ctx, listX, by, bw, 18, "Clone", edit != null, mx, my, false);
+		flatButton(ctx, listX + bw + 2, by, listW - bw - 2, 18, armed ? "Sure?" : "Delete", edit != null, mx, my, armed);
 
 		if (edit == null) {
-			ctx.drawCenteredTextWithShadow(textRenderer, "Make your first dimension with + New", cx + cw / 2, py + ph / 2, MUT);
+			ctx.drawCenteredTextWithShadow(textRenderer, "Make your first dimension with + New dimension", cx + cw / 2, py + ph / 2, MUT);
 		} else {
 			// header: name, quick facts, buttons
 			var m = ctx.getMatrices();
