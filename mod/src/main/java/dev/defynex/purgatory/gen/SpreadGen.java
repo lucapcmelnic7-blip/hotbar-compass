@@ -48,7 +48,7 @@ public class SpreadGen extends SectorGen {
 		}
 		// stepping stones along the path
 		int k = (int) Math.round(t / STEP);
-		if (k >= 2 && k * STEP < e[2] - 9.5) {
+		if (k >= 2 && k * STEP < u[2] - 9.5) {
 			double jw = (Noise.hash(seed + 21, k) - 0.5) * 3.2;
 			double ix = u[0] * k * STEP - u[1] * jw, iz = u[1] * k * STEP + u[0] * jw;
 			if (dist(px, pz, ix, iz) <= 1.25) {
@@ -74,7 +74,7 @@ public class SpreadGen extends SectorGen {
 			int ox = qx * 7 + 1 + (int) (Noise.hash(seed + 32, qx, qz) * 4), oz = qz * 7 + 1 + (int) (Noise.hash(seed + 33, qx, qz) * 4);
 			boolean alongX = Noise.hash(seed + 34, qx, qz) < 0.5;
 			double ot = (ox + 0.5) * u[0] + (oz + 0.5) * u[1], ow = -(ox + 0.5) * u[1] + (oz + 0.5) * u[0];
-			boolean onPath = ot > -6 && ot < e[2] + 12 && Math.abs(ow) < 3.5;
+			boolean onPath = ot > -6 && ot < u[2] + 12 && Math.abs(ow) < 3.5;
 			boolean nearStart = dist(ox, oz, 0, 0) < 8;
 			boolean mine = alongX ? (z == oz && (x == ox || x == ox + 1)) : (x == ox && (z == oz || z == oz + 1));
 			if (mine && !onPath && !nearStart) {

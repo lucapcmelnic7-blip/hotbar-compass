@@ -33,6 +33,19 @@ final class Smoke {
 				Purgatory.LOGGER.info("SMOKE {} {}: spawn {} below={} at={} | exit {} {} column: {}", solid ? "OK" : "FAIL", s.id,
 						at.toShortString(), below.getBlock(), here.getBlock(), (int) e[0], (int) e[1], column);
 				if (!solid) ok = false;
+				if (s == Sector.SPREAD) {
+					double[] u = dev.defynex.purgatory.gen.SpreadGen.path(seed);
+					int stones = 0;
+					for (int k = 2; k < 20; k++) {
+						dev.defynex.purgatory.gen.Builder.around(w, u[0] * k * 3, u[1] * k * 3, 0);
+						for (int y = 37; y <= 44; y++) for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++)
+							if (!w.getBlockState(BlockPos.ofFloored(u[0] * k * 3 + dx, y, u[1] * k * 3 + dz)).isAir()) { stones++; dx = 9; dz = 9; y = 99; }
+					}
+					boolean barrel = false;
+					for (int dy = 38; dy <= 44; dy++) if (w.getBlockState(BlockPos.ofFloored(e[0], dy, e[1])).isOf(net.minecraft.block.Blocks.BARREL)) barrel = true;
+					Purgatory.LOGGER.info("SMOKE {} spread path: {}/18 steps have stones, barrel at exit: {}", stones >= 16 && barrel ? "OK" : "FAIL", stones, barrel);
+					if (stones < 16 || !barrel) ok = false;
+				}
 			} catch (Exception ex) {
 				Purgatory.LOGGER.error("SMOKE FAIL {}: {}", s.id, ex.toString(), ex);
 				ok = false;
