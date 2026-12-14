@@ -49,8 +49,12 @@ final class Smoke {
 		check(Dims.world("smoke_void") != null && Dims.world("smoke_flat") != null, "worlds open");
 
 		DimSettings flat = Dims.get("smoke_flat");
-		Dims.prepare("smoke_flat", flat.spawnX, flat.spawnZ, 1);
 		ServerWorld fw = Dims.world("smoke_flat");
+		Worldsmith.LOGGER.info("SMOKE info flat: bottomY={} topY={} type={} layers='{}' spawnY={}", fw.getBottomY(), fw.getTopYInclusive(),
+				fw.getDimensionEntry().getKey().map(k -> k.getValue().toString()).orElse("?"), flat.layers, flat.spawnY);
+		Dims.prepare("smoke_flat", flat.spawnX, flat.spawnZ, 1);
+		for (int y = fw.getBottomY(); y < fw.getBottomY() + 70; y += 8)
+			Worldsmith.LOGGER.info("SMOKE info flat y={} -> {}", y, fw.getBlockState(new BlockPos(0, y, 0)).getBlock());
 		BlockPos below = BlockPos.ofFloored(flat.spawnX, flat.spawnY - 1, flat.spawnZ);
 		check(fw.getBlockState(below).isOf(Blocks.GRASS_BLOCK), "flat layers: grass under spawn (found " + fw.getBlockState(below).getBlock() + " at y " + below.getY() + ")");
 		check(fw.getBlockState(below.down(4)).isOf(Blocks.STONE), "flat layers: stone below dirt");

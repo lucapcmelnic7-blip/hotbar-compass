@@ -26,6 +26,8 @@ public final class PlayerData {
 	public boolean appliedRules = false;
 	public String modeBefore = "";
 	public boolean invSwapped = false;
+	/** The rule settings that were applied (game mode + inventory), so live changes re-apply. */
+	public String appliedKey = "";
 	/** Stored inventories: "main" = their normal one, "dim:<id>" = their inventory inside a dimension. */
 	public final Map<String, NbtList> inventories = new HashMap<>();
 	// builder test mode
@@ -60,6 +62,7 @@ public final class PlayerData {
 			d.appliedRules = n.getBoolean("appliedRules", false);
 			d.modeBefore = n.getString("modeBefore", "");
 			d.invSwapped = n.getBoolean("invSwapped", false);
+			d.appliedKey = n.getString("appliedKey", "");
 			NbtCompound inv = n.getCompoundOrEmpty("inventories");
 			for (String k : inv.getKeys()) d.inventories.put(k, inv.getListOrEmpty(k));
 			d.testing = n.getBoolean("testing", false);
@@ -83,6 +86,7 @@ public final class PlayerData {
 		n.putBoolean("appliedRules", appliedRules);
 		n.putString("modeBefore", modeBefore);
 		n.putBoolean("invSwapped", invSwapped);
+		n.putString("appliedKey", appliedKey);
 		NbtCompound inv = new NbtCompound();
 		inventories.forEach(inv::put);
 		n.put("inventories", inv);

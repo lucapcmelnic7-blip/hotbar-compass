@@ -42,7 +42,8 @@ public final class Players {
 		DimSettings d = Dims.of(p.getEntityWorld());
 		String want = d == null ? "" : d.id;
 		boolean rules = d != null && rulesApply(p);
-		if (!want.equals(pd.appliedDim) || rules != pd.appliedRules) {
+		String key = d == null ? "" : d.mode + "/" + d.separateInventory;
+		if (!want.equals(pd.appliedDim) || rules != pd.appliedRules || !key.equals(pd.appliedKey)) {
 			undo(p, pd);
 			if (d != null) apply(p, pd, d, rules);
 			pd.save(p);
@@ -63,11 +64,13 @@ public final class Players {
 		}
 		pd.appliedDim = "";
 		pd.appliedRules = false;
+		pd.appliedKey = "";
 	}
 
 	private static void apply(ServerPlayerEntity p, PlayerData pd, DimSettings d, boolean rules) {
 		pd.appliedDim = d.id;
 		pd.appliedRules = rules;
+		pd.appliedKey = d.mode + "/" + d.separateInventory;
 		if (!rules) return;
 		if (d.mode != DimSettings.Mode.KEEP) {
 			GameMode m = GameMode.valueOf(d.mode.name());
