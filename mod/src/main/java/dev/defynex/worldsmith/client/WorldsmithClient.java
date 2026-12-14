@@ -27,8 +27,8 @@ public class WorldsmithClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		KeyBinding.Category cat = KeyBinding.Category.create(Identifier.of(Worldsmith.MOD_ID, "main"));
-		editorKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.worldsmith.editor", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F7, cat));
-		testKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.worldsmith.test", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F6, cat));
+		editorKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.worldsmith.editor", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_U, cat));
+		testKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.worldsmith.test", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Y, cat));
 
 		ClientPlayNetworking.registerGlobalReceiver(Net.Env.ID, (p, ctx) -> ctx.client().execute(() -> ClientEnv.set(p.json())));
 		ClientPlayNetworking.registerGlobalReceiver(Net.Editor.ID, (p, ctx) -> ctx.client().execute(() -> EditorScreen.receive(p.dims(), p.current(), p.sounds(), p.open())));
@@ -59,7 +59,12 @@ public class WorldsmithClient implements ClientModInitializer {
 	}
 
 	private static void action(String a) {
-		if (ClientPlayNetworking.canSend(Net.Action.ID)) ClientPlayNetworking.send(new Net.Action(a, "", ""));
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (!ClientPlayNetworking.canSend(Net.Action.ID)) {
+			if (mc.player != null) mc.player.sendMessage(net.minecraft.text.Text.literal("This server doesn't have Worldsmith installed.").formatted(net.minecraft.util.Formatting.RED), true);
+			return;
+		}
+		ClientPlayNetworking.send(new Net.Action(a, "", ""));
 	}
 
 	/** Screenshot test (CI): opens the editor with sample data on the title screen and saves a picture of every tab. */

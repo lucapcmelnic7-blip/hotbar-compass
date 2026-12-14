@@ -177,7 +177,7 @@ public class EditorScreen extends Screen {
 				button(rx, y, hw, "Teleport there", () -> send(new Net.Action("tp", e.id, "")));
 				button(x2, y, hw, "Set spawn here", () -> send(new Net.Action("setspawn", e.id, "")));
 				y += 22;
-				button(rx, y, hw, "Test (F6)", () -> { send(new Net.Action("test", e.id, "")); close(); });
+				button(rx, y, hw, "Test (Y)", () -> { send(new Net.Action("test", e.id, "")); close(); });
 				button(x2, y, hw, "Leave dimension", () -> send(new Net.Action("leave", e.id, "")));
 			}
 			case SKY -> {
@@ -455,7 +455,7 @@ public class EditorScreen extends Screen {
 				ctx.drawText(textRenderer, textRenderer.trimToWidth("Layers for new chunks (bottom to top, block*count)", rw), rx, y + 34, MUT, false);
 				int iy = y + 122;
 				ctx.drawText(textRenderer, String.format(Locale.ROOT, "Spawn: %.1f  %.1f  %.1f", edit.spawnX, edit.spawnY, edit.spawnZ), rx, iy, MUT, false);
-				wrap(ctx, "Builders (ops) keep creative and their items here. Press F6 inside to play it as a normal player.", rx, iy + 14, rw, DIM);
+				wrap(ctx, "Builders (ops) keep creative and their items here. Press Y inside to play it as a normal player.", rx, iy + 14, rw, DIM);
 			}
 			case SKY -> drawPicker(ctx);
 			case TIME -> {
@@ -465,7 +465,7 @@ public class EditorScreen extends Screen {
 				wrap(ctx, "Physics apply to everyone, builders too.", rx, y + 74, rw, DIM);
 			}
 			case RULES -> {
-				wrap(ctx, "Rules apply to players. Builders are free unless they are in test mode (F6).", rx, y + 74, rw, DIM);
+				wrap(ctx, "Rules apply to players. Builders are free unless they are in test mode (Y).", rx, y + 74, rw, DIM);
 			}
 			case SOUND -> {
 				int ny = wrap(ctx, "Put .ogg files in world/worldsmith/sounds on the server, then press Rescan. Players download them once.", rx, y + 52, rw, MUT);

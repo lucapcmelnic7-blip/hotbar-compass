@@ -259,7 +259,10 @@ public class Worldsmith implements ModInitializer {
 	}
 
 	private static void action(ServerPlayerEntity p, String action, String id, String arg) {
-		if (!Players.isBuilder(p)) return;
+		if (!Players.isBuilder(p)) {
+			p.sendMessage(Text.literal("Worldsmith tools are for operators. Turn on cheats in singleplayer, or /op yourself on a server.").formatted(Formatting.RED), false);
+			return;
+		}
 		MinecraftServer s = p.getEntityWorld().getServer();
 		String err = null;
 		switch (action) {

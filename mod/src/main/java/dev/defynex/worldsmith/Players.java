@@ -168,7 +168,7 @@ public final class Players {
 			p.teleport(w, d.spawnX, d.spawnY, d.spawnZ, Set.of(), d.spawnYaw, d.spawnPitch, true);
 			p.fallDistance = 0;
 			refresh(p);
-			Net.send(p, new Net.Toast("TEST MODE", "Playing " + d.name + " as a player. Press F6 to go back to building."));
+			Net.send(p, new Net.Toast("TEST MODE", "Playing " + d.name + " as a player. Press Y to go back to building."));
 			return;
 		}
 		pd.testing = false;
