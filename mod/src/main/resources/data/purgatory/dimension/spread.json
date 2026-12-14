@@ -4,7 +4,7 @@
     "type": "minecraft:flat",
     "settings": {
       "biome": "purgatory:spread",
-      "features": true,
+      "features": false,
       "lakes": false,
       "layers": [
         {

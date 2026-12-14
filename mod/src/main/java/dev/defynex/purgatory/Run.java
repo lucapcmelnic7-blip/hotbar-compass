@@ -88,6 +88,7 @@ public final class Run {
 		long seed = w.getSeed();
 		p.stopRiding();
 		Vec3d at = spawn(s, seed);
+		dev.defynex.purgatory.gen.Builder.around(w, at.x, at.z, 2);
 		p.teleport(w, at.x, at.y, at.z, Set.of(), yawToward(s, seed), 0f, true);
 		p.fallDistance = 0;
 		title(p, Text.literal(s.numeral).formatted(Formatting.GRAY), Text.literal(s.title).formatted(Formatting.DARK_GRAY));

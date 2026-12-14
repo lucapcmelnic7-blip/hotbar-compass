@@ -4,7 +4,7 @@
     "type": "minecraft:flat",
     "settings": {
       "biome": "purgatory:still_water",
-      "features": true,
+      "features": false,
       "lakes": false,
       "layers": [
         {

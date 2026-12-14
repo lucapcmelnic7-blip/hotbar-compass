@@ -4,21 +4,7 @@
   "effects": {
     "water_color": "#20262a"
   },
-  "features": [
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    [
-      "purgatory:hollow_wood"
-    ],
-    []
-  ],
+  "features": [],
   "has_precipitation": false,
   "spawn_costs": {},
   "spawners": {

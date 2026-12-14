@@ -4,7 +4,7 @@
     "type": "minecraft:flat",
     "settings": {
       "biome": "purgatory:hollow_wood",
-      "features": true,
+      "features": false,
       "lakes": false,
       "layers": [
         {

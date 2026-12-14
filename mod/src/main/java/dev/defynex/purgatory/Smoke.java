@@ -19,17 +19,17 @@ final class Smoke {
 				long seed = w.getSeed();
 				Vec3d sp = Run.spawn(s, seed);
 				BlockPos at = BlockPos.ofFloored(sp);
-				w.getChunk(at.getX() >> 4, at.getZ() >> 4);
+				dev.defynex.purgatory.gen.Builder.around(w, sp.x, sp.z, 1);
 				BlockState below = w.getBlockState(at.down()), here = w.getBlockState(at);
 				double[] e = s.exit(seed);
 				BlockPos ex = BlockPos.ofFloored(e[0], 60, e[1]);
-				w.getChunk(ex.getX() >> 4, ex.getZ() >> 4);
+				dev.defynex.purgatory.gen.Builder.around(w, e[0], e[1], 1);
 				StringBuilder column = new StringBuilder();
 				for (int y = 30; y <= 170; y += 10) {
 					String b = w.getBlockState(new BlockPos(ex.getX(), y, ex.getZ())).getBlock().toString().replace("Block{minecraft:", "").replace("}", "");
 					column.append(y).append('=').append(b).append(' ');
 				}
-				boolean solid = !below.isAir() || s == Sector.STILL_WATER;
+				boolean solid = !below.isAir() || (s == Sector.STILL_WATER && column.indexOf("water") > 0);
 				Purgatory.LOGGER.info("SMOKE {} {}: spawn {} below={} at={} | exit {} {} column: {}", solid ? "OK" : "FAIL", s.id,
 						at.toShortString(), below.getBlock(), here.getBlock(), (int) e[0], (int) e[1], column);
 				if (!solid) ok = false;

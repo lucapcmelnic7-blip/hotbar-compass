@@ -25,6 +25,7 @@ public class RidgeGen extends SectorGen {
 
 	@Override
 	protected void column(Col c, long seed, int x, int z) {
+		c.set(0, Blocks.BEDROCK.getDefaultState());
 		int s = surface(seed, x, z);
 		double[] e = Sector.RIDGE.exit(seed);
 		int ex = (int) Math.floor(e[0]);

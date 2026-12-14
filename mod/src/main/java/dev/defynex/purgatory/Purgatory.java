@@ -1,10 +1,8 @@
 package dev.defynex.purgatory;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
-import dev.defynex.purgatory.gen.LakeGen;
-import dev.defynex.purgatory.gen.RidgeGen;
-import dev.defynex.purgatory.gen.SpreadGen;
-import dev.defynex.purgatory.gen.WoodGen;
+import dev.defynex.purgatory.gen.Builder;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import dev.defynex.purgatory.entity.Entities;
 import dev.defynex.purgatory.net.Net;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -48,10 +46,7 @@ public class Purgatory implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		Registry.register(Registries.FEATURE, Identifier.of(MOD_ID, "still_water"), new LakeGen());
-		Registry.register(Registries.FEATURE, Identifier.of(MOD_ID, "ridge"), new RidgeGen());
-		Registry.register(Registries.FEATURE, Identifier.of(MOD_ID, "hollow_wood"), new WoodGen());
-		Registry.register(Registries.FEATURE, Identifier.of(MOD_ID, "spread"), new SpreadGen());
+		ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> Builder.onLoad(world, chunk));
 		Entities.init();
 		Net.register();
 		ServerPlayNetworking.registerGlobalReceiver(Net.Answer.ID, (payload, ctx) -> Ferry.answer(ctx.player(), payload.id(), payload.choice()));
@@ -78,6 +73,7 @@ public class Purgatory implements ModInitializer {
 					try { t.run.run(); } catch (Exception e) { LOGGER.error("Task failed", e); }
 				}
 			}
+			Builder.tick(s);
 			Ferry.tick(s);
 			Run.tick(s);
 		});
