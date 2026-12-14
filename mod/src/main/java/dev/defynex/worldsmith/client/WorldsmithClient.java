@@ -41,6 +41,7 @@ public class WorldsmithClient implements ClientModInitializer {
 			Fade.tick();
 			Toasts.tick();
 			Audio.tick();
+			Particles.tick(mc);
 			if (mc.player != null && mc.currentScreen == null) {
 				while (editorKey.wasPressed()) action("edit");
 				while (testKey.wasPressed()) action("test");
@@ -67,9 +68,36 @@ public class WorldsmithClient implements ClientModInitializer {
 		ClientPlayNetworking.send(new Net.Action(a, "", ""));
 	}
 
-	/** Screenshot test (CI): opens the editor with sample data on the title screen and saves a picture of every tab. */
+	/** Screenshot test (CI): opens the editor with sample data on the title screen and saves a picture of every tab and the picker. */
 	static final class Shots {
 		private static int t = -1, step = 0;
+
+		private static List<DimSettings> sample() {
+			DimSettings a = DimSettings.fromTemplate("sector_one", DimSettings.Template.WATER);
+			a.name = "Still Water";
+			a.fogType = DimSettings.FogType.HEIGHT;
+			DimSettings.ParticleLayer l = new DimSettings.ParticleLayer();
+			l.type = "minecraft:white_ash";
+			a.particleLayers.add(l);
+			DimSettings.ParticleLayer l2 = new DimSettings.ParticleLayer();
+			l2.type = "minecraft:end_rod";
+			l2.pattern = DimSettings.Pattern.SWIRL;
+			a.particleLayers.add(l2);
+			DimSettings.Effect e = new DimSettings.Effect();
+			e.id = "minecraft:darkness";
+			a.effects.add(e);
+			a.borderSize = 2000;
+			a.deathY = 10;
+			a.voidAction = DimSettings.VoidAction.LOOP_TO_TOP;
+			a.customCelestial = true;
+			DimSettings b = DimSettings.fromTemplate("the_ridge", DimSettings.Template.CLOUDS);
+			b.name = "The Ridge";
+			DimSettings c = DimSettings.fromTemplate("lava", DimSettings.Template.LAVA_SEA);
+			c.name = "The Spread";
+			DimSettings d = DimSettings.fromTemplate("forest", DimSettings.Template.FLAT);
+			d.name = "Hollow Wood";
+			return List.of(a, b, c, d);
+		}
 
 		static void tick(MinecraftClient mc) {
 			if (t < 0) {
@@ -78,18 +106,14 @@ public class WorldsmithClient implements ClientModInitializer {
 			}
 			t++;
 			EditorScreen.Tab[] tabs = EditorScreen.Tab.values();
-			if (t == 60 + step * 40 && step < tabs.length) {
-				DimSettings a = DimSettings.fromTemplate("sector_one", DimSettings.Template.WATER);
-				a.name = "Still Water";
-				DimSettings b = DimSettings.fromTemplate("the_ridge", DimSettings.Template.CLOUDS);
-				b.name = "The Ridge";
-				DimSettings c = DimSettings.fromTemplate("lava", DimSettings.Template.LAVA_SEA);
-				c.name = "The Spread";
-				EditorScreen.preview(List.of(a, b, c), List.of("dread_loop", "spread_loop"), tabs[step]);
+			int total = tabs.length + 1; // + the picker
+			if (step < total && t == 60 + step * 40) {
+				EditorScreen.preview(sample(), List.of("dread_loop", "spread_loop"), step < tabs.length ? tabs[step] : EditorScreen.Tab.PARTICLES);
+				if (step == tabs.length) EditorScreen.testPicker = "particles";
 				mc.setScreen(new EditorScreen());
 			}
-			if (t == 80 + step * 40 && step < tabs.length) {
-				String name = "editor_" + tabs[step].name().toLowerCase();
+			if (step < total && t == 80 + step * 40) {
+				String name = step < tabs.length ? "editor_" + tabs[step].name().toLowerCase() : "editor_picker";
 				ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(), img -> {
 					try (img) {
 						Path dir = mc.runDirectory.toPath().resolve("worldsmith-shots");
@@ -102,7 +126,7 @@ public class WorldsmithClient implements ClientModInitializer {
 				});
 				step++;
 			}
-			if (step >= tabs.length && t > 80 + step * 40 + 40) {
+			if (step >= total && t > 80 + total * 40 + 20) {
 				Worldsmith.LOGGER.info("SHOTS DONE");
 				mc.scheduleStop();
 			}

@@ -243,10 +243,21 @@ public final class Dims {
 		return null;
 	}
 
-	/** World-level settings: time and weather. */
+	private static final Map<String, Double> timeCarry = new HashMap<>();
+
+	/** World-level settings: time, weather and border. */
 	static void applyWorld(DimSettings d) {
 		ServerWorld w = world(d.id);
 		if (w == null) return;
+		var border = w.getWorldBorder();
+		if (d.borderSize > 0) {
+			border.setCenter(d.borderX, d.borderZ);
+			border.setSize(d.borderSize);
+		} else {
+			border.setCenter(0, 0);
+			border.setSize(5.9999968E7);
+		}
+		for (ServerPlayerEntity p : w.getPlayers()) Players.sendBorder(p, w);
 		if (d.time >= 0) w.setTimeOfDay(d.time);
 		switch (d.weather) {
 			case CLEAR -> w.setWeather(1_000_000, 0, false, false);
@@ -256,6 +267,16 @@ public final class Dims {
 	}
 
 	public static void tick(MinecraftServer s) {
+		// faster or slower days
+		for (DimSettings d : settings.values()) {
+			if (d.time >= 0 || Math.abs(d.daySpeed - 1f) < 0.001f) continue;
+			ServerWorld w = world(d.id);
+			if (w == null) continue;
+			double carry = timeCarry.getOrDefault(d.id, 0.0) + (d.daySpeed - 1f);
+			long whole = (long) Math.floor(carry);
+			timeCarry.put(d.id, carry - whole);
+			if (whole != 0) w.setTimeOfDay(Math.max(0, w.getTimeOfDay() + whole));
+		}
 		// keep fixed times fixed (a sleeping player or /time could move them)
 		if (s.getTicks() % 20 == 0) {
 			for (DimSettings d : settings.values()) {

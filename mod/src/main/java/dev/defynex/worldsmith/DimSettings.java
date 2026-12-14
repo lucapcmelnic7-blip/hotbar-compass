@@ -16,6 +16,23 @@ public class DimSettings {
 	public enum Particles { NONE, ASH, WHITE_ASH, SPORES, WARPED_SPORES, SNOW, EMBERS, PETALS, BUBBLES, DUST }
 	public enum Mode { KEEP, ADVENTURE, SURVIVAL, CREATIVE, SPECTATOR }
 	public enum DeathAction { NORMAL, RESPAWN_HERE, SEND_BACK }
+	public enum FogType { NORMAL, NONE, THICK, WALL, HEIGHT, PULSE, STORM }
+	public enum Pattern { FALL, RISE, DRIFT, SWIRL, STILL, SPARKLE, RAIN }
+	public enum VoidAction { DEATH_ACTION, LOOP_TO_TOP }
+
+	/** One layer of particles drifting around players. */
+	public static class ParticleLayer {
+		public String type = "minecraft:ash";
+		public Pattern pattern = Pattern.FALL;
+		public float density = 0.4f, speed = 1f;
+		public int radius = 20;
+	}
+
+	/** A status effect everyone inside always has. */
+	public static class Effect {
+		public String id = "minecraft:night_vision";
+		public int level = 0;
+	}
 
 	// identity
 	public String id = "";
@@ -32,6 +49,16 @@ public class DimSettings {
 	public float cloudHeight = 192f;
 	public float stars = 0f;
 	public float skyLight = 1f;
+	public FogType fogType = FogType.NORMAL;
+	/** For height fog: fog gets thick below this y. For pulse/storm: how fast it moves. */
+	public int fogHeight = 60;
+	public float fogSpeed = 1f;
+	// sun, moon and stars
+	public boolean customCelestial = false;
+	public float sunAngle = 0f, moonAngle = 180f, starAngle = 0f;
+	public int moonPhase = 0;
+	public int sunsetColor = 0xFF8040, skyLightColor = 0xFFFFFF;
+	public boolean customSkyLightColor = false;
 
 	// time and weather
 	/** -1 = normal day cycle, otherwise the fixed time of day (0-23999). */
@@ -39,6 +66,12 @@ public class DimSettings {
 	public Weather weather = Weather.CLEAR;
 	public Particles particles = Particles.NONE;
 	public float particleDensity = 0.5f;
+	public java.util.List<ParticleLayer> particleLayers = new ArrayList<>();
+	public float daySpeed = 1f;
+	public int borderSize = 0;
+	public double borderX = 0, borderZ = 0;
+	public java.util.List<Effect> effects = new ArrayList<>();
+	public VoidAction voidAction = VoidAction.DEATH_ACTION;
 
 	// physics (multipliers, 1 = normal)
 	public float gravity = 1f, jump = 1f, speed = 1f;
@@ -83,6 +116,44 @@ public class DimSettings {
 		if (mode == null) mode = Mode.ADVENTURE;
 		if (deathAction == null) deathAction = DeathAction.RESPAWN_HERE;
 		if (music == null) music = "";
+		if (fogType == null) fogType = FogType.NORMAL;
+		if (voidAction == null) voidAction = VoidAction.DEATH_ACTION;
+		if (particleLayers == null) particleLayers = new ArrayList<>();
+		if (effects == null) effects = new ArrayList<>();
+		// older saves: one simple particle setting becomes a layer
+		if (particles != Particles.NONE && particleLayers.isEmpty()) {
+			ParticleLayer l = new ParticleLayer();
+			l.type = switch (particles) {
+				case ASH -> "minecraft:ash"; case WHITE_ASH -> "minecraft:white_ash"; case SPORES -> "minecraft:crimson_spore";
+				case WARPED_SPORES -> "minecraft:warped_spore"; case SNOW -> "minecraft:snowflake"; case EMBERS -> "minecraft:small_flame";
+				case PETALS -> "minecraft:spore_blossom_air"; case BUBBLES -> "minecraft:bubble_pop"; default -> "minecraft:mycelium";
+			};
+			l.density = particleDensity;
+			particleLayers.add(l);
+		}
+		particles = Particles.NONE;
+		while (particleLayers.size() > 6) particleLayers.remove(particleLayers.size() - 1);
+		particleLayers.removeIf(java.util.Objects::isNull);
+		for (ParticleLayer l : particleLayers) {
+			if (l.type == null || l.type.isBlank()) l.type = "minecraft:ash";
+			if (l.pattern == null) l.pattern = Pattern.FALL;
+			l.density = clamp(l.density, 0, 1);
+			l.speed = clamp(l.speed, 0, 4);
+			l.radius = Math.max(4, Math.min(48, l.radius));
+		}
+		while (effects.size() > 6) effects.remove(effects.size() - 1);
+		effects.removeIf(e -> e == null || e.id == null || e.id.isBlank());
+		for (Effect e : effects) e.level = Math.max(0, Math.min(9, e.level));
+		fogHeight = Math.max(-64, Math.min(320, fogHeight));
+		fogSpeed = clamp(fogSpeed, 0.1f, 5f);
+		sunAngle = ((sunAngle % 360) + 360) % 360;
+		moonAngle = ((moonAngle % 360) + 360) % 360;
+		starAngle = ((starAngle % 360) + 360) % 360;
+		moonPhase = Math.floorMod(moonPhase, 8);
+		sunsetColor &= 0xFFFFFF;
+		skyLightColor &= 0xFFFFFF;
+		daySpeed = clamp(daySpeed, 0, 20);
+		borderSize = Math.max(0, Math.min(1_000_000, borderSize));
 		fogStart = clamp(fogStart, 0, 1024);
 		fogEnd = clamp(fogEnd, fogStart + 1, 2048);
 		cloudHeight = clamp(cloudHeight, -64, 512);
@@ -123,13 +194,14 @@ public class DimSettings {
 			case FLAT -> { s.layers = "minecraft:bedrock*1,minecraft:stone*60,minecraft:dirt*3,minecraft:grass_block*1"; s.spawnY = 1; }
 			case STONE -> { s.layers = "minecraft:bedrock*1,minecraft:deepslate*40,minecraft:stone*24"; s.spawnY = 1; s.skyColor = 0x6C7480; s.fogColor = 0x8A9099; }
 			case SAND -> { s.layers = "minecraft:bedrock*1,minecraft:sandstone*58,minecraft:sand*6"; s.spawnY = 1; s.skyColor = 0xE0C48C; s.fogColor = 0xE8D2A0; }
-			case SNOW -> { s.layers = "minecraft:bedrock*1,minecraft:stone*58,minecraft:packed_ice*2,minecraft:snow_block*4"; s.spawnY = 1; s.skyColor = 0xC8D8E8; s.fogColor = 0xE4ECF4; s.particles = Particles.SNOW; }
+			case SNOW -> { s.layers = "minecraft:bedrock*1,minecraft:stone*58,minecraft:packed_ice*2,minecraft:snow_block*4"; s.spawnY = 1; s.skyColor = 0xC8D8E8; s.fogColor = 0xE4ECF4; s.particles = Particles.SNOW; s.weather = Weather.CLEAR; }
 			case WATER -> { s.layers = "minecraft:bedrock*1,minecraft:stone*40,minecraft:gravel*2,minecraft:water*21"; s.spawnY = 2; s.skyColor = 0x2B3036; s.fogColor = 0x2B3036; s.fogEnd = 64; }
 			case LAVA_SEA -> { s.layers = "minecraft:bedrock*1,minecraft:basalt*30,minecraft:lava*20"; s.spawnY = 12; s.skyColor = 0x1C0602; s.fogColor = 0x3A0F05; s.fogEnd = 96; s.particles = Particles.ASH; s.time = 18000; }
 			case CLOUDS -> { s.layers = ""; s.spawnY = 130; s.clouds = true; s.cloudHeight = 126; s.skyColor = 0x8FA0B3; s.fogColor = 0xB9C2CC; s.fogEnd = 220; s.deathY = 40; }
 		}
 		// for layered templates spawnY is "blocks above the top layer"; resolved once layers are known
 		if (!s.layers.isEmpty()) s.spawnY = -64 + layerHeight(s.layers) + (s.spawnY - 1);
+		s.sanitize();
 		return s;
 	}
 

@@ -38,7 +38,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-utils libgl1-mesa-dri > /dev/null
           mkdir -p runc && printf "onboardAccessibility:false\ntutorialStep:none\nskipMultiplayerWarning:true\n" > runc/options.txt
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runShots --no-configuration-cache > shots.log 2>&1 || true
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 900 xvfb-run -a -s "-screen 0 1600x900x24" ./gradlew runShots --no-configuration-cache > shots.log 2>&1 || true
           echo "---- CLIENT TEST ----"
           grep -hE "SHOT|Exception|Caused by|ERROR|OpenGL|GL version" shots.log | head -80 || true
           mkdir -p /tmp/shots && cp runc/worldsmith-shots/*.png /tmp/shots/ 2>/dev/null || true

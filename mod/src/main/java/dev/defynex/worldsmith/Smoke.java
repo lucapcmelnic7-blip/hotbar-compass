@@ -111,6 +111,32 @@ final class Smoke {
 		s.getPlayerManager().removeFromOperators(new net.minecraft.server.PlayerConfigEntry(fp.getGameProfile()));
 		Dims.update("smoke_flat", n);
 
+		// stage 2 world settings
+		DimSettings w2 = Dims.get("smoke_flat").copy();
+		w2.borderSize = 200;
+		w2.borderX = 10;
+		DimSettings.Effect eff = new DimSettings.Effect();
+		eff.id = "minecraft:night_vision";
+		w2.effects.add(eff);
+		DimSettings.ParticleLayer pl = new DimSettings.ParticleLayer();
+		pl.type = "minecraft:end_rod";
+		pl.pattern = DimSettings.Pattern.SWIRL;
+		w2.particleLayers.add(pl);
+		w2.fogType = DimSettings.FogType.HEIGHT;
+		check(Dims.update("smoke_flat", w2) == null, "update stage 2 settings");
+		check(Math.abs(fw.getWorldBorder().getSize() - 200) < 0.01 && Math.abs(fw.getWorldBorder().getCenterX() - 10) < 0.01, "world border applied (" + fw.getWorldBorder().getSize() + ")");
+		check(Math.abs(s.getOverworld().getWorldBorder().getSize() - 200) > 1, "overworld border untouched");
+		Players.refresh(fp);
+		Players.effects(fp, Dims.get("smoke_flat"));
+		check(fp.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.NIGHT_VISION), "always-on effect given");
+		DimSettings w3 = Dims.get("smoke_flat").copy();
+		w3.effects.clear();
+		Dims.update("smoke_flat", w3);
+		Players.effects(fp, Dims.get("smoke_flat"));
+		check(!fp.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.NIGHT_VISION), "effect removed when taken out of settings");
+		DimSettings old = DimSettings.fromJson("{\"id\":\"legacy\",\"particles\":\"SNOW\",\"particleDensity\":0.3}");
+		check(old.particleLayers.size() == 1 && old.particleLayers.get(0).type.equals("minecraft:snowflake"), "old particle setting migrates to a layer");
+		check(Dims.get("smoke_flat").particleLayers.size() == 1 && Dims.get("smoke_flat").fogType == DimSettings.FogType.HEIGHT, "layers and fog type saved");
 		check(Dims.cloneDim("smoke_flat", "smoke_clone") == null, "clone");
 		ServerWorld cw = Dims.world("smoke_clone");
 		check(cw != null && cw.getBlockState(below).isOf(Blocks.GRASS_BLOCK), "clone has the built terrain");
@@ -129,6 +155,8 @@ final class Smoke {
 		check(f != null && Math.abs(f.gravity - 0.5f) < 0.001 && f.time == 18000 && f.skyColor == 0x123456, "settings saved across restart");
 		ServerWorld fw = Dims.world("smoke_flat");
 		check(fw != null && Math.floorMod(fw.getTimeOfDay(), 24000L) == 18000, "fixed time after restart");
+		check(fw != null && Math.abs(fw.getWorldBorder().getSize() - 200) < 0.01, "border after restart (" + (fw == null ? -1 : fw.getWorldBorder().getSize()) + ")");
+		check(f != null && f.particleLayers.size() == 1 && f.particleLayers.get(0).pattern == DimSettings.Pattern.SWIRL, "particle layers after restart");
 		for (String id : new String[]{"smoke_void", "smoke_flat", "smoke_water", "smoke_clone"}) check(Dims.delete(id) == null, "delete " + id);
 		check(Dims.all().isEmpty(), "all test dimensions gone");
 	}

@@ -50,6 +50,9 @@ public final class Players {
 			pd.save(p);
 		}
 		attributes(p, d);
+		effects(p, d);
+		if (d != null) sendBorder(p, p.getEntityWorld());
+		else if (p.getEntityWorld() != null) sendBorder(p, p.getEntityWorld());
 		Net.send(p, new Net.Env(d == null ? "" : d.toJson()));
 	}
 
@@ -85,6 +88,35 @@ public final class Players {
 			PlayerData.loadInventory(p, pd.inventories.remove("dim:" + d.id));
 			pd.invSwapped = true;
 		}
+	}
+
+	public static void sendBorder(ServerPlayerEntity p, ServerWorld w) {
+		p.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.WorldBorderInitializeS2CPacket(w.getWorldBorder()));
+	}
+
+	/** Always-on effects: refreshed every 2 seconds, removed when they leave. */
+	private static final java.util.Map<java.util.UUID, java.util.Set<String>> givenEffects = new java.util.HashMap<>();
+
+	static void effects(ServerPlayerEntity p, DimSettings d) {
+		java.util.Set<String> had = givenEffects.getOrDefault(p.getUuid(), java.util.Set.of());
+		java.util.Set<String> now = new java.util.HashSet<>();
+		if (d != null && rulesApply(p)) {
+			for (DimSettings.Effect e : d.effects) {
+				Identifier id = Identifier.tryParse(e.id);
+				if (id == null) continue;
+				var entry = net.minecraft.registry.Registries.STATUS_EFFECT.getEntry(id);
+				if (entry.isEmpty()) continue;
+				p.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(entry.get(), 100, e.level, true, false, true));
+				now.add(e.id);
+			}
+		}
+		for (String old : had) {
+			if (now.contains(old)) continue;
+			Identifier id = Identifier.tryParse(old);
+			if (id != null) net.minecraft.registry.Registries.STATUS_EFFECT.getEntry(id).ifPresent(p::removeStatusEffect);
+		}
+		if (now.isEmpty()) givenEffects.remove(p.getUuid());
+		else givenEffects.put(p.getUuid(), now);
 	}
 
 	private static void attributes(ServerPlayerEntity p, DimSettings d) {
@@ -221,10 +253,24 @@ public final class Players {
 		for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
 			if (second) rememberOutside(p);
 			DimSettings d = Dims.of(p.getEntityWorld());
-			if (d == null) continue;
+			if (d == null) {
+				if (second && givenEffects.containsKey(p.getUuid())) effects(p, null);
+				continue;
+			}
+			if (server.getTicks() % 40 == 0) effects(p, d);
 			if (second && !d.hunger && rulesApply(p)) {
 				p.getHungerManager().setFoodLevel(20);
 				p.getHungerManager().setSaturationLevel(5f);
+			}
+			if (d.voidAction == DimSettings.VoidAction.LOOP_TO_TOP && d.deathY > -999 && p.getY() < d.deathY && !p.isSpectator()) {
+				// fall forever: drop out of the bottom, come back in from the top, keeping your speed
+				ServerWorld w = p.getEntityWorld();
+				var v = p.getVelocity();
+				p.teleport(w, p.getX(), w.getTopYInclusive() - 2, p.getZ(), Set.of(), p.getYaw(), p.getPitch(), false);
+				p.setVelocity(v);
+				p.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket(p));
+				p.fallDistance = 0;
+				continue;
 			}
 			if (d.deathY > -999 && p.getY() < d.deathY && !p.isSpectator() && (rulesApply(p) || !p.getAbilities().flying)) {
 				if (d.deathAction == DimSettings.DeathAction.NORMAL) p.kill(p.getEntityWorld());
