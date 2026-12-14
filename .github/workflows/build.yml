@@ -24,13 +24,6 @@ jobs:
         with:
           name: worldsmith-jar
           path: mod/build/libs/
-      - name: print permission API
-        run: |
-          J=$(find ~/.gradle/caches -name "minecraft-merged*.jar" -path "*yarn*" | grep -v sources | head -1)
-          echo "JAR=$J"
-          for c in net.minecraft.server.network.ServerPlayerEntity net.minecraft.entity.player.PlayerEntity net.minecraft.entity.Entity net.minecraft.server.PlayerManager net.minecraft.server.MinecraftServer net.minecraft.command.permission.PermissionSourcePredicate net.minecraft.command.permission.LeveledPermissionPredicate net.minecraft.command.permission.Permission net.minecraft.command.permission.PermissionLevel net.minecraft.command.permission.Permissions net.minecraft.command.permission.PermissionChecks net.minecraft.command.permission.PermissionCheck; do
-            echo "== $c"; javap -cp "$J" $c | grep -iE "permission|commandsource|operator|isop|class |interface |enum " | head -30
-          done
       - name: server test (two boots)
         if: github.event_name != 'pull_request'
         run: |

@@ -194,7 +194,7 @@ public class Worldsmith implements ModInitializer {
 	}
 
 	static boolean builder(ServerCommandSource src) {
-		return CommandManager.<ServerCommandSource>requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK).test(src);
+		return CommandManager.GAMEMASTERS_CHECK.allows(src.getPermissions());
 	}
 
 	private static int reply(ServerCommandSource src, String err, String ok) {

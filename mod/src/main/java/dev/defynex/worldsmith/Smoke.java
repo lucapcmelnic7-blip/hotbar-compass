@@ -104,6 +104,11 @@ final class Smoke {
 		check(fp.getGameMode() == GameMode.SURVIVAL, "rules undone: game mode restored (" + fp.getGameMode() + ")");
 		check(fp.getInventory().getStack(0).isOf(Items.DIAMOND_SWORD), "inventory restored after leaving");
 		check(g != null && Math.abs(g.getValue() - 0.08) < 0.001, "physics undone");
+		check(!Players.isBuilder(fp), "a normal player is not a builder");
+		s.getPlayerManager().addToOperators(new net.minecraft.server.PlayerConfigEntry(fp.getGameProfile()));
+		check(Players.isBuilder(fp), "an operator is a builder");
+		check(Worldsmith.builder(fp.getCommandSource()), "an operator can use /ws");
+		s.getPlayerManager().removeFromOperators(new net.minecraft.server.PlayerConfigEntry(fp.getGameProfile()));
 		Dims.update("smoke_flat", n);
 
 		check(Dims.cloneDim("smoke_flat", "smoke_clone") == null, "clone");

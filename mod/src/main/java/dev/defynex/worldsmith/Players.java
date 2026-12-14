@@ -28,7 +28,8 @@ public final class Players {
 			SPEED = Identifier.of(Dims.NS, "speed"), FALL = Identifier.of(Dims.NS, "fall");
 
 	public static boolean isBuilder(ServerPlayerEntity p) {
-		return CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK).test(p.getCommandSource(p.getEntityWorld()));
+		// operators and singleplayer worlds with cheats: same rule as /gamemode
+		return CommandManager.GAMEMASTERS_CHECK.allows(p.getPermissions());
 	}
 
 	/** Rules (game mode, inventory, protection...) apply to players, and to builders only while testing. */
