@@ -129,7 +129,7 @@ public class DimSettings {
 			case CLOUDS -> { s.layers = ""; s.spawnY = 130; s.clouds = true; s.cloudHeight = 126; s.skyColor = 0x8FA0B3; s.fogColor = 0xB9C2CC; s.fogEnd = 220; s.deathY = 40; }
 		}
 		// for layered templates spawnY is "blocks above the top layer"; resolved once layers are known
-		if (!s.layers.isEmpty()) s.spawnY = -64 + layerHeight(s.layers) + s.spawnY;
+		if (!s.layers.isEmpty()) s.spawnY = -64 + layerHeight(s.layers) + (s.spawnY - 1);
 		return s;
 	}
 
