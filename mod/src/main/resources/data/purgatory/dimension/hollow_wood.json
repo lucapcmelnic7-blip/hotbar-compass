@@ -1,0 +1,18 @@
+{
+  "type": "purgatory:hollow_wood",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "purgatory:hollow_wood",
+      "features": true,
+      "lakes": false,
+      "layers": [
+        {
+          "block": "minecraft:air",
+          "height": 1
+        }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

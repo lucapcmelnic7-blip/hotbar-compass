@@ -1,0 +1,18 @@
+{
+  "type": "purgatory:ridge",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "purgatory:ridge",
+      "features": true,
+      "lakes": false,
+      "layers": [
+        {
+          "block": "minecraft:air",
+          "height": 1
+        }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

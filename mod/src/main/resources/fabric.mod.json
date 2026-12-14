@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "purgatory",
+	"version": "${version}",
+	"name": "Purgatory",
+	"description": "Month 1 event: the Ferryman, the skull cave and the sectors of Purgatory.",
+	"authors": ["Luca"],
+	"license": "All rights reserved",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["dev.luca.purgatory.Purgatory"],
+		"client": ["dev.luca.purgatory.client.PurgatoryClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}

@@ -1,0 +1,6 @@
+{
+	"music.dread_intro": {"sounds": [{"name": "purgatory:dread_intro", "stream": true}]},
+	"music.dread_loop": {"sounds": [{"name": "purgatory:dread_loop", "stream": true}]},
+	"music.spread_intro": {"sounds": [{"name": "purgatory:spread_intro", "stream": true}]},
+	"music.spread_loop": {"sounds": [{"name": "purgatory:spread_loop", "stream": true}]}
+}

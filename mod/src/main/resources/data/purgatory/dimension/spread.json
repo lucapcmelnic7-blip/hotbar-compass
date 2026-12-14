@@ -1,0 +1,18 @@
+{
+  "type": "purgatory:spread",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "purgatory:spread",
+      "features": true,
+      "lakes": false,
+      "layers": [
+        {
+          "block": "minecraft:air",
+          "height": 1
+        }
+      ],
+      "structure_overrides": []
+    }
+  }
+}
