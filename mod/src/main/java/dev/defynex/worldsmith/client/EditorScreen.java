@@ -177,7 +177,7 @@ public class EditorScreen extends Screen {
 				button(rx, y, hw, "Teleport there", () -> send(new Net.Action("tp", e.id, "")));
 				button(x2, y, hw, "Set spawn where I stand", () -> send(new Net.Action("setspawn", e.id, "")));
 				y += 22;
-				button(rx, y, hw, "Test as a player (F6)", () -> { send(new Net.Action("test", e.id, "")); onClose(); });
+				button(rx, y, hw, "Test as a player (F6)", () -> { send(new Net.Action("test", e.id, "")); close(); });
 				button(x2, y, hw, "Leave dimension", () -> send(new Net.Action("leave", e.id, "")));
 			}
 			case SKY -> {
