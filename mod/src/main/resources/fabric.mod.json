@@ -15,6 +15,9 @@
 		],
 		"client": [
 			"dev.defynex.worldsmith.client.WorldsmithClient"
+		],
+		"modmenu": [
+			"dev.defynex.worldsmith.client.ModMenuEntry"
 		]
 	},
 	"mixins": [
@@ -29,5 +32,6 @@
 		"java": ">=21",
 		"fabric-api": "*",
 		"fantasy": "*"
-	}
+	},
+	"icon": "assets/worldsmith/icon.png"
 }

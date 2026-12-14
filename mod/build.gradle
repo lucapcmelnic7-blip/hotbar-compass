@@ -66,3 +66,8 @@ loom {
 		}
 	}
 }
+
+jar {
+	// Mod Menu's interfaces are only copied for compiling; the real ones come from Mod Menu itself
+	exclude 'com/terraformersmc/**'
+}

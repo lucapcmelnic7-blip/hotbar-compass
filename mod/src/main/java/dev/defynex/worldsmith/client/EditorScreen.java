@@ -47,8 +47,13 @@ public class EditorScreen extends Screen {
 	private int dragging = 0; // 1 = saturation/value square, 2 = hue bar
 	private float hue, sat, val;
 
-	public EditorScreen() {
+	private final Screen parent;
+
+	public EditorScreen() { this(null); }
+
+	public EditorScreen(Screen parent) {
 		super(Text.literal("Worldsmith"));
+		this.parent = parent;
 	}
 
 	public static void receive(String dimsJson, String current, String soundsJson, boolean open) {
@@ -63,7 +68,11 @@ public class EditorScreen extends Screen {
 		} catch (Exception ignored) {}
 		var mc = net.minecraft.client.MinecraftClient.getInstance();
 		if (mc.currentScreen instanceof EditorScreen s) {
-			if (s.dirty > 0) return; // don't overwrite what you are typing
+			if (s.dirty > 0 && !open) return; // don't overwrite what you are typing
+			if (selected.isEmpty() || find(selected) == null) {
+				dims = list;
+				selected = !current.isEmpty() ? current : list.isEmpty() ? "" : list.get(0).id;
+			}
 			dims = list;
 			sounds = snd;
 			here = current;
@@ -406,7 +415,7 @@ public class EditorScreen extends Screen {
 	@Override
 	public void close() {
 		flush();
-		super.close();
+		if (client != null) client.setScreen(parent);
 	}
 
 	// ================================================================== drawing
