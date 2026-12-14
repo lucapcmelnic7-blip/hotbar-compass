@@ -156,7 +156,7 @@ public class EditorScreen extends Screen {
 
 		// tabs
 		int rx = px + lw + 18, rw = pw - lw - 26;
-		String[] names = {"General", "Sky", "Time", "Physics", "Rules", "Sound"};
+		String[] names = {"Main", "Sky", "Time", "Physics", "Rules", "Sound"};
 		int tw = (rw - 10) / 6;
 		for (int i = 0; i < names.length; i++) {
 			Tab t = Tab.values()[i];
@@ -175,9 +175,9 @@ public class EditorScreen extends Screen {
 				layers.setChangedListener(s -> { e.layers = s; changed(); });
 				y += 74;
 				button(rx, y, hw, "Teleport there", () -> send(new Net.Action("tp", e.id, "")));
-				button(x2, y, hw, "Set spawn where I stand", () -> send(new Net.Action("setspawn", e.id, "")));
+				button(x2, y, hw, "Set spawn here", () -> send(new Net.Action("setspawn", e.id, "")));
 				y += 22;
-				button(rx, y, hw, "Test as a player (F6)", () -> { send(new Net.Action("test", e.id, "")); close(); });
+				button(rx, y, hw, "Test (F6)", () -> { send(new Net.Action("test", e.id, "")); close(); });
 				button(x2, y, hw, "Leave dimension", () -> send(new Net.Action("leave", e.id, "")));
 			}
 			case SKY -> {
@@ -216,7 +216,7 @@ public class EditorScreen extends Screen {
 				slider(rx, y, hw, 0.1, 5, e.speed, v -> String.format(Locale.ROOT, "Speed: %.2fx", v), v -> e.speed = (float) v);
 				toggle(x2, y, hw, "Fall damage", () -> e.fallDamage, v -> e.fallDamage = v);
 				y += 26;
-				toggle(rx, y, hw, "Death below a height", () -> e.deathY > -999, v -> e.deathY = v ? 0 : -999);
+				toggle(rx, y, hw, "Death height", () -> e.deathY > -999, v -> e.deathY = v ? 0 : -999);
 				if (e.deathY > -999) slider(x2, y, hw, -64, 320, e.deathY, v -> "Below y " + Math.round(v), v -> e.deathY = (int) Math.round(v));
 			}
 			case RULES -> {
@@ -242,7 +242,7 @@ public class EditorScreen extends Screen {
 				});
 				y += 22;
 				slider(rx, y, hw, 0, 1, e.musicVolume, v -> "Volume: " + Math.round(v * 100) + "%", v -> e.musicVolume = (float) v);
-				button(x2, y, hw, "Rescan sounds folder", () -> send(new Net.Action("rescan", "", "")));
+				button(x2, y, hw, "Rescan folder", () -> send(new Net.Action("rescan", "", "")));
 			}
 		}
 	}
@@ -451,28 +451,25 @@ public class EditorScreen extends Screen {
 		switch (tab) {
 			case GENERAL -> {
 				ctx.drawText(textRenderer, "Name", rx, y, MUT, false);
-				ctx.drawText(textRenderer, "Template: " + edit.template.name().toLowerCase(Locale.ROOT) + "   id: " + edit.id, x2, y + 15, DIM, false);
-				ctx.drawText(textRenderer, "Layers for new chunks (bottom to top, block*count)", rx, y + 34, MUT, false);
+				ctx.drawText(textRenderer, textRenderer.trimToWidth(edit.id + " · " + edit.template.name().toLowerCase(Locale.ROOT), rw / 2 - 6), x2 + 4, y + 15, DIM, false);
+				ctx.drawText(textRenderer, textRenderer.trimToWidth("Layers for new chunks (bottom to top, block*count)", rw), rx, y + 34, MUT, false);
 				int iy = y + 122;
 				ctx.drawText(textRenderer, String.format(Locale.ROOT, "Spawn: %.1f  %.1f  %.1f", edit.spawnX, edit.spawnY, edit.spawnZ), rx, iy, MUT, false);
-				ctx.drawText(textRenderer, "Builders (ops) keep creative and their items here.", rx, iy + 14, DIM, false);
-				ctx.drawText(textRenderer, "Press F6 inside to play it as a normal player.", rx, iy + 24, DIM, false);
+				wrap(ctx, "Builders (ops) keep creative and their items here. Press F6 inside to play it as a normal player.", rx, iy + 14, rw, DIM);
 			}
 			case SKY -> drawPicker(ctx);
 			case TIME -> {
-				ctx.drawText(textRenderer, "Weather and falling particles show for everyone inside.", rx, y + 74, DIM, false);
+				wrap(ctx, "Weather and falling particles show for everyone inside.", rx, y + 74, rw, DIM);
 			}
 			case PHYSICS -> {
-				ctx.drawText(textRenderer, "Physics apply to everyone, builders too.", rx, y + 74, DIM, false);
+				wrap(ctx, "Physics apply to everyone, builders too.", rx, y + 74, rw, DIM);
 			}
 			case RULES -> {
-				ctx.drawText(textRenderer, "Rules apply to players. Builders are free", rx, y + 74, DIM, false);
-				ctx.drawText(textRenderer, "unless they are in test mode (F6).", rx, y + 84, DIM, false);
+				wrap(ctx, "Rules apply to players. Builders are free unless they are in test mode (F6).", rx, y + 74, rw, DIM);
 			}
 			case SOUND -> {
-				ctx.drawText(textRenderer, "Put .ogg files in  world/worldsmith/sounds  on the server,", rx, y + 52, MUT, false);
-				ctx.drawText(textRenderer, "then press Rescan. Players download them once.", rx, y + 62, MUT, false);
-				ctx.drawText(textRenderer, sounds.size() + " sounds available. Music loops without gaps.", rx, y + 78, DIM, false);
+				int ny = wrap(ctx, "Put .ogg files in world/worldsmith/sounds on the server, then press Rescan. Players download them once.", rx, y + 52, rw, MUT);
+				wrap(ctx, sounds.size() + " sounds available. Music loops without gaps.", rx, ny + 6, rw, DIM);
 			}
 		}
 		super.render(ctx, mouseX, mouseY, delta);
@@ -495,6 +492,14 @@ public class EditorScreen extends Screen {
 		int sw = svX + svW + 4 + 76;
 		ctx.fill(sw, svY, sw + 30, svY + 18, 0xFF000000);
 		ctx.fill(sw + 1, svY + 1, sw + 29, svY + 17, 0xFF000000 | colorValue());
+	}
+
+	private int wrap(DrawContext ctx, String text, int x, int y, int w, int color) {
+		for (var line : textRenderer.wrapLines(Text.literal(text), w)) {
+			ctx.drawText(textRenderer, line, x, y, color, false);
+			y += 10;
+		}
+		return y;
 	}
 
 	private void well(DrawContext ctx, int a, int b, int c, int d) {
