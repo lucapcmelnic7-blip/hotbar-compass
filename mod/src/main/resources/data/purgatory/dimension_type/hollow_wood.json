@@ -10,7 +10,11 @@
       "can_sleep": "never",
       "explodes": false
     },
-    "minecraft:gameplay/respawn_anchor_works": false
+    "minecraft:gameplay/respawn_anchor_works": false,
+    "minecraft:visual/star_brightness": 0.3,
+    "minecraft:visual/sky_light_factor": 0.1,
+    "minecraft:visual/sun_angle": 180.0,
+    "minecraft:visual/moon_angle": 0.0
   },
   "coordinate_scale": 1.0,
   "has_ceiling": false,
@@ -22,6 +26,6 @@
   "min_y": 0,
   "monster_spawn_block_light_limit": 0,
   "monster_spawn_light_level": 0,
-  "skybox": "none",
-  "timelines": "#minecraft:in_nether"
+  "skybox": "overworld",
+  "timelines": []
 }

@@ -1,4 +1,4 @@
-package dev.luca.purgatory.gen;
+package dev.defynex.purgatory.gen;
 
 import net.minecraft.block.BlockState;
 import net.minecraft.util.math.BlockPos;

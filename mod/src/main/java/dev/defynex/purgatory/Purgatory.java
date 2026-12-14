@@ -1,19 +1,19 @@
-package dev.luca.purgatory;
+package dev.defynex.purgatory;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
-import dev.luca.purgatory.gen.LakeGen;
-import dev.luca.purgatory.gen.RidgeGen;
-import dev.luca.purgatory.gen.SpreadGen;
-import dev.luca.purgatory.gen.WoodGen;
-import dev.luca.purgatory.net.MusicPayload;
+import dev.defynex.purgatory.gen.LakeGen;
+import dev.defynex.purgatory.gen.RidgeGen;
+import dev.defynex.purgatory.gen.SpreadGen;
+import dev.defynex.purgatory.gen.WoodGen;
+import dev.defynex.purgatory.entity.Entities;
+import dev.defynex.purgatory.net.Net;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.block.Blocks;
 import net.minecraft.registry.Registries;
@@ -52,7 +52,9 @@ public class Purgatory implements ModInitializer {
 		Registry.register(Registries.FEATURE, Identifier.of(MOD_ID, "ridge"), new RidgeGen());
 		Registry.register(Registries.FEATURE, Identifier.of(MOD_ID, "hollow_wood"), new WoodGen());
 		Registry.register(Registries.FEATURE, Identifier.of(MOD_ID, "spread"), new SpreadGen());
-		PayloadTypeRegistry.playS2C().register(MusicPayload.ID, MusicPayload.CODEC);
+		Entities.init();
+		Net.register();
+		ServerPlayNetworking.registerGlobalReceiver(Net.Answer.ID, (payload, ctx) -> Ferry.answer(ctx.player(), payload.id(), payload.choice()));
 
 		ServerLifecycleEvents.SERVER_STARTED.register(s -> {
 			server = s;
@@ -60,7 +62,7 @@ public class Purgatory implements ModInitializer {
 			for (Sector sec : Sector.values()) {
 				if (s.getWorld(sec.key) == null) LOGGER.error("Missing dimension {}", sec.key.getValue());
 			}
-			Ferry.ensureLake(s);
+			if (System.getProperty("purgatory.smoketest") != null) Smoke.run(s);
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(s -> {
 			State.save(s);
@@ -94,11 +96,6 @@ public class Purgatory implements ModInitializer {
 			later(1, () -> Run.throwOut(p, "Not worthy."));
 			return false;
 		});
-		UseEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
-			if (world.isClient() || !Ferry.isFerryman(entity) || !(player instanceof ServerPlayerEntity p)) return ActionResult.PASS;
-			Ferry.talk(p);
-			return ActionResult.SUCCESS;
-		});
 		UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
 			if (world.isClient() || !(player instanceof ServerPlayerEntity p)) return ActionResult.PASS;
 			if (Sector.of(world.getRegistryKey()) != Sector.SPREAD) return ActionResult.PASS;
@@ -110,16 +107,11 @@ public class Purgatory implements ModInitializer {
 			return ActionResult.SUCCESS;
 		});
 		CommandRegistrationCallback.EVENT.register((dispatcher, access, env) -> dispatcher.register(CommandManager.literal("purgatory")
-				.then(CommandManager.literal("board").executes(c -> {
-					ServerPlayerEntity p = c.getSource().getPlayer();
-					if (p != null) Ferry.board(p);
-					return 1;
-				}))
 				.then(CommandManager.literal("status").requires(Purgatory::admin).executes(c -> {
 					State st = State.get();
 					c.getSource().sendFeedback(() -> Text.literal("Purgatory: " + (st.closed ? "closed" : "open")
 							+ (st.winner.isEmpty() ? "" : ", won by " + st.winnerName)
-							+ (st.lakeBuilt ? ", lake at " + st.lakeX + " " + st.lakeY + " " + st.lakeZ : ", no lake")
+							+ (st.restSet ? ", ferry at " + (int) st.restX + " " + (int) st.restY + " " + (int) st.restZ + " with " + st.route.size() + " route points" : ", ferry not placed (use /purgatory ferry here)")
 							+ ", " + st.held.size() + " inside"), false);
 					return 1;
 				}))
@@ -149,18 +141,32 @@ public class Purgatory implements ModInitializer {
 					c.getSource().sendFeedback(() -> Text.literal("The barrel now holds: ").append(stack.getName()), true);
 					return 1;
 				}))
-				.then(CommandManager.literal("movelake").requires(Purgatory::admin).executes(c -> {
-					ServerPlayerEntity p = c.getSource().getPlayerOrThrow();
-					Ferry.build(p.getEntityWorld().getServer().getOverworld(), p.getBlockX(), p.getBlockY(), p.getBlockZ() + 30);
-					c.getSource().sendFeedback(() -> Text.literal("Lake built here (skull to the north)."), true);
-					return 1;
-				}))
-				.then(CommandManager.literal("tolake").requires(Purgatory::admin).executes(c -> {
-					ServerPlayerEntity p = c.getSource().getPlayerOrThrow();
-					State st = State.get();
-					p.teleport(p.getEntityWorld().getServer().getOverworld(), st.lakeX + 0.5, st.lakeY + 2, st.lakeZ + 22.5, java.util.Set.of(), 180f, 0f, true);
-					return 1;
-				}))
+				.then(CommandManager.literal("ferry").requires(Purgatory::admin)
+						.then(CommandManager.literal("here").executes(c -> {
+							Ferry.moveHere(c.getSource().getPlayerOrThrow());
+							c.getSource().sendFeedback(() -> Text.literal("The ferry will wait here, facing where you look. Now row the route: stand on each turn and run /purgatory ferry point, ending inside the cave."), false);
+							return 1;
+						}))
+						.then(CommandManager.literal("point").executes(c -> {
+							ServerPlayerEntity p = c.getSource().getPlayerOrThrow();
+							State st = State.get();
+							st.route.add(new double[]{p.getX(), Ferry.waterLine(p.getEntityWorld(), p.getX(), p.getY(), p.getZ()), p.getZ()});
+							State.save(c.getSource().getServer());
+							c.getSource().sendFeedback(() -> Text.literal("Route point " + st.route.size() + " added. The last point is where the screen goes black."), false);
+							return 1;
+						}))
+						.then(CommandManager.literal("undo").executes(c -> {
+							State st = State.get();
+							if (!st.route.isEmpty()) st.route.remove(st.route.size() - 1);
+							State.save(c.getSource().getServer());
+							c.getSource().sendFeedback(() -> Text.literal("Route now has " + st.route.size() + " points."), false);
+							return 1;
+						}))
+						.then(CommandManager.literal("go").executes(c -> {
+							ServerPlayerEntity p = c.getSource().getPlayerOrThrow();
+							Ferry.board(p);
+							return 1;
+						})))
 				.then(CommandManager.literal("goto").requires(Purgatory::admin)
 						.then(CommandManager.argument("sector", StringArgumentType.word()).executes(c -> {
 							ServerPlayerEntity p = c.getSource().getPlayerOrThrow();

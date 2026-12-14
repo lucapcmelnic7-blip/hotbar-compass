@@ -1,10 +1,11 @@
-package dev.luca.purgatory;
+package dev.defynex.purgatory;
 
-import dev.luca.purgatory.gen.LakeGen;
-import dev.luca.purgatory.gen.RidgeGen;
-import dev.luca.purgatory.gen.SpreadGen;
-import dev.luca.purgatory.gen.WoodGen;
-import dev.luca.purgatory.net.MusicPayload;
+import dev.defynex.purgatory.gen.LakeGen;
+import dev.defynex.purgatory.gen.RidgeGen;
+import dev.defynex.purgatory.gen.SpreadGen;
+import dev.defynex.purgatory.gen.WoodGen;
+import dev.defynex.purgatory.net.MusicPayload;
+import dev.defynex.purgatory.net.Net;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.block.Blocks;
 import net.minecraft.component.DataComponentTypes;
@@ -65,7 +66,18 @@ public final class Run {
 		goTo(p, Sector.STILL_WATER);
 	}
 
+	private static final java.util.Set<UUID> moving = new java.util.HashSet<>();
+
 	public static void goTo(ServerPlayerEntity p, Sector s) {
+		if (!moving.add(p.getUuid())) return;
+		Net.send(p, new Net.Fade(12, 30, 30));
+		Purgatory.later(13, () -> {
+			moving.remove(p.getUuid());
+			if (!p.isDisconnected()) teleportTo(p, s);
+		});
+	}
+
+	private static void teleportTo(ServerPlayerEntity p, Sector s) {
 		MinecraftServer server = p.getEntityWorld().getServer();
 		ServerWorld w = server.getWorld(s.key);
 		if (w == null) {
@@ -76,7 +88,6 @@ public final class Run {
 		long seed = w.getSeed();
 		p.stopRiding();
 		Vec3d at = spawn(s, seed);
-		p.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 40, 0, false, false));
 		p.teleport(w, at.x, at.y, at.z, Set.of(), yawToward(s, seed), 0f, true);
 		p.fallDistance = 0;
 		title(p, Text.literal(s.numeral).formatted(Formatting.GRAY), Text.literal(s.title).formatted(Formatting.DARK_GRAY));
@@ -118,6 +129,7 @@ public final class Run {
 
 	/** Out of Purgatory, back at spawn with everything returned. */
 	public static void throwOut(ServerPlayerEntity p, String why) {
+		Net.send(p, new Net.Fade(1, 25, 40));
 		MinecraftServer server = p.getEntityWorld().getServer();
 		State st = State.get();
 		p.stopRiding();
@@ -187,6 +199,7 @@ public final class Run {
 		for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
 			Sector s = Sector.of(p.getEntityWorld().getRegistryKey());
 			if (s == null) continue;
+			if (moving.contains(p.getUuid())) continue;
 			if (State.get().closed && !p.getUuidAsString().equals(State.get().winner)) { throwOut(p, "Purgatory is closed."); continue; }
 			if (!State.get().held.containsKey(p.getUuid())) State.get().hold(p);
 			if (p.isCreative() || p.isSpectator()) continue;
@@ -336,6 +349,6 @@ public final class Run {
 	}
 
 	public static void music(ServerPlayerEntity p, String track) {
-		if (ServerPlayNetworking.canSend(p, MusicPayload.ID)) ServerPlayNetworking.send(p, new MusicPayload(track));
+		Net.send(p, new MusicPayload(track));
 	}
 }

@@ -1,4 +1,4 @@
-package dev.luca.purgatory.gen;
+package dev.defynex.purgatory.gen;
 
 /** Small deterministic hash + value noise, so terrain and gameplay checks agree everywhere. */
 public final class Noise {

@@ -24,6 +24,14 @@ jobs:
         with:
           name: purgatory-jar
           path: mod/build/libs/
+      - name: smoke test on a real server
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir -p run && echo "eula=true" > run/eula.txt
+          printf "online-mode=false\nlevel-seed=12345\n" > run/server.properties
+          timeout 900 ./gradlew runSmoke --no-configuration-cache 2>&1 | tee smoke.log || true
+          echo "---- SMOKE RESULTS ----"
+          grep -E "SMOKE|ERROR|Exception|Caused by|Failed to" smoke.log | head -80 || true
       - name: publish jar to the builds branch
         if: github.event_name != 'pull_request'
         run: |

@@ -1,6 +1,6 @@
-package dev.luca.purgatory.gen;
+package dev.defynex.purgatory.gen;
 
-import dev.luca.purgatory.Sector;
+import dev.defynex.purgatory.Sector;
 import net.minecraft.block.BarrelBlock;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.NetherPortalBlock;

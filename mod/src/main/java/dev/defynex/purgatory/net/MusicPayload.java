@@ -1,6 +1,6 @@
-package dev.luca.purgatory.net;
+package dev.defynex.purgatory.net;
 
-import dev.luca.purgatory.Purgatory;
+import dev.defynex.purgatory.Purgatory;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;

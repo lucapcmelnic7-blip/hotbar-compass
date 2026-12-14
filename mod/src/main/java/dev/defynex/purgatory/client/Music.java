@@ -1,6 +1,6 @@
-package dev.luca.purgatory.client;
+package dev.defynex.purgatory.client;
 
-import dev.luca.purgatory.Purgatory;
+import dev.defynex.purgatory.Purgatory;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.AbstractSoundInstance;
 import net.minecraft.client.sound.SoundInstance;

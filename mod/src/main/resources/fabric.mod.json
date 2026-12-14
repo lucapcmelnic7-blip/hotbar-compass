@@ -3,18 +3,30 @@
 	"id": "purgatory",
 	"version": "${version}",
 	"name": "Purgatory",
-	"description": "Month 1 event: the Ferryman, the skull cave and the sectors of Purgatory.",
-	"authors": ["Luca"],
-	"license": "All rights reserved",
+	"description": "Month 1 event: the Ferryman, his ferry and the sectors of Purgatory.",
+	"authors": [
+		"Defynex"
+	],
+	"license": "All-Rights-Reserved",
 	"environment": "*",
 	"entrypoints": {
-		"main": ["dev.luca.purgatory.Purgatory"],
-		"client": ["dev.luca.purgatory.client.PurgatoryClient"]
+		"main": [
+			"dev.defynex.purgatory.Purgatory"
+		],
+		"client": [
+			"dev.defynex.purgatory.client.PurgatoryClient"
+		]
 	},
 	"depends": {
 		"fabricloader": ">=0.16.0",
 		"minecraft": "~1.21.11",
 		"java": ">=21",
 		"fabric-api": "*"
-	}
+	},
+	"mixins": [
+		{
+			"config": "purgatory.client.mixins.json",
+			"environment": "client"
+		}
+	]
 }

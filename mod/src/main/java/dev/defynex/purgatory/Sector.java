@@ -1,7 +1,7 @@
-package dev.luca.purgatory;
+package dev.defynex.purgatory;
 
-import dev.luca.purgatory.gen.Noise;
-import dev.luca.purgatory.gen.RidgeGen;
+import dev.defynex.purgatory.gen.Noise;
+import dev.defynex.purgatory.gen.RidgeGen;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.util.Identifier;

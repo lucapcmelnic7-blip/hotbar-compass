@@ -31,5 +31,9 @@
     "water_ambient": [],
     "water_creature": []
   },
-  "temperature": 0.5
+  "temperature": 0.5,
+  "attributes": {
+    "minecraft:visual/sky_color": "#2b3036",
+    "minecraft:visual/fog_color": "#2b3036"
+  }
 }

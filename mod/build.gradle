@@ -39,3 +39,15 @@ java {
 	sourceCompatibility = JavaVersion.VERSION_21
 	targetCompatibility = JavaVersion.VERSION_21
 }
+
+loom {
+	runs {
+		smoke {
+			server()
+			name "Smoke test"
+			vmArg "-Dpurgatory.smoketest=1"
+			programArg "nogui"
+			runDir "run"
+		}
+	}
+}
