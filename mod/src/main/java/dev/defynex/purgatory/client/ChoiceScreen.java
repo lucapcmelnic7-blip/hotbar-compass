@@ -37,14 +37,14 @@ public class ChoiceScreen extends Screen {
 	private void pick(int i) {
 		if (done) return;
 		done = true;
-		if (client != null) client.getSoundManager().play(PositionedSoundInstance.ui(SoundEvents.BLOCK_CHAIN_PLACE, 0.6f, 0.5f));
+		if (client != null) client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_CHAIN_PLACE, 0.6f, 0.5f));
 		ClientPlayNetworking.send(new Net.Answer(id, i));
 		close();
 	}
 
 	private void move(int d) {
 		sel = (sel + d + options.length) % options.length;
-		if (client != null) client.getSoundManager().play(PositionedSoundInstance.ui(SoundEvents.BLOCK_WOODEN_BUTTON_CLICK_ON, 0.5f, 0.3f));
+		if (client != null) client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_WOODEN_BUTTON_CLICK_ON, 0.5f, 0.3f));
 	}
 
 	@Override
