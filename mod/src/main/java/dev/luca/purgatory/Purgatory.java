@@ -180,6 +180,6 @@ public class Purgatory implements ModInitializer {
 	}
 
 	private static boolean admin(ServerCommandSource src) {
-		return src.hasPermissionLevel(2);
+		return CommandManager.<ServerCommandSource>requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK).test(src);
 	}
 }
