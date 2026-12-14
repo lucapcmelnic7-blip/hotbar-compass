@@ -409,8 +409,8 @@ public class EditorScreen extends Screen {
 		}
 		if (super.mouseClicked(click, doubled)) return true;
 		// dimension cards
-		int rows = cardsVisible();
-		for (int i = 0; i < rows && i + listScroll < dims.size(); i++) {
+		int cardsN = cardsVisible();
+		for (int i = 0; i < cardsN && i + listScroll < dims.size(); i++) {
 			int y = py + 30 + i * 30;
 			if (mx >= listX && mx < listX + listW && my >= y && my < y + 28) {
 				flush();
