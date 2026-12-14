@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "dev.defynex.worldsmith.mixin.client",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"EnvironmentMixin",
+		"LoadingScreenMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

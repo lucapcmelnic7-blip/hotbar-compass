@@ -1,0 +1,33 @@
+{
+	"schemaVersion": 1,
+	"id": "worldsmith",
+	"version": "${version}",
+	"name": "Worldsmith",
+	"description": "Build your own dimensions in-game: create, clone and configure blank worlds with their own sky, fog, physics, rules and music.",
+	"authors": [
+		"Defynex"
+	],
+	"license": "All-Rights-Reserved",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"dev.defynex.worldsmith.Worldsmith"
+		],
+		"client": [
+			"dev.defynex.worldsmith.client.WorldsmithClient"
+		]
+	},
+	"mixins": [
+		{
+			"config": "worldsmith.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*",
+		"fantasy": "*"
+	}
+}
