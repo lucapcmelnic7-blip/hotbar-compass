@@ -137,6 +137,69 @@ final class Smoke {
 		DimSettings old = DimSettings.fromJson("{\"id\":\"legacy\",\"particles\":\"SNOW\",\"particleDensity\":0.3}");
 		check(old.particleLayers.size() == 1 && old.particleLayers.get(0).type.equals("minecraft:snowflake"), "old particle setting migrates to a layer");
 		check(Dims.get("smoke_flat").particleLayers.size() == 1 && Dims.get("smoke_flat").fogType == DimSettings.FogType.HEIGHT, "layers and fog type saved");
+		// ---- effect engine
+		String D = "smoke_flat";
+		dev.defynex.worldsmith.fx.Node trig = new dev.defynex.worldsmith.fx.Node();
+		trig.kind = dev.defynex.worldsmith.fx.Kind.ZONE_ENTER; trig.channel = "go";
+		trig.x = 10; trig.y = 1; trig.z = 10; trig.x2 = 12; trig.y2 = 3; trig.z2 = 12;
+		dev.defynex.worldsmith.fx.Nodes.put(D, trig);
+		check(trig.contains(11.5, 1.1, 11.5) && !trig.contains(13.5, 1.1, 11.5), "zone contains test");
+		dev.defynex.worldsmith.fx.Node ctr = new dev.defynex.worldsmith.fx.Node();
+		ctr.kind = dev.defynex.worldsmith.fx.Kind.COUNTER; ctr.channel = "go"; ctr.output = "two"; ctr.p.put("count", "2");
+		dev.defynex.worldsmith.fx.Nodes.put(D, ctr);
+		dev.defynex.worldsmith.fx.Node tp = new dev.defynex.worldsmith.fx.Node();
+		tp.kind = dev.defynex.worldsmith.fx.Kind.TELEPORT; tp.channel = "two";
+		tp.p.put("x", "100"); tp.p.put("y", "5"); tp.p.put("z", "100"); tp.p.put("fade", "false");
+		dev.defynex.worldsmith.fx.Nodes.put(D, tp);
+		check(trig.id != ctr.id && ctr.id != tp.id && trig.id > 0, "nodes get ids");
+		fp.refreshPositionAndAngles(0.5, 1, 0.5, 0, 0);
+		dev.defynex.worldsmith.fx.Nodes.tick(s);
+		dev.defynex.worldsmith.fx.Nodes.signal(D, "go", fp, 0);
+		check(fp.getX() < 50, "counter holds back the first signal");
+		dev.defynex.worldsmith.fx.Nodes.tick(s);
+		dev.defynex.worldsmith.fx.Nodes.signal(D, "go", fp, 0);
+		check(Math.abs(fp.getX() - 100) < 1 && Math.abs(fp.getZ() - 100) < 1, "second signal teleports (" + fp.getBlockPos().toShortString() + ")");
+		// once
+		dev.defynex.worldsmith.fx.Node once = new dev.defynex.worldsmith.fx.Node();
+		once.kind = dev.defynex.worldsmith.fx.Kind.ONCE; once.channel = "o"; once.output = "o2";
+		dev.defynex.worldsmith.fx.Nodes.put(D, once);
+		dev.defynex.worldsmith.fx.Node ctr2 = new dev.defynex.worldsmith.fx.Node();
+		ctr2.kind = dev.defynex.worldsmith.fx.Kind.COUNTER; ctr2.channel = "o2"; ctr2.p.put("count", "99");
+		dev.defynex.worldsmith.fx.Nodes.put(D, ctr2);
+		dev.defynex.worldsmith.fx.Nodes.signal(D, "o", fp, 0);
+		dev.defynex.worldsmith.fx.Nodes.signal(D, "o", fp, 0);
+		check(dev.defynex.worldsmith.fx.Nodes.find(D, ctr2.id).counter == 1, "'only the first time' passes once");
+		// loops are cut off safely
+		dev.defynex.worldsmith.fx.Node loop = new dev.defynex.worldsmith.fx.Node();
+		loop.kind = dev.defynex.worldsmith.fx.Kind.RELAY; loop.channel = "loop"; loop.output = "loop";
+		dev.defynex.worldsmith.fx.Nodes.put(D, loop);
+		dev.defynex.worldsmith.fx.Nodes.tick(s);
+		dev.defynex.worldsmith.fx.Nodes.signal(D, "loop", fp, 0);
+		check(true, "a channel that feeds itself does not hang the server");
+		// hide and show blocks
+		for (int x = 20; x <= 22; x++) fw.setBlockState(new BlockPos(x, 1, 20), Blocks.STONE.getDefaultState());
+		fw.setBlockState(new BlockPos(21, 2, 20), Blocks.OAK_STAIRS.getDefaultState());
+		dev.defynex.worldsmith.fx.Node hide = new dev.defynex.worldsmith.fx.Node();
+		hide.kind = dev.defynex.worldsmith.fx.Kind.TOGGLE_BLOCKS; hide.channel = "bridge"; hide.p.put("style", "INSTANT");
+		hide.x = 20; hide.y = 1; hide.z = 20; hide.x2 = 22; hide.y2 = 2; hide.z2 = 20;
+		dev.defynex.worldsmith.fx.Nodes.put(D, hide);
+		check(dev.defynex.worldsmith.fx.Nodes.capture(D, hide) == 4, "capture remembers 4 blocks");
+		dev.defynex.worldsmith.fx.Nodes.signal(D, "bridge", fp, 0);
+		dev.defynex.worldsmith.fx.Nodes.tick(s);
+		check(fw.getBlockState(new BlockPos(21, 1, 20)).isAir() && fw.getBlockState(new BlockPos(21, 2, 20)).isAir(), "toggle hides the bridge");
+		dev.defynex.worldsmith.fx.Nodes.signal(D, "bridge", fp, 0);
+		dev.defynex.worldsmith.fx.Nodes.tick(s);
+		check(fw.getBlockState(new BlockPos(21, 1, 20)).isOf(Blocks.STONE) && fw.getBlockState(new BlockPos(21, 2, 20)).isOf(Blocks.OAK_STAIRS), "toggle brings it back");
+		// command
+		dev.defynex.worldsmith.fx.Node cmd = new dev.defynex.worldsmith.fx.Node();
+		cmd.kind = dev.defynex.worldsmith.fx.Kind.COMMAND; cmd.channel = "cmd"; cmd.x = 30; cmd.y = 1; cmd.z = 30;
+		cmd.p.put("command", "/setblock {x} {y} {z} minecraft:gold_block");
+		dev.defynex.worldsmith.fx.Nodes.put(D, cmd);
+		dev.defynex.worldsmith.fx.Nodes.signal(D, "cmd", null, 0);
+		check(fw.getBlockState(new BlockPos(30, 1, 30)).isOf(Blocks.GOLD_BLOCK), "command action runs");
+		String st = dev.defynex.worldsmith.fx.Blocks2.write(Blocks.OAK_STAIRS.getDefaultState().with(net.minecraft.block.StairsBlock.FACING, net.minecraft.util.math.Direction.EAST));
+		check(dev.defynex.worldsmith.fx.Blocks2.read(st).get(net.minecraft.block.StairsBlock.FACING) == net.minecraft.util.math.Direction.EAST, "block states round-trip (" + st + ")");
+		dev.defynex.worldsmith.fx.Nodes.saveAll();
 		check(Dims.cloneDim("smoke_flat", "smoke_clone") == null, "clone");
 		ServerWorld cw = Dims.world("smoke_clone");
 		check(cw != null && cw.getBlockState(below).isOf(Blocks.GRASS_BLOCK), "clone has the built terrain");
@@ -157,7 +220,12 @@ final class Smoke {
 		check(fw != null && Math.floorMod(fw.getTimeOfDay(), 24000L) == 18000, "fixed time after restart");
 		check(fw != null && Math.abs(fw.getWorldBorder().getSize() - 200) < 0.01, "border after restart (" + (fw == null ? -1 : fw.getWorldBorder().getSize()) + ")");
 		check(f != null && f.particleLayers.size() == 1 && f.particleLayers.get(0).pattern == DimSettings.Pattern.SWIRL, "particle layers after restart");
+		var nodes = dev.defynex.worldsmith.fx.Nodes.list("smoke_flat");
+		check(nodes.size() == 9, "effects reloaded after restart (" + nodes.size() + ")");
+		check(nodes.stream().anyMatch(n -> n.kind == dev.defynex.worldsmith.fx.Kind.ONCE && n.done), "'once' remembers it already fired");
+		check(dev.defynex.worldsmith.fx.Nodes.list("smoke_clone").size() == 9, "clone copied the effects");
 		for (String id : new String[]{"smoke_void", "smoke_flat", "smoke_water", "smoke_clone"}) check(Dims.delete(id) == null, "delete " + id);
+		check(dev.defynex.worldsmith.fx.Nodes.list("smoke_flat").isEmpty(), "effects deleted with the dimension");
 		check(Dims.all().isEmpty(), "all test dimensions gone");
 	}
 }

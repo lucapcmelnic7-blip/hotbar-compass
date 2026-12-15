@@ -52,16 +52,19 @@ public class Worldsmith implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		Net.register();
+		dev.defynex.worldsmith.fx.Content.register();
 
 		ServerLifecycleEvents.SERVER_STARTED.register(s -> {
 			server = s;
 			Dims.start(s);
+			dev.defynex.worldsmith.fx.Nodes.start(s);
 			Sounds.scan(s);
 			String smoke = System.getenv("WORLDSMITH_SMOKE");
 			if (smoke != null) Smoke.run(s, smoke);
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(s -> {
 			for (ServerPlayerEntity p : s.getPlayerManager().getPlayerList()) PlayerData.of(p).save(p);
+			dev.defynex.worldsmith.fx.Nodes.stop();
 			Dims.stop();
 			tasks.clear();
 			server = null;
@@ -77,10 +80,15 @@ public class Worldsmith implements ModInitializer {
 			}
 			Dims.tick(s);
 			Players.tick(s);
+			dev.defynex.worldsmith.fx.Nodes.tick(s);
+			dev.defynex.worldsmith.fx.Wand.tick(s);
 			Sounds.tick(s);
 		});
 		ServerChunkEvents.CHUNK_LOAD.register(Dims::onChunkLoad);
-		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((p, from, to) -> Players.refresh(p));
+		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((p, from, to) -> {
+			Players.refresh(p);
+			dev.defynex.worldsmith.fx.Nodes.onArrive(p);
+		});
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldP, newP, alive) -> later(1, () -> { if (!newP.isDisconnected()) Players.refresh(newP); }));
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> {
 			ServerPlayerEntity p = handler.getPlayer();
@@ -88,6 +96,7 @@ public class Worldsmith implements ModInitializer {
 				if (p.isDisconnected()) return;
 				Players.refresh(p);
 				Sounds.announce(p);
+				dev.defynex.worldsmith.fx.Nodes.onArrive(p);
 			});
 		});
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, s) -> {
@@ -95,6 +104,8 @@ public class Worldsmith implements ModInitializer {
 			PlayerData.of(p).save(p);
 			PlayerData.forget(p.getUuid());
 			Sounds.forget(p.getUuid());
+			dev.defynex.worldsmith.fx.Nodes.forget(p.getUuid());
+			dev.defynex.worldsmith.fx.Wand.forget(p.getUuid());
 		});
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) ->
 				!(entity instanceof ServerPlayerEntity p) || Players.allowDeath(p));
@@ -107,6 +118,30 @@ public class Worldsmith implements ModInitializer {
 			if (!(player instanceof ServerPlayerEntity p)) return true;
 			DimSettings d = Dims.of(world);
 			return d == null || !d.protect || !Players.rulesApply(p);
+		});
+		// the wand: left-click = corner 1, right-click = corner 2, sneak + right-click = effects on this block
+		net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player, world, hand, pos, dir) -> {
+			if (!player.getStackInHand(hand).isOf(dev.defynex.worldsmith.fx.Content.WAND)) return ActionResult.PASS;
+			if (!world.isClient() && player instanceof ServerPlayerEntity p && Players.isBuilder(p)) dev.defynex.worldsmith.fx.Wand.corner(p, pos, true);
+			return ActionResult.SUCCESS;
+		});
+		UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+			if (!player.getStackInHand(hand).isOf(dev.defynex.worldsmith.fx.Content.WAND)) return ActionResult.PASS;
+			if (!world.isClient() && player instanceof ServerPlayerEntity p && Players.isBuilder(p)) {
+				if (p.isSneaking()) dev.defynex.worldsmith.fx.Wand.open(p, "block", hit.getBlockPos());
+				else dev.defynex.worldsmith.fx.Wand.corner(p, hit.getBlockPos(), false);
+			}
+			return ActionResult.SUCCESS;
+		});
+		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, world, hand) -> {
+			if (!player.getStackInHand(hand).isOf(dev.defynex.worldsmith.fx.Content.WAND)) return ActionResult.PASS;
+			if (!world.isClient() && player instanceof ServerPlayerEntity p && Players.isBuilder(p)) dev.defynex.worldsmith.fx.Wand.open(p, p.isSneaking() ? "all" : "zone", null);
+			return ActionResult.SUCCESS;
+		});
+		UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+			if (!world.isClient() && player instanceof ServerPlayerEntity p && hand == net.minecraft.util.Hand.MAIN_HAND)
+				dev.defynex.worldsmith.fx.Nodes.onClick(p.getEntityWorld(), p, hit.getBlockPos());
+			return ActionResult.PASS;
 		});
 		UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
 			if (world.isClient() || !(player instanceof ServerPlayerEntity p)) return ActionResult.PASS;
@@ -127,6 +162,8 @@ public class Worldsmith implements ModInitializer {
 			}
 		});
 		ServerPlayNetworking.registerGlobalReceiver(Net.Action.ID, (payload, ctx) -> action(ctx.player(), payload.action(), payload.id(), payload.arg()));
+		ServerPlayNetworking.registerGlobalReceiver(Net.NodeSave.ID, (payload, ctx) -> dev.defynex.worldsmith.fx.Wand.save(ctx.player(), payload.dim(), payload.json()));
+		ServerPlayNetworking.registerGlobalReceiver(Net.NodeCmd.ID, (payload, ctx) -> dev.defynex.worldsmith.fx.Wand.command(ctx.player(), payload.dim(), payload.id(), payload.cmd()));
 		ServerPlayNetworking.registerGlobalReceiver(Net.SoundRequest.ID, (payload, ctx) -> Sounds.request(ctx.player(), payload.hash()));
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, access, env) -> {
@@ -136,6 +173,12 @@ public class Worldsmith implements ModInitializer {
 					Arrays.stream(DimSettings.Template.values()).map(t -> t.name().toLowerCase(Locale.ROOT)), b);
 			root.then(CommandManager.literal("list").executes(c -> { list(c.getSource()); return 1; }));
 			root.then(CommandManager.literal("edit").executes(c -> { openEditor(c.getSource().getPlayerOrThrow(), true); return 1; }));
+			root.then(CommandManager.literal("wand").executes(c -> {
+				var p = c.getSource().getPlayerOrThrow();
+				p.getInventory().insertStack(new net.minecraft.item.ItemStack(dev.defynex.worldsmith.fx.Content.WAND));
+				return 1;
+			}));
+			root.then(CommandManager.literal("effects").executes(c -> { dev.defynex.worldsmith.fx.Wand.open(c.getSource().getPlayerOrThrow(), "all", null); return 1; }));
 			root.then(CommandManager.literal("test").executes(c -> { Players.toggleTest(c.getSource().getPlayerOrThrow()); return 1; }));
 			root.then(CommandManager.literal("setspawn").executes(c -> { action(c.getSource().getPlayerOrThrow(), "setspawn", "", ""); return 1; }));
 			root.then(CommandManager.literal("leave").executes(c -> { Players.sendBack(c.getSource().getPlayerOrThrow(), null); return 1; }));

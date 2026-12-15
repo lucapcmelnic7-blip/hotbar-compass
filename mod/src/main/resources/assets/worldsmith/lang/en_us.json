@@ -1,5 +1,8 @@
 {
 	"key.category.worldsmith.main": "Worldsmith",
 	"key.worldsmith.editor": "Open dimension editor",
-	"key.worldsmith.test": "Test mode (play / build)"
+	"key.worldsmith.test": "Test mode (play / build)",
+	"item.worldsmith.wand": "Worldsmith Wand",
+	"block.worldsmith.marker": "Effect Marker",
+	"itemGroup.worldsmith.tools": "Worldsmith"
 }

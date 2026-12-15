@@ -30,6 +30,8 @@ public final class PlayerData {
 	public String appliedKey = "";
 	/** Stored inventories: "main" = their normal one, "dim:<id>" = their inventory inside a dimension. */
 	public final Map<String, NbtList> inventories = new HashMap<>();
+	/** Checkpoints per dimension: x, y, z, yaw. */
+	public final Map<String, double[]> checkpoints = new HashMap<>();
 	// builder test mode
 	public boolean testing = false;
 	public NbtList testInv = null;
@@ -65,6 +67,11 @@ public final class PlayerData {
 			d.appliedKey = n.getString("appliedKey", "");
 			NbtCompound inv = n.getCompoundOrEmpty("inventories");
 			for (String k : inv.getKeys()) d.inventories.put(k, inv.getListOrEmpty(k));
+			NbtCompound cps = n.getCompoundOrEmpty("checkpoints");
+			for (String k : cps.getKeys()) {
+				NbtCompound c = cps.getCompoundOrEmpty(k);
+				d.checkpoints.put(k, new double[]{c.getDouble("x", 0), c.getDouble("y", 0), c.getDouble("z", 0), c.getDouble("yaw", 0)});
+			}
 			d.testing = n.getBoolean("testing", false);
 			if (n.contains("testInv")) d.testInv = n.getListOrEmpty("testInv");
 			d.testMode = n.getString("testMode", "");
@@ -90,6 +97,13 @@ public final class PlayerData {
 		NbtCompound inv = new NbtCompound();
 		inventories.forEach(inv::put);
 		n.put("inventories", inv);
+		NbtCompound cps = new NbtCompound();
+		checkpoints.forEach((k, v) -> {
+			NbtCompound c = new NbtCompound();
+			c.putDouble("x", v[0]); c.putDouble("y", v[1]); c.putDouble("z", v[2]); c.putDouble("yaw", v[3]);
+			cps.put(k, c);
+		});
+		n.put("checkpoints", cps);
 		n.putBoolean("testing", testing);
 		if (testInv != null) n.put("testInv", testInv);
 		n.putString("testMode", testMode);

@@ -179,6 +179,7 @@ public final class Dims {
 			Worldsmith.LOGGER.error("Could not copy {} to {}", from, to, e);
 			return "Could not copy the world files: " + e.getMessage();
 		}
+		dev.defynex.worldsmith.fx.Nodes.dimCloned(from, to);
 		DimSettings d = src.copy();
 		d.id = to;
 		d.name = src.name + " copy";
@@ -200,6 +201,7 @@ public final class Dims {
 		for (ServerPlayerEntity p : new ArrayList<>(h.asWorld().getPlayers())) Players.sendBack(p, "This dimension was deleted.");
 		handles.remove(id);
 		settings.remove(id);
+		dev.defynex.worldsmith.fx.Nodes.dimDeleted(id);
 		filled.remove(id);
 		layerCache.remove(id);
 		try {

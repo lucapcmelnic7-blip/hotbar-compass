@@ -61,7 +61,36 @@ public final class Net {
 		@Override public Id<? extends CustomPayload> getId() { return ID; }
 	}
 
+	/** A client effect: "shake" (strength,seconds), "tint" (rrggbb,strength,seconds), "music" (name). */
+	public record Fx(String kind, String args) implements CustomPayload {
+		public static final Id<Fx> ID = key("fx");
+		public static final PacketCodec<RegistryByteBuf, Fx> CODEC = PacketCodec.tuple(PacketCodecs.STRING, Fx::kind, PacketCodecs.STRING, Fx::args, Fx::new);
+		@Override public Id<? extends CustomPayload> getId() { return ID; }
+	}
+
+	/** Opens or refreshes the effect editor: nodes of a dimension, plus what to focus (block, zone or all). */
+	public record NodeEditor(String dim, String nodes, String focus, boolean open) implements CustomPayload {
+		public static final Id<NodeEditor> ID = key("node_editor");
+		public static final PacketCodec<RegistryByteBuf, NodeEditor> CODEC = PacketCodec.tuple(
+				PacketCodecs.STRING, NodeEditor::dim, PacketCodecs.STRING, NodeEditor::nodes, PacketCodecs.STRING, NodeEditor::focus, PacketCodecs.BOOLEAN, NodeEditor::open, NodeEditor::new);
+		@Override public Id<? extends CustomPayload> getId() { return ID; }
+	}
+
 	// ---- client to server
+
+	/** Saves a node (id 0 = new) in a dimension. */
+	public record NodeSave(String dim, String json) implements CustomPayload {
+		public static final Id<NodeSave> ID = key("node_save");
+		public static final PacketCodec<RegistryByteBuf, NodeSave> CODEC = PacketCodec.tuple(PacketCodecs.STRING, NodeSave::dim, PacketCodecs.STRING, NodeSave::json, NodeSave::new);
+		@Override public Id<? extends CustomPayload> getId() { return ID; }
+	}
+
+	/** delete / capture / fire / reset / toggle on a node. */
+	public record NodeCmd(String dim, int id, String cmd) implements CustomPayload {
+		public static final Id<NodeCmd> ID = key("node_cmd");
+		public static final PacketCodec<RegistryByteBuf, NodeCmd> CODEC = PacketCodec.tuple(PacketCodecs.STRING, NodeCmd::dim, PacketCodecs.VAR_INT, NodeCmd::id, PacketCodecs.STRING, NodeCmd::cmd, NodeCmd::new);
+		@Override public Id<? extends CustomPayload> getId() { return ID; }
+	}
 
 	public record Update(String id, String json) implements CustomPayload {
 		public static final Id<Update> ID = key("update");
@@ -90,6 +119,10 @@ public final class Net {
 		PayloadTypeRegistry.playS2C().register(Fade.ID, Fade.CODEC);
 		PayloadTypeRegistry.playS2C().register(SoundList.ID, SoundList.CODEC);
 		PayloadTypeRegistry.playS2C().register(SoundChunk.ID, SoundChunk.CODEC);
+		PayloadTypeRegistry.playS2C().register(Fx.ID, Fx.CODEC);
+		PayloadTypeRegistry.playS2C().register(NodeEditor.ID, NodeEditor.CODEC);
+		PayloadTypeRegistry.playC2S().register(NodeSave.ID, NodeSave.CODEC);
+		PayloadTypeRegistry.playC2S().register(NodeCmd.ID, NodeCmd.CODEC);
 		PayloadTypeRegistry.playC2S().register(Update.ID, Update.CODEC);
 		PayloadTypeRegistry.playC2S().register(Action.ID, Action.CODEC);
 		PayloadTypeRegistry.playC2S().register(SoundRequest.ID, SoundRequest.CODEC);

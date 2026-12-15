@@ -205,6 +205,7 @@ public final class Players {
 			return;
 		}
 		pd.testing = false;
+		pd.checkpoints.remove(pd.testDim); // a test run starts clean next time
 		refresh(p); // undoes rules: game mode, swapped inventory
 		PlayerData.loadInventory(p, pd.testInv);
 		try { p.changeGameMode(GameMode.valueOf(pd.testMode)); } catch (Exception e) { p.changeGameMode(GameMode.CREATIVE); }
@@ -240,9 +241,12 @@ public final class Players {
 		else {
 			ServerWorld w = Dims.world(d.id);
 			if (w == null) return;
-			Dims.prepare(d.id, d.spawnX, d.spawnZ, 1);
+			double[] cp = PlayerData.of(p).checkpoints.get(d.id);
+			double x = cp != null ? cp[0] : d.spawnX, y = cp != null ? cp[1] : d.spawnY, z = cp != null ? cp[2] : d.spawnZ;
+			float yaw = cp != null ? (float) cp[3] : d.spawnYaw;
+			Dims.prepare(d.id, x, z, 1);
 			p.stopRiding();
-			p.teleport(w, d.spawnX, d.spawnY, d.spawnZ, Set.of(), d.spawnYaw, d.spawnPitch, true);
+			p.teleport(w, x, y, z, Set.of(), yaw, d.spawnPitch, true);
 			p.fallDistance = 0;
 		}
 		Net.send(p, new Net.Fade(1, 10, 25));
