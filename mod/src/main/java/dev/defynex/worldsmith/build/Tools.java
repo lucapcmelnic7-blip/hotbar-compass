@@ -93,8 +93,9 @@ public final class Tools {
 		final long total;
 		final int kind; // 0 normal, 1 undo, 2 redo
 		Runnable onDone;
-		long visited = 0;
+		long visited = 0, lastChunk = Long.MIN_VALUE;
 		boolean merge = false;
+		Edit source;
 
 		Job(ServerWorld world, UUID owner, String dim, String label, Gen gen, Fn fn, long total, int kind) {
 			this.world = world; this.owner = owner; this.dim = dim; this.label = label; this.gen = gen; this.fn = fn; this.total = total; this.kind = kind;
@@ -129,6 +130,12 @@ public final class Tools {
 				return true;
 			}
 		};
+	}
+
+	/** Lays the ground in every chunk of a box before reading or changing it. */
+	static void ensure(ServerWorld w, BlockBox b) {
+		for (int x = b.getMinX() >> 4; x <= b.getMaxX() >> 4; x++)
+			for (int z = b.getMinZ() >> 4; z <= b.getMaxZ() >> 4; z++) Dims.ensureFilled(w, x, z);
 	}
 
 	static long volume(BlockBox b) { return (long) b.getBlockCountX() * b.getBlockCountY() * b.getBlockCountZ(); }
@@ -274,6 +281,8 @@ public final class Tools {
 				visits++;
 				j.visited++;
 				if (j.world.isOutOfHeightLimit(m)) continue;
+				long ck = net.minecraft.util.math.ChunkPos.toLong(m.getX() >> 4, m.getZ() >> 4);
+				if (ck != j.lastChunk) { j.lastChunk = ck; Dims.ensureFilled(j.world, m.getX() >> 4, m.getZ() >> 4); }
 				BlockState old = j.world.getBlockState(m);
 				BlockState now = j.fn.apply(m, old);
 				if (now == null || now == old) continue;
@@ -302,8 +311,8 @@ public final class Tools {
 				} else push(u, j.edit);
 				r.clear();
 			}
-		} else if (j.kind == 1) push(r, j.edit);
-		else push(u, j.edit);
+		} else if (j.kind == 1) push(r, j.source);
+		else push(u, j.source);
 		if (j.onDone != null) j.onDone.run();
 		ServerPlayerEntity p = server == null ? null : server.getPlayerManager().getPlayer(j.owner);
 		if (p != null && !j.merge) {
@@ -397,6 +406,7 @@ public final class Tools {
 					default -> {
 						LinkedHashMap<Long, BlockState> plan = new LinkedHashMap<>();
 						ServerWorld w = p.getEntityWorld();
+						ensure(w, b);
 						BlockPos.Mutable m = new BlockPos.Mutable();
 						for (int x = b.getMinX(); x <= b.getMaxX(); x++)
 							for (int z = b.getMinZ(); z <= b.getMaxZ(); z++) {
@@ -423,6 +433,7 @@ public final class Tools {
 				if (b == null) yield err[0];
 				if ((long) b.getBlockCountX() * b.getBlockCountZ() > 250_000) yield "That zone is too wide to smooth (max 500 x 500).";
 				int iterations = t.passes;
+				ensure(p.getEntityWorld(), b);
 				queuePlan(p, "Smooth", Sculpt.smooth(p.getEntityWorld(), b.getMinX(), b.getMinZ(), b.getMaxX(), b.getMaxZ(), b.getMinY(), b.getMaxY(), iterations, null));
 				yield null;
 			}
@@ -434,6 +445,7 @@ public final class Tools {
 				long vol = volume(b) * (stack ? t.stackCount : 2);
 				if (vol > MAX_MOVE) yield "That's too many blocks to " + op + " (max " + String.format(Locale.ROOT, "%,d", MAX_MOVE) + ").";
 				ServerWorld w = p.getEntityWorld();
+				ensure(w, b);
 				int step = stack ? (dir.getAxis() == Direction.Axis.X ? b.getBlockCountX() : dir.getAxis() == Direction.Axis.Y ? b.getBlockCountY() : b.getBlockCountZ()) : t.moveBy;
 				LinkedHashMap<Long, BlockState> plan = new LinkedHashMap<>();
 				BlockState air = Blocks.AIR.getDefaultState();
@@ -586,6 +598,7 @@ public final class Tools {
 		Mask mask = new Mask(t);
 		ServerWorld w = p.getEntityWorld();
 		int r = t.brushSize;
+		ensure(w, new BlockBox(at.getX() - r - 1, at.getY(), at.getZ() - r - 1, at.getX() + r + 1, at.getY(), at.getZ() + r + 1));
 		ToolSettings.BrushMode mode = t.brushMode;
 		Job j;
 		switch (mode) {
@@ -665,6 +678,7 @@ public final class Tools {
 		else for (int i = 0; i < e.size(); i++) plan.put(e.pos.getLong(i), e.after.get(i));
 		LongArrayList l = new LongArrayList(plan.keySet());
 		Job j = new Job(w, p.getUuid(), e.dim, e.label, list(l, false), (pos, old) -> plan.get(pos.asLong()), l.size(), kind);
+		j.source = e;
 		jobs.add(j);
 		return null;
 	}
@@ -683,6 +697,7 @@ public final class Tools {
 		if (b == null) return err[0];
 		if (volume(b) > MAX_CLIP) return "That zone is too big to copy (max " + String.format(Locale.ROOT, "%,d", MAX_CLIP) + " blocks).";
 		ServerWorld w = p.getEntityWorld();
+		ensure(w, b);
 		StructureTemplate tpl = new StructureTemplate();
 		BlockPos min = new BlockPos(b.getMinX(), b.getMinY(), b.getMinZ());
 		tpl.saveFromWorld(w, min, new Vec3i(b.getBlockCountX(), b.getBlockCountY(), b.getBlockCountZ()), false, List.of(Blocks.STRUCTURE_VOID));
@@ -712,6 +727,7 @@ public final class Tools {
 		StructurePlacementData pd = new StructurePlacementData().setRotation(rot).setMirror(mir).setIgnoreEntities(true).setPosition(pivot);
 		if (!t.pasteAir) pd.addProcessor(BlockIgnoreStructureProcessor.IGNORE_AIR);
 		BlockBox b = c.template().calculateBoundingBox(pd, pos);
+		ensure(w, b);
 		DimSettings d = Dims.of(w);
 		Edit e = new Edit(d == null ? "" : d.id, "Paste");
 		LongArrayList l = new LongArrayList();

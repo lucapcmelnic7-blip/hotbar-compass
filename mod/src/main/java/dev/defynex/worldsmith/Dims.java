@@ -340,6 +340,16 @@ public final class Dims {
 		}
 	}
 
+	/** Lays the base layers in a chunk now if they haven't been yet (so tools never edit "under" ground that arrives later). */
+	public static void ensureFilled(ServerWorld w, int chunkX, int chunkZ) {
+		DimSettings d = of(w);
+		if (d == null || layerCache.getOrDefault(d.id, List.of()).isEmpty()) return;
+		LongOpenHashSet done = filled.get(d.id);
+		if (done != null && done.contains(ChunkPos.toLong(chunkX, chunkZ))) return;
+		w.getChunk(chunkX, chunkZ);
+		fill(d.id, w, new ChunkPos(chunkX, chunkZ));
+	}
+
 	/** Makes sure the chunks around a point have their layers before a player lands there. */
 	public static void prepare(String id, double x, double z, int r) {
 		ServerWorld w = world(id);
