@@ -1,0 +1,14 @@
+name: seedcheck
+on: push
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: build predictor
+        run: gcc -O2 -w -o predict predict.c cubiomes/noise.c cubiomes/biomes.c cubiomes/layers.c cubiomes/biomenoise.c cubiomes/generator.c cubiomes/finders.c cubiomes/util.c cubiomes/quadbase.c -lm
+      - name: compare with a real 1.21.11 server
+        run: python3 check.py
