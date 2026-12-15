@@ -81,6 +81,7 @@ abstract class UiScreen extends Screen {
 		TextFieldWidget f = new TextFieldWidget(textRenderer, 0, 0, 100, 16, Text.empty());
 		f.setMaxLength(max);
 		f.setText(value == null ? "" : value);
+		f.setCursorToStart(false);
 		f.setChangedListener(onChange);
 		f.visible = false;
 		addDrawableChild(f);

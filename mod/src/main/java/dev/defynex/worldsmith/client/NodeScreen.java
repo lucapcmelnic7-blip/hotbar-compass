@@ -556,9 +556,9 @@ public class NodeScreen extends UiScreen {
 			ctx.fill(listX + listW + 2, barY, listX + listW + 4, barY + barH, 0xFF4A4A52);
 		}
 		int by = py + ph - 26, bw = (listW - 4) / 3;
-		addButton(ctx, listX, by, bw, "Trigger", TRIGGER, mx, my);
+		addButton(ctx, listX, by, bw, "When", TRIGGER, mx, my);
 		addButton(ctx, listX + bw + 2, by, bw, "Logic", LOGIC, mx, my);
-		addButton(ctx, listX + 2 * bw + 4, by, listW - 2 * bw - 4, "Action", ACTION, mx, my);
+		addButton(ctx, listX + 2 * bw + 4, by, listW - 2 * bw - 4, "Do", ACTION, mx, my);
 		ctx.drawText(textRenderer, "+ add", listX + 2, by - 11, DIM, false);
 
 		if (edit == null) {
@@ -583,11 +583,11 @@ public class NodeScreen extends UiScreen {
 			m.translate(cx + 14, py + 10);
 			m.scale(1.4f, 1.4f);
 			String title = edit.label.isBlank() ? edit.kind.title : edit.label;
-			ctx.drawText(textRenderer, textRenderer.trimToWidth(title, (int) ((cw - 150) / 1.4f)), 0, 0, TXT, false);
+			ctx.drawText(textRenderer, textRenderer.trimToWidth(title, (int) ((cw - 134) / 1.4f)), 0, 0, TXT, false);
 			m.popMatrix();
 			String kindLine = (edit.kind.cat == Kind.Cat.TRIGGER ? "Trigger" : edit.kind.cat == Kind.Cat.LOGIC ? "Logic" : "Action")
 					+ (edit.label.isBlank() ? "" : "  ·  " + edit.kind.title) + (edit.id == 0 ? "  ·  saving..." : "  ·  #" + edit.id);
-			ctx.drawText(textRenderer, textRenderer.trimToWidth(kindLine, cw - 130), cx + 14, py + 27, DIM, false);
+			ctx.drawText(textRenderer, textRenderer.trimToWidth(kindLine, cw - 20), cx + 14, py + 27, DIM, false);
 			int bx = px + pw - 10;
 			boolean armed = System.currentTimeMillis() - deleteArmed < 4000;
 			flatButton(ctx, bx - 56, py + 10, 56, 16, armed ? "Sure?" : "Delete", edit.id != 0, mx, my, armed);
