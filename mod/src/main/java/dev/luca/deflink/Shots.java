@@ -22,7 +22,7 @@ final class Shots {
 	private record Shot(String name, Runnable open) {}
 
 	private static List<Shot> shots;
-	private static int t = -1, step = 0;
+	private static int t = -1, step = 0, wait = 0;
 	private static final String A = "a1b2c3d4e5f60718293a4b5c6d7e8f90", B = "0f1e2d3c4b5a69788796a5b4c3d2e1f0", C = "11223344556677889900aabbccddeeff";
 
 	private static JsonObject member(String uuid, String name, String role, boolean online) {
@@ -136,14 +136,27 @@ final class Shots {
 
 	static void tick(MinecraftClient mc) {
 		if (t < 0) {
-			if (!(mc.currentScreen instanceof TitleScreen)) return;
+			wait++;
+			if (wait % 100 == 0) DeflinkClient.LOGGER.info("SHOT waiting, screen = {}", mc.currentScreen == null ? "none" : mc.currentScreen.getClass().getSimpleName());
+			if (!(mc.currentScreen instanceof TitleScreen) && wait < 400) return;
+			DeflinkClient.LOGGER.info("SHOT starting on {}", mc.currentScreen == null ? "none" : mc.currentScreen.getClass().getSimpleName());
 			t = 0;
 			DeflinkScreen.previewTeam = true;
-			fill();
+			try {
+				fill();
+			} catch (Throwable e) {
+				DeflinkClient.LOGGER.error("SHOT sample team failed", e);
+			}
 			shots = plan();
 		}
 		t++;
-		if (step < shots.size() && t == 40 + step * 30) shots.get(step).open.run();
+		if (step < shots.size() && t == 40 + step * 30) {
+			try {
+				shots.get(step).open.run();
+			} catch (Throwable e) {
+				DeflinkClient.LOGGER.error("SHOT could not open {}", shots.get(step).name, e);
+			}
+		}
 		if (step < shots.size() && t == 55 + step * 30) {
 			String name = shots.get(step).name;
 			if (!name.startsWith("scale")) {

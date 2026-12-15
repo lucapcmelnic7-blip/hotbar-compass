@@ -13,7 +13,8 @@
 		"SpriteContentsAccessor",
 		"KeyboardInvoker",
 		"MouseInvoker",
-		"LivingEntityRendererMixin"
+		"LivingEntityRendererMixin",
+		"WindowFocusMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

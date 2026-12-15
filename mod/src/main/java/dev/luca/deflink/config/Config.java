@@ -133,6 +133,8 @@ public class Config {
 	public boolean chessClassic = true;
 	/** Let teammates watch my screen without asking each time. */
 	public boolean shareScreenNoAsk = false;
+	/** Teammates may watch and take control without anyone clicking (for an unattended host PC). */
+	public boolean controlNoAsk = false;
 	/** Share what's in chests I open with the team (team stash). */
 	public boolean shareStash = true;
 	/** Share my Litematica placements with the team (and show theirs). */

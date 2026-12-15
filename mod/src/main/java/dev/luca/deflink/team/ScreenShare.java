@@ -122,11 +122,12 @@ public final class ScreenShare {
 		TeamStore ts = TeamStore.get();
 		switch (op) {
 			case "req" -> {
-				// screens are shared inside the team call only
-				if (!Voice.inCall || !Voice.callers.containsKey(from)) { send(from, "nocall"); return; }
+				// screens are shared inside the team call, unless this PC lets teammates in without asking (an unattended host)
+				boolean open = Config.get().controlNoAsk;
+				if (!open && (!Voice.inCall || !Voice.callers.containsKey(from))) { send(from, "nocall"); return; }
 				wish(from, m);
 				if (watchers.containsKey(from)) { send(from, "ok"); return; }
-				if (Config.get().shareScreenNoAsk) { allow(from); return; }
+				if (open || Config.get().shareScreenNoAsk) { allow(from); return; }
 				if (!asked.add(from)) return; // one question at a time
 				ts.ask(ts.nameOf(from) + " wants to watch", "They will see your screen until you stop it.", "minecraft:spyglass", "Let them watch", "No",
 						() -> { asked.remove(from); allow(from); },

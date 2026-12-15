@@ -1584,6 +1584,7 @@ public class DeflinkScreen extends Screen {
 					toggle(x, yy, h2, "Share chests (stash)", () -> c.shareStash, v -> c.shareStash = v);
 					toggle(x2, yy, h2, "Watch without asking", () -> c.shareScreenNoAsk, v -> c.shareScreenNoAsk = v);
 					toggle(x, yy + 21, h2, "Share Litematica", () -> c.shareLitematica, v -> c.shareLitematica = v);
+					toggle(x2, yy + 21, h2, "Control without asking", () -> c.controlNoAsk, v -> c.controlNoAsk = v);
 				}
 			}
 			case KEYS -> {

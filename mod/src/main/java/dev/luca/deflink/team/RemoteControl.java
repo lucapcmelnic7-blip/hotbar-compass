@@ -48,6 +48,8 @@ public final class RemoteControl {
 
 	public static boolean isControlled() { return controlledBy != null; }
 
+	private static boolean pauseWasOn = false;
+
 	public static void requestControl(String uuid) {
 		controlState = "Asking " + TeamStore.get().nameOf(uuid) + " for control...";
 		send(uuid, "req");
@@ -119,6 +121,14 @@ public final class RemoteControl {
 		switch (op) {
 			case "req" -> {
 				if (!ScreenShare.watchers.containsKey(from)) { send(from, "no"); return; }
+				if (dev.luca.deflink.config.Config.get().controlNoAsk) {
+					// this PC said yes in advance (Settings > Privacy), e.g. a host left running while its owner is away
+					controlledBy = from;
+					lastInput = System.currentTimeMillis();
+					send(from, "ok");
+					ts.notice(ts.nameOf(from) + " is controlling your game. Press Esc to stop.");
+					return;
+				}
 				ts.ask(ts.nameOf(from) + " wants to control you", "They can move, click and type in your game. Press Esc any time to take it back.", "minecraft:lead", "Give control", "No",
 						() -> {
 							controlledBy = from;
@@ -169,6 +179,9 @@ public final class RemoteControl {
 			TeamClient.get().send(m);
 		}
 
+		// while controlled, a window in the background must not pause the game (it would freeze the controller)
+		if (controlledBy != null && mc.options.pauseOnLostFocus) { mc.options.pauseOnLostFocus = false; pauseWasOn = true; }
+		if (controlledBy == null && pauseWasOn) { mc.options.pauseOnLostFocus = true; pauseWasOn = false; }
 		if (controlledBy == null) return;
 		long win = mc.getWindow().getHandle();
 		// my own Esc key always takes control back
