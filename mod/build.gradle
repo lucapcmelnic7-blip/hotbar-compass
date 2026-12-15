@@ -46,6 +46,7 @@ loom {
 			client()
 			name "Screenshot test"
 			vmArg "-Ddeflink.shots=true"
+			programArgs "--width", "1920", "--height", "1080"
 			runDir "runc"
 		}
 	}

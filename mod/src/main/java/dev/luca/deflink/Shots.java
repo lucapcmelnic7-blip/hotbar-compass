@@ -95,14 +95,15 @@ final class Shots {
 		g.b[0] = -6; g.b[7] = -4; g.b[17] = -1; g.b[22] = -1; // black king a8, rook h8, pawns
 		g.b[50] = 1; g.b[51] = 1; g.b[45] = 2;
 		g.wK = g.wQ = g.bK = g.bQ = false;
-		g.moves.addAll(List.of("e4", "d5", "exd5", "Nf6", "d6", "Kb8", "dxe7", "Ka8"));
+		g.moves.addAll(List.of("e4", "d5", "exd5", "Nf6", "Nc3", "Bg4", "Be2", "Bxe2", "Qxe2", "Qxd5", "Nxd5", "Nxd5", "O-O", "Nf4",
+				"Qe5", "Nd3", "cxd3", "Rd8", "Qxe7+", "Bxe7", "d4", "Rxd4", "Nf3", "Rd7", "e5", "Kb8", "e6", "Ka8", "exd7", "Bf6"));
 		g.whiteMs = 214_000; g.blackMs = 187_000;
 		Chess.promoMove = picker ? 12 * 64 + 4 : -1;
 	}
 
 	private static List<Shot> plan() {
 		List<Shot> s = new ArrayList<>();
-		for (int scale : new int[]{4, 3}) {
+		for (int scale : new int[]{4, 3, 2}) {
 			String sz = "_gui" + scale;
 			s.add(new Shot("scale" + sz, () -> { MinecraftClient mc = MinecraftClient.getInstance(); mc.options.getGuiScale().setValue(scale); mc.onResolutionChanged(); }));
 			for (DeflinkScreen.Tab tab : new DeflinkScreen.Tab[]{DeflinkScreen.Tab.CHATS, DeflinkScreen.Tab.TEAM, DeflinkScreen.Tab.HOST, DeflinkScreen.Tab.ALERTS})

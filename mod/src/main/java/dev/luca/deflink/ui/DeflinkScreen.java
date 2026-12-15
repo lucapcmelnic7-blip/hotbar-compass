@@ -666,7 +666,7 @@ public class DeflinkScreen extends Screen {
 		ctx.drawText(textRenderer, mem.name, dx + 30, top + 2, ACC, true);
 		String sub = ms == null ? (mem.online ? "online" : "offline") : (ms.server.isEmpty() ? "" : ms.server) + (ms.dim.isEmpty() ? "" : "  " + prettyDim(ms.dim));
 		ctx.drawText(textRenderer, textRenderer.trimToWidth(sub, pw - 330), dx + 30, top + 13, MUT, false);
-		int iy = top + 30;
+		int iy = top + 44; // below both rows of buttons (Chess/Chat, Call + watch)
 		if (ms == null) { ctx.drawText(textRenderer, "No live info (not playing or not connected)", dx, iy, MUT, false); return; }
 		// position / distance
 		well(ctx, dx, iy, dx + 150, iy + 20);
@@ -783,6 +783,7 @@ public class DeflinkScreen extends Screen {
 			});
 			y += 23;
 			for (var e : new ArrayList<>(Chess.invites.entrySet())) {
+				if (y > py + ph - 30) break;
 				String u = e.getKey();
 				button(sx, y, sw, "Accept " + ts().nameOf(u) + " (" + e.getValue() + " min)", () -> { Chess.accept(u); reopen(); });
 				y += 22;
@@ -1011,10 +1012,14 @@ public class DeflinkScreen extends Screen {
 		}
 		g = live;
 		clock(ctx, sx, boardY, sw, g.opponentName, g.iAmWhite ? g.blackMs : g.whiteMs, g.result == null && g.whiteToMove != g.iAmWhite);
+		material(ctx, Chess.shown(), !g.iAmWhite, sx, boardY, sw, g.opponentName);
 		clock(ctx, sx, boardY + sq * 8 - 24, sw, "You", g.iAmWhite ? g.whiteMs : g.blackMs, g.result == null && g.whiteToMove == g.iAmWhite);
+		material(ctx, Chess.shown(), g.iAmWhite, sx, boardY + sq * 8 - 24, sw, "You");
 		well(ctx, sx, boardY + 28, sx + sw, boardY + sq * 8 - 58);
 		int my = boardY + 32;
-		for (int i = Math.max(0, g.moves.size() - 2 * 8); i < g.moves.size(); i += 2) {
+		int fit = Math.max(1, (sq * 8 - 106) / 10); // lines between the top of the box and the "Your move" line
+		int firstMove = Math.max(0, ((g.moves.size() + 1) / 2 - fit) * 2);
+		for (int i = firstMove; i < g.moves.size(); i += 2) {
 			String line = (i / 2 + 1) + ". " + g.moves.get(i) + (i + 1 < g.moves.size() ? "  " + g.moves.get(i + 1) : "");
 			ctx.drawText(textRenderer, line, sx + 4, my, TXT, false);
 			my += 10;
@@ -1054,6 +1059,59 @@ public class DeflinkScreen extends Screen {
 			int pc = pieces[i];
 			areas.add(new Area(cx, cy, cell, cell, () -> Chess.promote(pc)));
 		}
+	}
+
+	private static final int[] START_COUNT = {0, 8, 2, 2, 2, 1};
+	private static final int[] POINTS = {0, 1, 3, 3, 5, 9, 0};
+
+	/**
+	 * Material counter inside a clock bar: the enemy pieces this side has taken (small, most valuable first)
+	 * and "+N" when this side is ahead in points.
+	 */
+	private void material(DrawContext ctx, Chess.Game g, boolean white, int x, int y, int w, String name) {
+		if (g == null) return;
+		int[] mine = new int[7], theirs = new int[7];
+		for (int p : g.b) {
+			if (p == 0) continue;
+			if ((p > 0) == white) mine[Math.abs(p)]++; else theirs[Math.abs(p)]++;
+		}
+		int myPoints = 0, theirPoints = 0;
+		for (int t = 1; t <= 5; t++) { myPoints += mine[t] * POINTS[t]; theirPoints += theirs[t] * POINTS[t]; }
+		// pieces of theirs that are gone = taken by this side (a promoted pawn counts as the new piece)
+		int[] taken = new int[6];
+		int extra = 0;
+		for (int t = 2; t <= 5; t++) extra += Math.max(0, theirs[t] - START_COUNT[t]);
+		for (int t = 1; t <= 5; t++) taken[t] = Math.max(0, START_COUNT[t] - theirs[t]);
+		taken[1] = Math.max(0, taken[1] - extra);
+		int cx = x + 5 + textRenderer.getWidth(name) + 6;
+		int timeLeft = x + w - 4 - (textRenderer.getWidth("00:00") + 8) - 4;
+		int adv = myPoints - theirPoints;
+		String plus = adv > 0 ? "+" + adv : "";
+		int room = timeLeft - cx - (plus.isEmpty() ? 0 : textRenderer.getWidth(plus) + 3);
+		boolean cut = false;
+		for (int t = 5; t >= 1; t--) {
+			for (int k = 0; k < taken[t]; k++) {
+				if (room < 11) { cut = true; break; }
+				miniPiece(ctx, t, !white, cx, y + 8);
+				cx += k + 1 < taken[t] ? 6 : 11; // same pieces overlap a little, like a stack
+				room -= k + 1 < taken[t] ? 6 : 11;
+			}
+			if (cut) break;
+		}
+		if (cut) { ctx.drawText(textRenderer, "…", cx, y + 7, MUT, false); cx += 6; }
+		if (!plus.isEmpty()) ctx.drawText(textRenderer, plus, cx + 2, y + 7, 0xFF8BD17C, false);
+	}
+
+	/** A tiny (one pixel per dot) version of a piece, for the material counter. */
+	private void miniPiece(DrawContext ctx, int type, boolean white, int x, int y) {
+		String[] rows = PIECES[type];
+		int col = white ? 0xFFECE6DA : 0xFF28262E, out = white ? 0xFF1E1814 : 0xFFBEB4C8;
+		for (int j = 0; j < rows.length; j++)
+			for (int i = 0; i < 10; i++)
+				if (rows[j].charAt(i) == '#') ctx.fill(x + i - 1, y + j - 1, x + i + 2, y + j + 2, out);
+		for (int j = 0; j < rows.length; j++)
+			for (int i = 0; i < 10; i++)
+				if (rows[j].charAt(i) == '#') ctx.fill(x + i, y + j, x + i + 1, y + j + 1, col);
 	}
 
 	private void clock(DrawContext ctx, int x, int y, int w, String name, long ms, boolean active) {
