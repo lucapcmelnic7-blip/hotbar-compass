@@ -83,10 +83,13 @@ for seed in SEEDS:
     pred = {}
     for l in pred_out.splitlines():
         parts = l.split()
-        pred[parts[0]] = [tuple(map(int, x.split(","))) for x in parts[1:]] if parts[0] not in ("spawnbiome",) else parts[1:]
-    cmd("execute if biome ~ ~ ~ minecraft:%s" % pred["spawnbiome"][0])
-    m, line = wait(r"Test (passed|failed)", 30)
-    biome_ok = m.group(1) if m else "?"
+        pred[parts[0]] = [tuple(map(int, x.split(","))) for x in parts[1:]] if parts[0] != "spawnbiome" and not parts[0].startswith("biome_") else parts[1:]
+    biomes = {}
+    for b in [pred["spawnbiome"][0], "cherry_grove", "mushroom_fields", "badlands", "jungle"]:
+        cmd("locate biome minecraft:" + b)
+        m, line = wait(r"(\((\d+) blocks away\)|Could not find)", 120)
+        biomes[b] = int(m.group(2)) if m and m.group(2) else None
+    biome_ok = "server says %s blocks away" % biomes[pred["spawnbiome"][0]]
     cmd("stop")
     p.wait(timeout=120)
     lvl = nbt_find(gzip.open(d + "/world/level.dat").read())
@@ -100,6 +103,12 @@ for seed in SEEDS:
     print("seed %s" % seed)
     print("  spawn   server %s,%s   finder %d,%d   %s" % (sx, sz, ps[0], ps[1], "OK" if sx is not None and abs(sx - ps[0]) <= 32 and abs(sz - ps[1]) <= 32 else "DIFF"))
     print("  spawn biome %s at the server's spawn: %s" % (pred["spawnbiome"][0], biome_ok))
+    for b in ["cherry_grove", "mushroom_fields", "badlands", "jungle"]:
+        mine = int(pred["biome_" + b][0])
+        sv = biomes[b]
+        ok = (sv is None and mine < 0) or (sv is not None and mine >= 0 and abs(sv - mine) <= 48)
+        if not ok: total_bad += 1
+        print("  nearest %-16s server %s   finder %s   %s" % (b, sv, mine, "OK" if ok else "DIFF"))
     for key, _, _ in STRUCTS:
         s = server.get(key)
         mine = pred.get(key, [])
