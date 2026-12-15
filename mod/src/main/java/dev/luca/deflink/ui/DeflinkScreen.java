@@ -606,8 +606,9 @@ public class DeflinkScreen extends Screen {
 			String uuid = selectedMate;
 			button(bx - 50, top, 50, "Chat", () -> { ts.openChat = uuid; tab = Tab.CHATS; reopen(); });
 			button(bx - 104, top, 50, "Chess", () -> Chess.invite(uuid, cfg().chessMinutes));
-			if (ts.members.get(uuid).online) button(bx - 104, top + 20, 104, Voice.inCall ? "Watch screen" : "Call + watch", () -> {
-				Voice.joinCall(); // watching happens in the call
+			boolean anytime = ms != null && ms.watchAnytime;
+			if (ts.members.get(uuid).online) button(bx - 104, top + 20, 104, anytime || Voice.inCall ? "Watch screen" : "Call + watch", () -> {
+				if (!anytime) Voice.joinCall(); // otherwise watching happens in the call
 				client.setScreen(new WatchScreen(this, uuid));
 			});
 			if (ms != null && !ms.server.isEmpty() && !ms.server.equals("Singleplayer")
@@ -1638,7 +1639,7 @@ public class DeflinkScreen extends Screen {
 				if (privacyMate == null) {
 					int yy = y + 5 * 21 + 4;
 					toggle(x, yy, h2, "Share chests (stash)", () -> c.shareStash, v -> c.shareStash = v);
-					toggle(x2, yy, h2, "Watch without asking", () -> c.shareScreenNoAsk, v -> c.shareScreenNoAsk = v);
+					toggle(x2, yy, h2, "Team can watch anytime", () -> c.shareScreenNoAsk, v -> c.shareScreenNoAsk = v);
 					toggle(x, yy + 21, h2, "Share Litematica", () -> c.shareLitematica, v -> c.shareLitematica = v);
 					toggle(x2, yy + 21, h2, "Control without asking", () -> c.controlNoAsk, v -> c.controlNoAsk = v);
 				}
@@ -1885,6 +1886,10 @@ public class DeflinkScreen extends Screen {
 		if (wardSlot == Catalog.Slot.CAPE) {
 			button(x0, y, bw, "Choose picture...", this::chooseCape);
 			itemsY = y + 24;
+		} else if (wardSlot == Catalog.Slot.KILL) {
+			Config kc = cfg();
+			toggle(x0, y, bw, "On mob kills", () -> kc.killFxMobs, v -> kc.killFxMobs = v);
+			itemsY = y + 24;
 		} else itemsY = y;
 		Config c = cfg();
 		int by = py + ph - 28;
@@ -1949,7 +1954,7 @@ public class DeflinkScreen extends Screen {
 			case AURA -> "Particles around you (others see them too).";
 			case TRAIL -> "Particles behind you when you move.";
 			case HALO -> "Floats above your head (and your hat).";
-			case KILL -> "Plays where players you kill die (others see it).";
+			case KILL -> cfg().killFxMobs ? "Plays where players and mobs you kill die (others see it)." : "Plays where players you kill die (others see it).";
 			default -> "Every Deflink player sees what you wear.";
 		};
 		ctx.drawText(textRenderer, textRenderer.trimToWidth(hint, w), x0, py + ph - 40, DIM, false);

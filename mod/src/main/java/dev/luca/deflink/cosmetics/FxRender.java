@@ -95,6 +95,7 @@ public final class FxRender {
 			}
 			m.pop();
 		}
+		KillEffects.render(m, vcp, cam);
 	}
 
 	private static int dim(int rgb, float b) {

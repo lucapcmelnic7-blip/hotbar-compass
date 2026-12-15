@@ -35,6 +35,8 @@ public final class MateState {
 	public float yaw;
 	public String dim = "", server = "";
 	public boolean showCoords = true;
+	/** They let the team watch their screen any time, without a call or a question. */
+	public boolean watchAnytime;
 	public final Set<String> hidden = new HashSet<>();
 	/** When they last lost health, for a red flash on their frame. */
 	public long hurtAt;
@@ -107,6 +109,7 @@ public final class MateState {
 			pos = prevPos = null;
 		}
 		showCoords = !hidden.contains("coords");
+		watchAnytime = Wire.bool(m, "watch");
 		dim = Wire.str(m, "dim", "");
 		server = Wire.str(m, "srv", "");
 	}

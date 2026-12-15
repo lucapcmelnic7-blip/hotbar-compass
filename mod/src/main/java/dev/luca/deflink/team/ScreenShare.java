@@ -123,7 +123,7 @@ public final class ScreenShare {
 		switch (op) {
 			case "req" -> {
 				// screens are shared inside the team call, unless this PC lets teammates in without asking (an unattended host)
-				boolean open = Config.get().controlNoAsk;
+				boolean open = Config.get().controlNoAsk || Config.get().shareScreenNoAsk;
 				if (!open && (!Voice.inCall || !Voice.callers.containsKey(from))) { send(from, "nocall"); return; }
 				wish(from, m);
 				if (watchers.containsKey(from)) { send(from, "ok"); return; }

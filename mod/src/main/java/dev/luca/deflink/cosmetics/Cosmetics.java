@@ -50,7 +50,9 @@ public final class Cosmetics {
 				if (e.has("k")) {
 					String fx = Wire.str(e, "k", "");
 					net.minecraft.util.math.Vec3d at = new net.minecraft.util.math.Vec3d(Wire.dbl(e, "x", 0), Wire.dbl(e, "y", 0), Wire.dbl(e, "z", 0));
-					if (Catalog.find(Catalog.Slot.KILL, fx) != null && Config.get().showCosmetics) MinecraftClient.getInstance().execute(() -> KillEffects.play(fx, at));
+					boolean mob = e.has("m") && e.get("m").getAsBoolean();
+					if (Catalog.find(Catalog.Slot.KILL, fx) != null && Config.get().showCosmetics && (!mob || Config.get().killFxMobs))
+						MinecraftClient.getInstance().execute(() -> KillEffects.play(fx, at, KillEffects.findBody(at)));
 					return;
 				}
 				String id = Wire.str(e, "e", "");

@@ -51,3 +51,13 @@ loom {
 		}
 	}
 }
+
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "deflink-test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
