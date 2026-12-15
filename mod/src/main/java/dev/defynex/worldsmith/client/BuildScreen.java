@@ -439,8 +439,8 @@ public class BuildScreen extends UiScreen {
 		void draw(DrawContext ctx, int mx, int my) {
 			label(ctx, "Turn");
 			int x = ctrlX(), w = Math.min(ctrlW(), 200);
-			flatButton(ctx, x, y + 1, 40, 16, "⟲", true, mx, my, false);
-			flatButton(ctx, x + w - 40, y + 1, 40, 16, "⟳", true, mx, my, false);
+			flatButton(ctx, x, y + 1, 40, 16, "Left", true, mx, my, false);
+			flatButton(ctx, x + w - 40, y + 1, 40, 16, "Right", true, mx, my, false);
 			String v = settings.rotation == 0 ? "Not turned" : settings.rotation + "° clockwise";
 			ctx.drawText(textRenderer, v, x + (w - textRenderer.getWidth(v)) / 2, y + 5, TXT, false);
 		}
