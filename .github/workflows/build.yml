@@ -25,13 +25,10 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-utils libgl1-mesa-dri > /dev/null
           mkdir -p runc && printf "onboardAccessibility:false\ntutorialStep:none\nskipMultiplayerWarning:true\n" > runc/options.txt
-          (LIBGL_ALWAYS_SOFTWARE=1 timeout 900 xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew runShots --no-configuration-cache > shots.log 2>&1 || true) &
-          sleep 150
-          for pid in $(pgrep -f KnotClient || pgrep -f "fabric.dli" || true); do echo "== jstack $pid"; jstack $pid > stack-$pid.txt 2>&1 || true; grep -A40 '"Render thread"' stack-$pid.txt | head -60; done
-          wait
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 900 xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew runShots --no-configuration-cache > shots.log 2>&1 || true
           grep -hE "SHOT|Exception|Caused by" shots.log | head -60 || true
           mkdir -p /tmp/shots && cp runc/deflink-shots/*.png /tmp/shots/ 2>/dev/null || true
-          cp shots.log stack-*.txt /tmp/shots/ 2>/dev/null || true
+          cp shots.log /tmp/shots/ || true
       - uses: actions/upload-artifact@v7
         with:
           name: deflink-jar
