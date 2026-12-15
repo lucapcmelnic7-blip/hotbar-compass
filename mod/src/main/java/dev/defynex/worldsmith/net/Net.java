@@ -112,7 +112,26 @@ public final class Net {
 		@Override public Id<? extends CustomPayload> getId() { return ID; }
 	}
 
+	public record ToolState(String json, boolean open) implements CustomPayload {
+		public static final Id<ToolState> ID = key("tool_state");
+		public static final PacketCodec<RegistryByteBuf, ToolState> CODEC = PacketCodec.tuple(PacketCodecs.STRING, ToolState::json, PacketCodecs.BOOLEAN, ToolState::open, ToolState::new);
+
+		@Override
+		public Id<? extends CustomPayload> getId() { return ID; }
+	}
+
+	public record ToolCmd(String op, String settings, String arg) implements CustomPayload {
+		public static final Id<ToolCmd> ID = key("tool_cmd");
+		public static final PacketCodec<RegistryByteBuf, ToolCmd> CODEC = PacketCodec.tuple(
+				PacketCodecs.STRING, ToolCmd::op, PacketCodecs.STRING, ToolCmd::settings, PacketCodecs.STRING, ToolCmd::arg, ToolCmd::new);
+
+		@Override
+		public Id<? extends CustomPayload> getId() { return ID; }
+	}
+
 	public static void register() {
+		PayloadTypeRegistry.playS2C().register(ToolState.ID, ToolState.CODEC);
+		PayloadTypeRegistry.playC2S().register(ToolCmd.ID, ToolCmd.CODEC);
 		PayloadTypeRegistry.playS2C().register(Env.ID, Env.CODEC);
 		PayloadTypeRegistry.playS2C().register(Editor.ID, Editor.CODEC);
 		PayloadTypeRegistry.playS2C().register(Toast.ID, Toast.CODEC);

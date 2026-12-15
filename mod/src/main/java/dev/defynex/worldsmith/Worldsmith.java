@@ -58,12 +58,14 @@ public class Worldsmith implements ModInitializer {
 			server = s;
 			Dims.start(s);
 			dev.defynex.worldsmith.fx.Nodes.start(s);
+			dev.defynex.worldsmith.build.Tools.start(s);
 			Sounds.scan(s);
 			String smoke = System.getenv("WORLDSMITH_SMOKE");
 			if (smoke != null) Smoke.run(s, smoke);
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(s -> {
 			for (ServerPlayerEntity p : s.getPlayerManager().getPlayerList()) PlayerData.of(p).save(p);
+			dev.defynex.worldsmith.build.Tools.stop();
 			dev.defynex.worldsmith.fx.Nodes.stop();
 			Dims.stop();
 			tasks.clear();
@@ -82,6 +84,7 @@ public class Worldsmith implements ModInitializer {
 			Players.tick(s);
 			dev.defynex.worldsmith.fx.Nodes.tick(s);
 			dev.defynex.worldsmith.fx.Wand.tick(s);
+			dev.defynex.worldsmith.build.Tools.tick(s);
 			Sounds.tick(s);
 		});
 		ServerChunkEvents.CHUNK_LOAD.register(Dims::onChunkLoad);
@@ -106,6 +109,7 @@ public class Worldsmith implements ModInitializer {
 			Sounds.forget(p.getUuid());
 			dev.defynex.worldsmith.fx.Nodes.forget(p.getUuid());
 			dev.defynex.worldsmith.fx.Wand.forget(p.getUuid());
+			dev.defynex.worldsmith.build.Tools.forget(p.getUuid());
 		});
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) ->
 				!(entity instanceof ServerPlayerEntity p) || Players.allowDeath(p));
@@ -119,6 +123,19 @@ public class Worldsmith implements ModInitializer {
 			DimSettings d = Dims.of(world);
 			return d == null || !d.protect || !Players.rulesApply(p);
 		});
+		// the brush: right-click paints where you look (far away too), sneak + right-click opens its settings
+		UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+			if (!player.getStackInHand(hand).isOf(dev.defynex.worldsmith.fx.Content.BRUSH)) return ActionResult.PASS;
+			if (!world.isClient() && player instanceof ServerPlayerEntity p) useBrush(p);
+			return ActionResult.SUCCESS;
+		});
+		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, world, hand) -> {
+			if (!player.getStackInHand(hand).isOf(dev.defynex.worldsmith.fx.Content.BRUSH)) return ActionResult.PASS;
+			if (!world.isClient() && player instanceof ServerPlayerEntity p) useBrush(p);
+			return ActionResult.SUCCESS;
+		});
+		net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player, world, hand, pos, dir) ->
+				player.getStackInHand(hand).isOf(dev.defynex.worldsmith.fx.Content.BRUSH) ? ActionResult.SUCCESS : ActionResult.PASS);
 		// the wand: left-click = corner 1, right-click = corner 2, sneak + right-click = effects on this block
 		net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player, world, hand, pos, dir) -> {
 			if (!player.getStackInHand(hand).isOf(dev.defynex.worldsmith.fx.Content.WAND)) return ActionResult.PASS;
@@ -135,7 +152,10 @@ public class Worldsmith implements ModInitializer {
 		});
 		net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, world, hand) -> {
 			if (!player.getStackInHand(hand).isOf(dev.defynex.worldsmith.fx.Content.WAND)) return ActionResult.PASS;
-			if (!world.isClient() && player instanceof ServerPlayerEntity p && Players.isBuilder(p)) dev.defynex.worldsmith.fx.Wand.open(p, p.isSneaking() ? "all" : "zone", null);
+			if (!world.isClient() && player instanceof ServerPlayerEntity p && Players.isBuilder(p)) {
+				if (p.isSneaking()) dev.defynex.worldsmith.build.ToolNet.sendState(p, true);
+				else dev.defynex.worldsmith.fx.Wand.open(p, "zone", null);
+			}
 			return ActionResult.SUCCESS;
 		});
 		UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
@@ -162,6 +182,7 @@ public class Worldsmith implements ModInitializer {
 			}
 		});
 		ServerPlayNetworking.registerGlobalReceiver(Net.Action.ID, (payload, ctx) -> action(ctx.player(), payload.action(), payload.id(), payload.arg()));
+		ServerPlayNetworking.registerGlobalReceiver(Net.ToolCmd.ID, (payload, ctx) -> dev.defynex.worldsmith.build.ToolNet.receive(ctx.player(), payload.op(), payload.settings(), payload.arg()));
 		ServerPlayNetworking.registerGlobalReceiver(Net.NodeSave.ID, (payload, ctx) -> dev.defynex.worldsmith.fx.Wand.save(ctx.player(), payload.dim(), payload.json()));
 		ServerPlayNetworking.registerGlobalReceiver(Net.NodeCmd.ID, (payload, ctx) -> dev.defynex.worldsmith.fx.Wand.command(ctx.player(), payload.dim(), payload.id(), payload.cmd()));
 		ServerPlayNetworking.registerGlobalReceiver(Net.SoundRequest.ID, (payload, ctx) -> Sounds.request(ctx.player(), payload.hash()));
@@ -173,6 +194,41 @@ public class Worldsmith implements ModInitializer {
 					Arrays.stream(DimSettings.Template.values()).map(t -> t.name().toLowerCase(Locale.ROOT)), b);
 			root.then(CommandManager.literal("list").executes(c -> { list(c.getSource()); return 1; }));
 			root.then(CommandManager.literal("edit").executes(c -> { openEditor(c.getSource().getPlayerOrThrow(), true); return 1; }));
+			root.then(CommandManager.literal("brush").executes(c -> {
+				c.getSource().getPlayerOrThrow().getInventory().insertStack(new net.minecraft.item.ItemStack(dev.defynex.worldsmith.fx.Content.BRUSH));
+				return 1;
+			}));
+			root.then(CommandManager.literal("tools").executes(c -> { dev.defynex.worldsmith.build.ToolNet.sendState(c.getSource().getPlayerOrThrow(), true); return 1; }));
+			for (String op : new String[]{"undo", "redo", "clear", "copy", "cut", "paste", "smooth", "overlay", "stack", "move"})
+				root.then(CommandManager.literal(op).executes(c -> tool(c.getSource().getPlayerOrThrow(), op, null, "")));
+			for (String op : new String[]{"fill", "walls", "outline"})
+				root.then(CommandManager.literal(op).then(CommandManager.argument("blocks", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
+						.executes(c -> tool(c.getSource().getPlayerOrThrow(), op, com.mojang.brigadier.arguments.StringArgumentType.getString(c, "blocks"), ""))));
+			root.then(CommandManager.literal("replace").then(CommandManager.argument("from", com.mojang.brigadier.arguments.StringArgumentType.string())
+					.then(CommandManager.argument("to", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> {
+						var p = c.getSource().getPlayerOrThrow();
+						var t = dev.defynex.worldsmith.build.Tools.settings(p.getUuid());
+						t.mask = dev.defynex.worldsmith.build.ToolSettings.MaskMode.ONLY;
+						t.maskBlocks = new java.util.ArrayList<>();
+						for (var e : dev.defynex.worldsmith.build.ToolSettings.parsePattern(com.mojang.brigadier.arguments.StringArgumentType.getString(c, "from"))) t.maskBlocks.add(e.block);
+						return tool(p, "replace", com.mojang.brigadier.arguments.StringArgumentType.getString(c, "to"), "");
+					}))));
+			for (String shape : new String[]{"sphere", "dome", "cube", "cylinder", "cone", "pyramid", "torus"})
+				root.then(CommandManager.literal(shape).then(CommandManager.argument("radius", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 64))
+						.then(CommandManager.argument("blocks", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> {
+							var p = c.getSource().getPlayerOrThrow();
+							var t = dev.defynex.worldsmith.build.Tools.settings(p.getUuid());
+							t.shape = dev.defynex.worldsmith.build.ToolSettings.Shape.valueOf(shape.toUpperCase(java.util.Locale.ROOT));
+							t.radius = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "radius");
+							t.sanitize();
+							return tool(p, "shape", com.mojang.brigadier.arguments.StringArgumentType.getString(c, "blocks"), "");
+						}))));
+			root.then(CommandManager.literal("rotate").executes(c -> tool(c.getSource().getPlayerOrThrow(), "rotate", null, "right")));
+			root.then(CommandManager.literal("schematic")
+					.then(CommandManager.literal("save").then(CommandManager.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word())
+							.executes(c -> tool(c.getSource().getPlayerOrThrow(), "save_schematic", null, com.mojang.brigadier.arguments.StringArgumentType.getString(c, "name")))))
+					.then(CommandManager.literal("load").then(CommandManager.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word())
+							.executes(c -> tool(c.getSource().getPlayerOrThrow(), "load_schematic", null, com.mojang.brigadier.arguments.StringArgumentType.getString(c, "name"))))));
 			root.then(CommandManager.literal("wand").executes(c -> {
 				var p = c.getSource().getPlayerOrThrow();
 				p.getInventory().insertStack(new net.minecraft.item.ItemStack(dev.defynex.worldsmith.fx.Content.WAND));
@@ -339,5 +395,24 @@ public class Worldsmith implements ModInitializer {
 		}
 		if (err != null) p.sendMessage(Text.literal(err).formatted(Formatting.RED), false);
 		refreshEditors(s);
+	}
+
+	private static void useBrush(ServerPlayerEntity p) {
+		if (!Players.isBuilder(p)) { p.sendMessage(Text.literal("The brush is for operators.").formatted(Formatting.RED), true); return; }
+		if (p.isSneaking()) { dev.defynex.worldsmith.build.ToolNet.sendState(p, true); return; }
+		String err = dev.defynex.worldsmith.build.Tools.brush(p, null);
+		if (err != null) p.sendMessage(Text.literal(err).formatted(Formatting.RED), true);
+	}
+
+	private static int tool(ServerPlayerEntity p, String op, String blocks, String arg) {
+		var t = dev.defynex.worldsmith.build.Tools.settings(p.getUuid());
+		if (blocks != null) {
+			var pat = dev.defynex.worldsmith.build.ToolSettings.parsePattern(blocks);
+			if (!pat.isEmpty()) t.pattern = new java.util.ArrayList<>(pat);
+			t.sanitize();
+		}
+		String err = dev.defynex.worldsmith.build.Tools.run(p, op, arg);
+		if (err != null) { p.sendMessage(Text.literal(err).formatted(Formatting.RED), false); return 0; }
+		return 1;
 	}
 }

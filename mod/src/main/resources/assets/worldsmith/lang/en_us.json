@@ -4,5 +4,6 @@
 	"key.worldsmith.test": "Test mode (play / build)",
 	"item.worldsmith.wand": "Worldsmith Wand",
 	"block.worldsmith.marker": "Effect Marker",
-	"itemGroup.worldsmith.tools": "Worldsmith"
+	"itemGroup.worldsmith.tools": "Worldsmith",
+	"item.worldsmith.brush": "Worldsmith Brush"
 }

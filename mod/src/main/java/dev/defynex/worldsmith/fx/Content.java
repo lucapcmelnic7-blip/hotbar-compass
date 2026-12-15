@@ -28,6 +28,7 @@ public final class Content {
 	private Content() {}
 
 	public static Item WAND;
+	public static Item BRUSH;
 	public static Block MARKER;
 	public static Item MARKER_ITEM;
 
@@ -55,6 +56,8 @@ public final class Content {
 		Identifier wandId = Identifier.of(Worldsmith.MOD_ID, "wand"), markerId = Identifier.of(Worldsmith.MOD_ID, "marker");
 		RegistryKey<Item> wandKey = RegistryKey.of(RegistryKeys.ITEM, wandId);
 		WAND = Registry.register(Registries.ITEM, wandKey, new Item(new Item.Settings().registryKey(wandKey).maxCount(1)));
+		RegistryKey<Item> brushKey = RegistryKey.of(RegistryKeys.ITEM, Identifier.of(Worldsmith.MOD_ID, "brush"));
+		BRUSH = Registry.register(Registries.ITEM, brushKey, new Item(new Item.Settings().registryKey(brushKey).maxCount(1)));
 		RegistryKey<Block> mk = RegistryKey.of(RegistryKeys.BLOCK, markerId);
 		MARKER = Registry.register(Registries.BLOCK, mk, new MarkerBlock(AbstractBlock.Settings.create().registryKey(mk)
 				.noCollision().nonOpaque().dropsNothing().strength(-1f, 3600000f).pistonBehavior(PistonBehavior.BLOCK)));
@@ -64,7 +67,7 @@ public final class Content {
 		Registry.register(Registries.ITEM_GROUP, gk, FabricItemGroup.builder()
 				.icon(() -> new ItemStack(WAND))
 				.displayName(Text.translatable("itemGroup.worldsmith.tools"))
-				.entries((ctx, entries) -> { entries.add(WAND); entries.add(MARKER_ITEM); })
+				.entries((ctx, entries) -> { entries.add(WAND); entries.add(BRUSH); entries.add(MARKER_ITEM); })
 				.build());
 	}
 }

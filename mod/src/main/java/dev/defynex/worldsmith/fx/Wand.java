@@ -160,4 +160,24 @@ public final class Wand {
 	}
 
 	public static void forget(UUID u) { sel.remove(u); }
+
+	/** The player's selection in the dimension they are in, or null. */
+	public static net.minecraft.util.math.BlockBox box(ServerPlayerEntity p) {
+		String dim = dimOf(p);
+		Sel s = sel.get(p.getUuid());
+		if (dim == null || s == null || !s.dim.equals(dim)) return null;
+		return net.minecraft.util.math.BlockBox.create(s.a, s.b);
+	}
+
+	/** Sets the selection directly (tests and commands). */
+	public static void select(ServerPlayerEntity p, BlockPos a, BlockPos b) {
+		String dim = dimOf(p);
+		if (dim != null) sel.put(p.getUuid(), new Sel(dim, a, b));
+	}
+
+	/** Moves the selection along with a moved build. */
+	public static void shift(ServerPlayerEntity p, int dx, int dy, int dz) {
+		Sel s = sel.get(p.getUuid());
+		if (s != null) sel.put(p.getUuid(), new Sel(s.dim, s.a.add(dx, dy, dz), s.b.add(dx, dy, dz)));
+	}
 }

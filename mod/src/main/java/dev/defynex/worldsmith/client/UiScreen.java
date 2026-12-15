@@ -514,4 +514,39 @@ abstract class UiScreen extends Screen {
 		ctx.drawText(textRenderer, f.size() + " found", b[0] + b[2] - 10 - textRenderer.getWidth(f.size() + " found"), b[1] + 8, DIM, false);
 	}
 
+
+	/** A selector over a list of strings, with an optional way to show each value. */
+	class TextChoiceRow extends Row {
+		final String text;
+		final String[] values;
+		final Supplier<String> get;
+		final Consumer<String> set;
+		final Function<String, String> show;
+
+		TextChoiceRow(String text, String[] values, Supplier<String> get, Consumer<String> set) {
+			this(text, values, get, set, v -> pretty(v.toLowerCase(Locale.ROOT)));
+		}
+
+		TextChoiceRow(String text, String[] values, Supplier<String> get, Consumer<String> set, Function<String, String> show) {
+			this.text = text; this.values = values; this.get = get; this.set = set; this.show = show;
+		}
+
+		@Override
+		void draw(DrawContext ctx, int mx, int my) {
+			label(ctx, text);
+			selector(ctx, ctrlX(), y + 1, Math.min(ctrlW(), 200), show.apply(get.get()), mx, my);
+		}
+
+		@Override
+		boolean click(double mx, double my) {
+			int x = ctrlX(), w = Math.min(ctrlW(), 200);
+			if (mx < x || mx >= x + w) return false;
+			int i = Arrays.asList(values).indexOf(get.get());
+			int dir = mx < x + w / 2.0 ? values.length - 1 : 1;
+			set.accept(values[(Math.max(0, i) + dir) % values.length]);
+			changed();
+			rebuild();
+			return true;
+		}
+	}
 }

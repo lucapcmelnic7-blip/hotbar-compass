@@ -32,6 +32,7 @@ public class WorldsmithClient implements ClientModInitializer {
 
 		ClientPlayNetworking.registerGlobalReceiver(Net.Env.ID, (p, ctx) -> ctx.client().execute(() -> ClientEnv.set(p.json())));
 		ClientPlayNetworking.registerGlobalReceiver(Net.Editor.ID, (p, ctx) -> ctx.client().execute(() -> EditorScreen.receive(p.dims(), p.current(), p.sounds(), p.open())));
+		ClientPlayNetworking.registerGlobalReceiver(Net.ToolState.ID, (p, ctx) -> ctx.client().execute(() -> BuildScreen.receive(p.json(), p.open())));
 		ClientPlayNetworking.registerGlobalReceiver(Net.Fx.ID, (p, ctx) -> ctx.client().execute(() -> Fx.receive(p.kind(), p.args())));
 		ClientPlayNetworking.registerGlobalReceiver(Net.NodeEditor.ID, (p, ctx) -> ctx.client().execute(() -> NodeScreen.receive(p.dim(), p.nodes(), p.focus(), p.open())));
 		ClientPlayNetworking.registerGlobalReceiver(Net.Toast.ID, (p, ctx) -> ctx.client().execute(() -> Toasts.show(p.title(), p.text())));
@@ -133,18 +134,22 @@ public class WorldsmithClient implements ClientModInitializer {
 			}
 			t++;
 			EditorScreen.Tab[] tabs = EditorScreen.Tab.values();
-			int total = tabs.length + 3; // + the picker + two effect editor views
+			int total = tabs.length + 3 + BuildScreen.Tab.values().length; // + picker, two effect views, build tabs
 			if (step < total && t == 60 + step * 40) {
 				EditorScreen.preview(sample(), List.of("dread_loop", "spread_loop"), step < tabs.length ? tabs[step] : EditorScreen.Tab.PARTICLES);
 				if (step == tabs.length) EditorScreen.testPicker = "particles";
-				if (step > tabs.length) {
+				if (step >= tabs.length + 3) {
+					BuildScreen.preview(BuildScreen.Tab.values()[step - tabs.length - 3]);
+					mc.setScreen(new BuildScreen());
+				} else if (step > tabs.length) {
 					NodeScreen.preview(sampleNodes(), step == tabs.length + 1 ? 1 : 3);
 					mc.setScreen(new NodeScreen());
 				} else mc.setScreen(new EditorScreen());
 			}
 			if (step < total && t == 80 + step * 40) {
 				String name = step < tabs.length ? "editor_" + tabs[step].name().toLowerCase() : step == tabs.length ? "editor_picker"
-						: step == tabs.length + 1 ? "effects_trigger" : "effects_action";
+						: step == tabs.length + 1 ? "effects_trigger" : step == tabs.length + 2 ? "effects_action"
+						: "build_" + BuildScreen.Tab.values()[step - tabs.length - 3].name().toLowerCase();
 				ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(), img -> {
 					try (img) {
 						Path dir = mc.runDirectory.toPath().resolve("worldsmith-shots");

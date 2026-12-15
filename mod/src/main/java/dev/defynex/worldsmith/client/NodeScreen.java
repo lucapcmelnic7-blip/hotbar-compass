@@ -316,36 +316,6 @@ public class NodeScreen extends UiScreen {
 		return s.isEmpty() ? "Fresh. Reset puts one-time effects and counters back to the start." : String.join(" ", s);
 	}
 
-	/** A selector over a list of strings (the CHOICE settings). */
-	class TextChoiceRow extends Row {
-		final String text;
-		final String[] values;
-		final java.util.function.Supplier<String> get;
-		final java.util.function.Consumer<String> set;
-
-		TextChoiceRow(String text, String[] values, java.util.function.Supplier<String> get, java.util.function.Consumer<String> set) {
-			this.text = text; this.values = values; this.get = get; this.set = set;
-		}
-
-		@Override
-		void draw(DrawContext ctx, int mx, int my) {
-			label(ctx, text);
-			selector(ctx, ctrlX(), y + 1, Math.min(ctrlW(), 200), pretty(get.get().toLowerCase(Locale.ROOT)), mx, my);
-		}
-
-		@Override
-		boolean click(double mx, double my) {
-			int x = ctrlX(), w = Math.min(ctrlW(), 200);
-			if (mx < x || mx >= x + w) return false;
-			int i = Arrays.asList(values).indexOf(get.get());
-			int dir = mx < x + w / 2.0 ? values.length - 1 : 1;
-			set.accept(values[(Math.max(0, i) + dir) % values.length]);
-			changed();
-			rebuild();
-			return true;
-		}
-	}
-
 	// ================================================================== actions
 
 	private void add(Kind.Cat cat) {
