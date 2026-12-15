@@ -518,14 +518,14 @@ public final class KillEffects {
 					// the funnel: stacked spinning rings of wind, faint at the bottom and top, fading in and out
 					float life = Math.min(1f, Math.min(ms / 350f, (2500 - ms) / 400f));
 					if (life > 0) {
-						for (int i = 0; i < 16; i++) {
-							double y = i * 0.4;
+						for (int i = 0; i < 26; i++) {
+							double y = i * 0.25;
 							float rad = (float) funnel(y);
-							int alpha = (int) (life * (110 - Math.abs(i - 8) * 6));
+							int alpha = (int) (life * (225 - Math.abs(i - 13) * 7));
 							m.push();
 							m.translate(0, y, 0);
 							m.multiply(new org.joml.Quaternionf().rotationY(ms / (90f + i * 6) + i));
-							flat(m, vcp.getBuffer(net.minecraft.client.render.RenderLayers.text(RING_TEX)), rad, (alpha << 24) | (i % 2 == 0 ? 0xD8DDE0 : 0xA9B0B5), full);
+							flat(m, vcp.getBuffer(net.minecraft.client.render.RenderLayers.text(RING_TEX)), rad, (alpha << 24) | (i % 2 == 0 ? 0x9AA2A8 : 0x6F777D), full);
 							m.pop();
 						}
 					}
