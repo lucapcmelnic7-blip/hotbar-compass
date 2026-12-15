@@ -1105,10 +1105,8 @@ public class DeflinkScreen extends Screen {
 	/** A tiny (one pixel per dot) version of a piece, for the material counter. */
 	private void miniPiece(DrawContext ctx, int type, boolean white, int x, int y) {
 		String[] rows = PIECES[type];
-		int col = white ? 0xFFECE6DA : 0xFF28262E, out = white ? 0xFF1E1814 : 0xFFBEB4C8;
-		for (int j = 0; j < rows.length; j++)
-			for (int i = 0; i < 10; i++)
-				if (rows[j].charAt(i) == '#') ctx.fill(x + i - 1, y + j - 1, x + i + 2, y + j + 2, out);
+		// flat, one pixel per dot: cream for white pieces, grey for black ones (black would vanish on the dark bar)
+		int col = white ? 0xFFECE6DA : 0xFF8E8796;
 		for (int j = 0; j < rows.length; j++)
 			for (int i = 0; i < 10; i++)
 				if (rows[j].charAt(i) == '#') ctx.fill(x + i, y + j, x + i + 1, y + j + 1, col);
