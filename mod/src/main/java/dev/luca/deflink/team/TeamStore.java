@@ -90,9 +90,13 @@ public final class TeamStore {
 		public int color;
 		public long time;
 		public Request request;
-		/** A yes/no question (R = yes, X = no), e.g. "Luca wants to watch your screen". */
+		/** A yes/no question answered with buttons in a popup, e.g. "Luca wants to watch your screen". */
 		public Runnable yes, no;
-		public boolean answered;
+		public String yesLabel = "Allow", noLabel = "No";
+		public boolean answered, shown;
+
+		/** Shown as a popup window with buttons (questions and item requests) instead of a corner toast. */
+		public boolean isPopup() { return yes != null || request != null; }
 	}
 
 	/** Invite the team to the server I'm on. */
@@ -103,14 +107,18 @@ public final class TeamStore {
 		JsonObject extra = new JsonObject();
 		extra.addProperty("srv", info.address);
 		sendChat("team", "invite", "invites everyone to " + info.address, extra);
-		notice("Invite sent: teammates press R to join you");
+		notice("Invite sent: teammates get a popup to join you");
 	}
 
-	/** Ask something answerable with R / X without opening any menu. */
+	/** Ask something with two buttons in a popup (opens as soon as no other screen is open). */
 	public void ask(String text, String sub, String item, Runnable yes, Runnable no) {
+		ask(text, sub, item, "Allow", "No", yes, no);
+	}
+
+	public void ask(String text, String sub, String item, String yesLabel, String noLabel, Runnable yes, Runnable no) {
 		Toast t = new Toast();
 		t.text = text; t.sub = sub; t.item = item; t.color = 0xFFE89868; t.time = System.currentTimeMillis();
-		t.yes = yes; t.no = no;
+		t.yes = yes; t.no = no; t.yesLabel = yesLabel; t.noLabel = noLabel;
 		toasts.add(t);
 		while (toasts.size() > 4) toasts.remove(0);
 	}
@@ -355,7 +363,7 @@ public final class TeamStore {
 				// "come play with me": answer with R right away
 				if ("invite".equals(Wire.str(m, "kind", "")) && !Wire.str(m, "from", "").equals(myUuid())) {
 					String srv = Wire.str(m, "srv", ""), who = Wire.str(m, "name", nameOf(Wire.str(m, "from", "")));
-					if (!srv.isEmpty()) ask(who + " invites you to their server", srv + "  ·  R = join  ·  X = no", "minecraft:ender_pearl",
+					if (!srv.isEmpty()) ask(who + " invites you to their server", srv, "minecraft:ender_pearl", "Join", "Not now",
 							() -> dev.luca.deflink.ui.Join.now(srv, who), null);
 				}
 				typing.remove(Wire.str(m, "from", "")); // they sent it, so they stopped typing

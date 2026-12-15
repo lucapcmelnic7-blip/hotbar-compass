@@ -710,7 +710,7 @@ public final class TeamHud {
 		long now = System.currentTimeMillis();
 		for (TeamStore.Toast t : new ArrayList<>(ts.toasts)) {
 			if (t.request != null && t.request.dismissed) continue;
-			if (t.answered) continue;
+			if (t.answered || t.isPopup()) continue; // questions get their own popup window
 			float age = (now - t.time) / 250f;
 			long life = t.request != null || t.yes != null ? 15_000 : 6_000;
 			long left = life - (now - t.time);

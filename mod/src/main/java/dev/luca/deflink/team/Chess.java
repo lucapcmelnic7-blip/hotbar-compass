@@ -75,6 +75,7 @@ public final class Chess {
 		g.history.add(g.copy());
 		game = g;
 		selected = -1;
+		promoMove = -1;
 		viewPly = -1;
 		botThinking = false;
 	}
@@ -212,7 +213,10 @@ public final class Chess {
 		}
 	}
 
-	static void apply(Game g, int from, int to) {
+	static void apply(Game g, int from, int to) { apply(g, from, to, 5); }
+
+	static void apply(Game g, int from, int to, int promo) {
+		if (promo < 2 || promo > 5) promo = 5;
 		int p = g.b[from];
 		int t = Math.abs(p);
 		boolean w = p > 0;
@@ -224,7 +228,7 @@ public final class Chess {
 		}
 		g.b[to] = p;
 		g.b[from] = 0;
-		if (t == 1 && (to / 8 == 0 || to / 8 == 7)) g.b[to] = w ? 5 : -5;
+		if (t == 1 && (to / 8 == 0 || to / 8 == 7)) g.b[to] = w ? promo : -promo;
 		if (t == 6) { if (w) { g.wK = g.wQ = false; } else { g.bK = g.bQ = false; } }
 		if (from == 63 || to == 63) g.wK = false;
 		if (from == 56 || to == 56) g.wQ = false;
@@ -266,6 +270,12 @@ public final class Chess {
 		return out;
 	}
 
+	static String notation(Game before, int from, int to, int promo) {
+		String s = notation(before, from, to);
+		if (Math.abs(before.b[from]) == 1 && (to / 8 == 0 || to / 8 == 7)) s += "=" + "??NBRQ".charAt(Math.max(2, Math.min(5, promo)));
+		return s;
+	}
+
 	static String notation(Game before, int from, int to) {
 		String files = "abcdefgh";
 		int p = Math.abs(before.b[from]);
@@ -305,6 +315,10 @@ public final class Chess {
 		if (selected >= 0) {
 			int mv = selected * 64 + sq;
 			if (legal(g).contains(mv)) {
+				if (Math.abs(g.b[selected]) == 1 && (sq / 8 == 0 || sq / 8 == 7)) {
+					promoMove = mv; // ask which piece first
+					return;
+				}
 				move(selected, sq, true);
 				botWait = System.currentTimeMillis();
 				selected = -1;
@@ -314,6 +328,22 @@ public final class Chess {
 		selected = g.b[sq] != 0 && white(g.b[sq]) == g.iAmWhite ? sq : -1;
 	}
 
+	/** A pawn move waiting for "promote to what?" (from * 64 + to), or -1. */
+	public static int promoMove = -1;
+
+	/** The player picked a piece for the waiting pawn: 2 knight, 3 bishop, 4 rook, 5 queen. */
+	public static void promote(int piece) {
+		int mv = promoMove;
+		promoMove = -1;
+		Game g = game;
+		if (mv < 0 || g == null || g.result != null || !myTurn()) return;
+		move(mv / 64, mv % 64, true, piece);
+		botWait = System.currentTimeMillis();
+		selected = -1;
+	}
+
+	public static void cancelPromotion() { promoMove = -1; selected = -1; }
+
 	/** Drop the queued premove. */
 	public static void cancelPremove() {
 		Game g = game;
@@ -321,15 +351,18 @@ public final class Chess {
 		selected = -1;
 	}
 
-	static void move(int from, int to, boolean mine) {
+	static void move(int from, int to, boolean mine) { move(from, to, mine, 5); }
+
+	static void move(int from, int to, boolean mine, int promo) {
+		promoMove = -1;
 		Game g = game;
 		if (g == null || g.result != null) return;
 		if (from < 0 || from > 63 || to < 0 || to > 63 || !legal(g).contains(from * 64 + to)) return; // never trust a bad move
 		updateClock();
 		if (g.result != null) return; // flag fell first
-		String san = notation(g, from, to);
+		String san = notation(g, from, to, promo);
 		boolean wasWhite = g.whiteToMove;
-		apply(g, from, to);
+		apply(g, from, to, promo);
 		if (wasWhite) g.whiteMs += g.incMs; else g.blackMs += g.incMs;
 		g.lastFrom = from;
 		g.lastTo = to;
@@ -365,6 +398,7 @@ public final class Chess {
 			m.addProperty("op", "move");
 			m.addProperty("fs", from); // ("from" is taken: the host fills it with the sender)
 			m.addProperty("sq", to);
+			m.addProperty("pr", promo);
 			TeamClient.get().send(m);
 		}
 	}
@@ -551,8 +585,13 @@ public final class Chess {
 		TeamStore ts = TeamStore.get();
 		switch (op) {
 			case "invite" -> {
-				invites.put(from, Math.max(1, Math.min(60, Wire.num(m, "min", 5))));
-				ts.toast(ts.nameOf(from) + " wants to play chess", "Open Deflink > Chess", "minecraft:clock", 0xFFE89868, null);
+				int min = Math.max(1, Math.min(60, Wire.num(m, "min", 5)));
+				invites.put(from, min);
+				ts.ask(ts.nameOf(from) + " wants to play chess", min + " minutes each. You can also answer later in Deflink > Chess.", "minecraft:clock",
+						"Play", "Not now", () -> {
+							accept(from);
+							net.minecraft.client.MinecraftClient.getInstance().setScreen(dev.luca.deflink.ui.DeflinkScreen.open(false, dev.luca.deflink.ui.DeflinkScreen.Tab.CHESS));
+						}, null);
 			}
 			case "accept" -> {
 				Integer min = sentInvites.remove(from);
@@ -562,10 +601,17 @@ public final class Chess {
 				ts.toast(ts.nameOf(from) + " accepted", "You are white. Open Deflink > Chess", "minecraft:clock", 0xFF55FF55, null);
 			}
 			case "move" -> {
-				if (game != null && from.equals(game.opponent) && game.result == null) move(Wire.num(m, "fs", -1), Wire.num(m, "sq", -1), false);
+				if (game != null && from.equals(game.opponent) && game.result == null) move(Wire.num(m, "fs", -1), Wire.num(m, "sq", -1), false, Wire.num(m, "pr", 5));
 			}
 			case "resign" -> { if (game != null && from.equals(game.opponent)) game.result = (game.iAmWhite ? "White" : "Black") + " wins (resigned)"; }
-			case "draw" -> { if (game != null && from.equals(game.opponent)) { game.drawOffered = true; ts.notice(ts.nameOf(from) + " offers a draw"); } }
+			case "draw" -> {
+				if (game != null && from.equals(game.opponent)) {
+					game.drawOffered = true;
+					Game offeredIn = game;
+					ts.ask(ts.nameOf(from) + " offers a draw", "Accept to end the game as a draw.", "minecraft:white_banner", "Accept draw", "Keep playing",
+							() -> { if (game == offeredIn && game.result == null && game.drawOffered) offerDraw(); }, null);
+				}
+			}
 			case "draw_accept" -> { if (game != null && from.equals(game.opponent)) game.result = "Draw agreed"; }
 			default -> {}
 		}

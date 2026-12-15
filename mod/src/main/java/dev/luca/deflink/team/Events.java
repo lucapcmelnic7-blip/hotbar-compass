@@ -255,7 +255,7 @@ public final class Events {
 		if (mc.player != null && id != null && Registries.ITEM.containsId(id)) {
 			int have = dev.luca.deflink.compass.CompassHud.countItem(mc.player, Registries.ITEM.get(id));
 			if (have > 0) {
-				ts.toast(r.name + " needs " + r.count, "You have " + have + "  [R] I have", r.item, 0xFFE89868, r);
+				ts.toast(r.name + " needs " + r.count, "You have " + have, r.item, 0xFFE89868, r);
 				Warnings.play(Config.get().alertRequest);
 			}
 		}

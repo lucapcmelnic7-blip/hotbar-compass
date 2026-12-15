@@ -39,3 +39,14 @@ java {
 	sourceCompatibility = JavaVersion.VERSION_21
 	targetCompatibility = JavaVersion.VERSION_21
 }
+
+loom {
+	runs {
+		shots {
+			client()
+			name "Screenshot test"
+			vmArg "-Ddeflink.shots=1"
+			runDir "runc"
+		}
+	}
+}

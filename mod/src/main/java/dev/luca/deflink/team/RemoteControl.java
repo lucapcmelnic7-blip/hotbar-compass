@@ -119,7 +119,7 @@ public final class RemoteControl {
 		switch (op) {
 			case "req" -> {
 				if (!ScreenShare.watchers.containsKey(from)) { send(from, "no"); return; }
-				ts.ask(ts.nameOf(from) + " wants to control you", "R = allow  ·  X = no  ·  Esc stops it", "minecraft:lead",
+				ts.ask(ts.nameOf(from) + " wants to control you", "They can move, click and type in your game. Press Esc any time to take it back.", "minecraft:lead", "Give control", "No",
 						() -> {
 							controlledBy = from;
 							lastInput = System.currentTimeMillis();

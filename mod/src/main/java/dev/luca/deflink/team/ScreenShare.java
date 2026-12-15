@@ -128,7 +128,7 @@ public final class ScreenShare {
 				if (watchers.containsKey(from)) { send(from, "ok"); return; }
 				if (Config.get().shareScreenNoAsk) { allow(from); return; }
 				if (!asked.add(from)) return; // one question at a time
-				ts.ask(ts.nameOf(from) + " wants to watch", "R = allow  ·  X = no", "minecraft:spyglass",
+				ts.ask(ts.nameOf(from) + " wants to watch", "They will see your screen until you stop it.", "minecraft:spyglass", "Let them watch", "No",
 						() -> { asked.remove(from); allow(from); },
 						() -> { asked.remove(from); send(from, "no"); });
 			}

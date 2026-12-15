@@ -107,10 +107,19 @@ public class DeflinkScreen extends Screen {
 		}
 	}
 
+	/** Screenshot test: act as if connected to a team. */
+	public static boolean preview = false;
+
+	/** Screenshot test: show a given settings page. */
+	public static void previewPage(Page p, boolean visualsSide) {
+		page = p;
+		if (visualsSide) visualPage = p; else teamPage = p;
+	}
+
 	/** In a team = connected, connecting with a code/address, or hosting. */
 	private static boolean inTeam() {
 		Config c = Config.get();
-		return HostServer.isRunning() || TeamClient.get().isOnline()
+		return preview || HostServer.isRunning() || TeamClient.get().isOnline()
 				|| (TeamClient.get().status() != TeamClient.Status.OFF && TeamClient.get().status() != TeamClient.Status.DENIED
 				&& (!c.inviteCode.isBlank() || !c.teamAddress.isBlank()));
 	}
@@ -987,6 +996,7 @@ public class DeflinkScreen extends Screen {
 		for (int[] a : chessArrows) arrow(ctx, a[0], a[1], g == null || g.iAmWhite);
 		if (g != null && rightFrom >= 0 && hoverSq >= 0 && hoverSq != rightFrom) arrow(ctx, rightFrom, hoverSq, g.iAmWhite);
 		if (live != null && g == live && Chess.viewPly < 0) resultBanner(ctx, live);
+		if (live != null && g == live && Chess.promoMove >= 0) promotionPicker(ctx, live);
 		int sx = boardX + sq * 8 + 12, sw = px + pw - 8 - sx;
 		if (g == null) {
 			ctx.drawText(textRenderer, "Chess", sx, boardY, ACC, true);
@@ -1013,6 +1023,37 @@ public class DeflinkScreen extends Screen {
 		else if (g.result != null) ctx.drawText(textRenderer, g.result, sx + 4, boardY + sq * 8 - 72, ACC, true);
 		else if (Chess.myTurn()) ctx.drawText(textRenderer, "Your move", sx + 4, boardY + sq * 8 - 72, 0xFF55FF55, false);
 		else if (g.preFrom >= 0) ctx.drawText(textRenderer, "Premove set (right-click to cancel)", sx + 4, boardY + sq * 8 - 72, 0xFFE07070, false);
+	}
+
+	/** "Promote to what?": four pieces over the board; clicking anywhere else cancels the move. */
+	private void promotionPicker(DrawContext ctx, Chess.Game g) {
+		int to = Chess.promoMove % 64;
+		int col = g.iAmWhite ? to % 8 : 7 - to % 8;
+		ctx.fill(boardX, boardY, boardX + sq * 8, boardY + sq * 8, 0xA0000000);
+		areas.add(new Area(boardX, boardY, sq * 8, sq * 8, Chess::cancelPromotion));
+		int cell = Math.max(sq, 24), n = 4, w = cell * n + 10, h = cell + 28;
+		int x = Math.max(boardX + 2, Math.min(boardX + sq * 8 - w - 2, boardX + col * sq + sq / 2 - w / 2));
+		int y = boardY + sq * 4 - h / 2;
+		ctx.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF000000);
+		ctx.fillGradient(x, y, x + w, y + h, 0xFF2A2A30, 0xFF1C1C1F);
+		ctx.fill(x, y, x + w, y + 1, 0x40FFFFFF);
+		ctx.drawCenteredTextWithShadow(textRenderer, "Promote to", x + w / 2, y + 6, ACC);
+		int[] pieces = {5, 4, 3, 2};
+		String[] names = {"Queen", "Rook", "Bishop", "Knight"};
+		double mx = client.mouse.getScaledX(client.getWindow()), my = client.mouse.getScaledY(client.getWindow());
+		for (int i = 0; i < n; i++) {
+			int cx = x + 5 + i * cell, cy = y + 20;
+			boolean hov = mx >= cx && mx < cx + cell && my >= cy && my < cy + cell;
+			ctx.fill(cx + 1, cy, cx + cell - 1, cy + cell, hov ? 0xFF4A3A2E : 0xFF26262B);
+			if (hov) {
+				ctx.fill(cx + 1, cy + cell - 2, cx + cell - 1, cy + cell, ACC);
+				ctx.drawCenteredTextWithShadow(textRenderer, names[i], x + w / 2, y + h + 4, TXT);
+			}
+			int sz = sq;
+			piece(ctx, pieces[i], g.iAmWhite, cx + (cell - sz) / 2, cy + (cell - sz) / 2);
+			int pc = pieces[i];
+			areas.add(new Area(cx, cy, cell, cell, () -> Chess.promote(pc)));
+		}
 	}
 
 	private void clock(DrawContext ctx, int x, int y, int w, String name, long ms, boolean active) {

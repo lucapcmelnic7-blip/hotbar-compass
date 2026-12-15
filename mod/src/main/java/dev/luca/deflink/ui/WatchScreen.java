@@ -129,7 +129,7 @@ public class WatchScreen extends Screen {
 		} else {
 			String st = ScreenShare.watchState.isEmpty() ? "Waiting..." : ScreenShare.watchState;
 			ctx.drawCenteredTextWithShadow(textRenderer, st, width / 2, height / 2 - 4, 0xFFB8BAC0);
-			ctx.drawCenteredTextWithShadow(textRenderer, name + " has to press R to allow it.", width / 2, height / 2 + 8, 0xFF64666E);
+			ctx.drawCenteredTextWithShadow(textRenderer, name + " has to accept it in the popup.", width / 2, height / 2 + 8, 0xFF64666E);
 		}
 		String cs = ctl ? (ScreenShare.remoteScreenOpen ? "Controlling · use their menu like your own · Shift+Esc = give back"
 				: "Controlling · every key works (E, Q, 1-9, F5...) · Esc = give back") : RemoteControl.controlState;

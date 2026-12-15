@@ -57,8 +57,6 @@ public class DeflinkClient implements ClientModInitializer {
 		deafenKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.deafen", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		panicKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.panic", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		shotKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.screenshot", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
-		yesKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.yes", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, cat));
-		noKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.no", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_X, cat));
 		KeyBinding.Category visualsCat = KeyBinding.Category.create(Identifier.of(MOD_ID, "visuals"));
 		emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.emotes", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Y, visualsCat));
 		wardrobeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.wardrobe", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, visualsCat));
@@ -138,6 +136,7 @@ public class DeflinkClient implements ClientModInitializer {
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(DeflinkClient::tick);
+		if (Boolean.getBoolean("deflink.shots")) ClientTickEvents.END_CLIENT_TICK.register(Shots::tick);
 	}
 
 	private static void tick(MinecraftClient mc) {
@@ -155,7 +154,7 @@ public class DeflinkClient implements ClientModInitializer {
 		Safe.run("keys", () -> keys(mc));
 	}
 
-	private static boolean prevR, prevX;
+
 	private static long lastPingPress;
 
 	private static void keys(MinecraftClient mc) {
@@ -187,35 +186,15 @@ public class DeflinkClient implements ClientModInitializer {
 		if (wheelKey.isPressed() && mc.currentScreen == null && mc.player != null) {
 			mc.setScreen(new ChatWheelScreen());
 		}
-		// answer item requests with R / dismiss with X while a request popup is showing
-		if (mc.currentScreen == null && mc.getWindow() != null) {
-			boolean rDown = held(yesKey);
-			boolean xDown = held(noKey);
-			// only the moment the key goes down counts, so holding R doesn't answer every request
-			boolean r = rDown && !prevR, x = xDown && !prevX;
-			prevR = rDown;
-			prevX = xDown;
-			if (!r && !x) return;
-			for (TeamStore.Toast t : TeamStore.get().toasts) {
-				if (t.yes != null) {
-					if (t.answered || System.currentTimeMillis() - t.time > 15_000) continue;
-					t.answered = true;
-					if (r) t.yes.run(); else if (t.no != null) t.no.run();
-					break;
-				}
-				if (t.request == null || t.request.dismissed) continue;
-				if (r) Events.onMyWay(t.request);
-				else if (x) t.request.dismissed = true;
-				break;
-			}
-		}
+		// questions from teammates (watch, control, invites, chess, item requests) pop up with buttons
+		dev.luca.deflink.ui.AskScreen.openNext(mc);
 	}
 
-	public static KeyBinding emoteKey, wardrobeKey, yesKey, noKey;
+	public static KeyBinding emoteKey, wardrobeKey;
 
 	/** Every Deflink key, for the key editor in the menu. */
 	public static KeyBinding[] allKeys() {
-		return new KeyBinding[]{openKey, pingKey, talkKey, muteKey, deafenKey, emoteKey, yesKey, noKey, wheelKey, shotKey, wardrobeKey, panicKey};
+		return new KeyBinding[]{openKey, pingKey, talkKey, muteKey, deafenKey, emoteKey, wheelKey, shotKey, wardrobeKey, panicKey};
 	}
 
 	private static net.minecraft.client.gui.screen.Screen pendingScreen;
