@@ -341,13 +341,12 @@ public final class KillEffects {
 				return ms < 2000;
 			}
 			case "tornado" -> {
-				// a real funnel: thin at the ground, wide at the top, spinning; the body is carried up and around
+				// a real funnel (drawn in render): thin at the ground, wide at the top, spinning; dust whipping around it
 				float ms = r.ms();
-				for (int k = 0; k < 14; k++) {
-					double y = R.nextDouble() * 6, a = R.nextDouble() * Math.PI * 2, rr = 0.25 + y * y * 0.07 + y * 0.12;
-					double sp = 0.35 + y * 0.05;
-					pt(mc, k % 3 == 0 ? ParticleTypes.CLOUD : new DustParticleEffect(0xBCC2C6, 2.4f),
-							at.x + Math.cos(a) * rr, at.y + y, at.z + Math.sin(a) * rr, -Math.sin(a) * sp, 0.06, Math.cos(a) * sp);
+				for (int k = 0; k < 5; k++) {
+					double y = R.nextDouble() * 6, a = R.nextDouble() * Math.PI * 2, rr = funnel(y) * 1.05;
+					double sp = 0.3 + y * 0.04;
+					pt(mc, new DustParticleEffect(0xA9AFB4, 1.1f), at.x + Math.cos(a) * rr, at.y + y, at.z + Math.sin(a) * rr, -Math.sin(a) * sp, 0.05, Math.cos(a) * sp);
 				}
 				if (t % 2 == 0) burst(mc, new BlockStateParticleEffect(ParticleTypes.BLOCK, r.ground), at, 4, 0.5, 0.3);
 				if (t % 10 == 0) sound(mc, at, "entity.breeze.idle_ground", 0.8f, 0.6f);
@@ -437,6 +436,9 @@ public final class KillEffects {
 
 	private static final float FALL_MS = 750;
 
+	/** Tornado radius at height y. */
+	private static double funnel(double y) { return 0.3 + y * 0.12 + y * y * 0.05; }
+
 	private static Vec3d meteorPos(Run r, float k) {
 		k = Math.max(0, Math.min(1, k));
 		float e = k * k; // speeds up as it falls
@@ -513,6 +515,20 @@ public final class KillEffects {
 					}
 				}
 				case "tornado" -> {
+					// the funnel: stacked spinning rings of wind, faint at the bottom and top, fading in and out
+					float life = Math.min(1f, Math.min(ms / 350f, (2500 - ms) / 400f));
+					if (life > 0) {
+						for (int i = 0; i < 16; i++) {
+							double y = i * 0.4;
+							float rad = (float) funnel(y);
+							int alpha = (int) (life * (110 - Math.abs(i - 8) * 6));
+							m.push();
+							m.translate(0, y, 0);
+							m.multiply(new org.joml.Quaternionf().rotationY(ms / (90f + i * 6) + i));
+							flat(m, vcp.getBuffer(net.minecraft.client.render.RenderLayers.text(RING_TEX)), rad, (alpha << 24) | (i % 2 == 0 ? 0xD8DDE0 : 0xA9B0B5), full);
+							m.pop();
+						}
+					}
 					// a few blocks of the ground caught in the wind
 					for (int i = 0; i < 6; i++) {
 						double a = ms / (260.0 + i * 25) + i * 1.05, y = 0.6 + ((ms / 900.0 + i * 0.37) % 1) * 4.5, rr = 0.6 + y * 0.35;

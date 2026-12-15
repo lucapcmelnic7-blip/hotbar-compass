@@ -25,7 +25,7 @@ public class KillFxTest implements FabricClientGameTest {
 			shoot(context, sp, "totem", new int[]{8, 22, 30});
 			shoot(context, sp, "tornado", new int[]{12, 32});
 			shoot(context, sp, "ender", new int[]{10, 22});
-			shoot(context, sp, "meteor", new int[]{7, 13, 30});
+			shoot(context, sp, "meteor", new int[]{7, 13, 45});
 			shoot(context, sp, "frost", new int[]{10, 29});
 			shoot(context, sp, "lightning", new int[]{3});
 		}
