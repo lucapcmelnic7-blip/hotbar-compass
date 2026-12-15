@@ -212,14 +212,14 @@ final class Smoke {
 			check(tool(fp, "redo") == null && count(fw, 200, 1, 200, 209, 4, 209, Blocks.STONE) == 400, "redo puts it back");
 			ts.pattern = new java.util.ArrayList<>(dev.defynex.worldsmith.build.ToolSettings.parsePattern("stone*1,andesite*1"));
 			tool(fp, "fill");
-			int st = count(fw, 200, 1, 200, 209, 4, 209, Blocks.STONE), an = count(fw, 200, 1, 200, 209, 4, 209, Blocks.ANDESITE);
-			check(st > 120 && an > 120 && st + an == 400, "mixed pattern (" + st + " stone, " + an + " andesite)");
+			int nStone = count(fw, 200, 1, 200, 209, 4, 209, Blocks.STONE), nAnd = count(fw, 200, 1, 200, 209, 4, 209, Blocks.ANDESITE);
+			check(nStone > 120 && nAnd > 120 && nStone + nAnd == 400, "mixed pattern (" + nStone + " stone, " + nAnd + " andesite)");
 			ts.mask = dev.defynex.worldsmith.build.ToolSettings.MaskMode.ONLY;
 			ts.maskBlocks = new java.util.ArrayList<>(java.util.List.of("minecraft:stone"));
 			ts.pattern = new java.util.ArrayList<>(dev.defynex.worldsmith.build.ToolSettings.parsePattern("gold_block"));
 			tool(fp, "replace");
-			check(count(fw, 200, 1, 200, 209, 4, 209, Blocks.STONE) == 0 && count(fw, 200, 1, 200, 209, 4, 209, Blocks.ANDESITE) == an
-					&& count(fw, 200, 1, 200, 209, 4, 209, Blocks.GOLD_BLOCK) == st, "replace touches only the masked block");
+			check(count(fw, 200, 1, 200, 209, 4, 209, Blocks.STONE) == 0 && count(fw, 200, 1, 200, 209, 4, 209, Blocks.ANDESITE) == nAnd
+					&& count(fw, 200, 1, 200, 209, 4, 209, Blocks.GOLD_BLOCK) == nStone, "replace touches only the masked block");
 			ts.mask = dev.defynex.worldsmith.build.ToolSettings.MaskMode.ANY;
 			tool(fp, "clear");
 			check(count(fw, 200, 1, 200, 209, 4, 209, Blocks.AIR) == 400, "clear empties the zone");
