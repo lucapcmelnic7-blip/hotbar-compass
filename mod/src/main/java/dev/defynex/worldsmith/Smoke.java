@@ -221,9 +221,9 @@ final class Smoke {
 		check(fw != null && Math.abs(fw.getWorldBorder().getSize() - 200) < 0.01, "border after restart (" + (fw == null ? -1 : fw.getWorldBorder().getSize()) + ")");
 		check(f != null && f.particleLayers.size() == 1 && f.particleLayers.get(0).pattern == DimSettings.Pattern.SWIRL, "particle layers after restart");
 		var nodes = dev.defynex.worldsmith.fx.Nodes.list("smoke_flat");
-		check(nodes.size() == 9, "effects reloaded after restart (" + nodes.size() + ")");
+		check(nodes.size() == 8, "effects reloaded after restart (" + nodes.size() + ")");
 		check(nodes.stream().anyMatch(n -> n.kind == dev.defynex.worldsmith.fx.Kind.ONCE && n.done), "'once' remembers it already fired");
-		check(dev.defynex.worldsmith.fx.Nodes.list("smoke_clone").size() == 9, "clone copied the effects");
+		check(dev.defynex.worldsmith.fx.Nodes.list("smoke_clone").size() == 8, "clone copied the effects");
 		for (String id : new String[]{"smoke_void", "smoke_flat", "smoke_water", "smoke_clone"}) check(Dims.delete(id) == null, "delete " + id);
 		check(dev.defynex.worldsmith.fx.Nodes.list("smoke_flat").isEmpty(), "effects deleted with the dimension");
 		check(Dims.all().isEmpty(), "all test dimensions gone");

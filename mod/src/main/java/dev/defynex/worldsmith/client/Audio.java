@@ -28,13 +28,28 @@ public final class Audio {
 	private static String playing = "";
 	private static float gain = 0f, outGain = 0f;
 
+	private static String base = "";
+	private static String forced = null;
+
 	public static void music(String name, float volume) {
-		wanted = name == null ? "" : name;
-		wantedVolume = volume;
+		String n = name == null ? "" : name;
+		if (!n.equals(base)) forced = null; // a new dimension's music cancels an effect's override
+		base = n;
+		wantedVolume = volume <= 0 ? 0.8f : volume;
+		wanted = forced != null ? forced : base;
+	}
+
+	/** Music from an effect: a sound name, "" for silence, or null to go back to the dimension's music. */
+	public static void force(String name) {
+		forced = name;
+		wanted = forced != null ? forced : base;
+		if (forced != null && !forced.isEmpty()) SoundCache.want(forced);
 	}
 
 	public static void stopAll() {
 		wanted = "";
+		base = "";
+		forced = null;
 		kill(source);
 		kill(fadingOut);
 		source = fadingOut = 0;
