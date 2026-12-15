@@ -108,7 +108,7 @@ public class DeflinkScreen extends Screen {
 	}
 
 	/** Screenshot test: act as if connected to a team. */
-	public static boolean preview = false;
+	public static boolean previewTeam = false;
 
 	/** Screenshot test: show a given settings page. */
 	public static void previewPage(Page p, boolean visualsSide) {
@@ -119,7 +119,7 @@ public class DeflinkScreen extends Screen {
 	/** In a team = connected, connecting with a code/address, or hosting. */
 	private static boolean inTeam() {
 		Config c = Config.get();
-		return preview || HostServer.isRunning() || TeamClient.get().isOnline()
+		return previewTeam || HostServer.isRunning() || TeamClient.get().isOnline()
 				|| (TeamClient.get().status() != TeamClient.Status.OFF && TeamClient.get().status() != TeamClient.Status.DENIED
 				&& (!c.inviteCode.isBlank() || !c.teamAddress.isBlank()));
 	}

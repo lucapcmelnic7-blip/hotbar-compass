@@ -138,7 +138,7 @@ final class Shots {
 		if (t < 0) {
 			if (!(mc.currentScreen instanceof TitleScreen)) return;
 			t = 0;
-			DeflinkScreen.preview = true;
+			DeflinkScreen.previewTeam = true;
 			fill();
 			shots = plan();
 		}
