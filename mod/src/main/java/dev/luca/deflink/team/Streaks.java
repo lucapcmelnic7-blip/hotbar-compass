@@ -137,7 +137,7 @@ public final class Streaks {
 		float cx = w / 2f, cy = b.small ? h * 0.2f : h * 0.3f;
 		// slam in (huge -> overshoot -> settle), shake for a moment, then fly up and fade
 		float in = Math.min(1f, ms / 280f);
-		float scale = (b.small ? 1.6f : 3.2f) * (1 + (1 - Juice.pop(in)) * 1.6f);
+		float scale = (b.small ? 2f : 4.4f) * (1 + (1 - Juice.pop(in)) * 1.6f);
 		float out = ms > life - 350 ? (ms - (life - 350)) / 350f : 0;
 		float alpha = Math.min(1f, ms / 90f) * (1 - out);
 		float shake = ms < 450 ? (1 - ms / 450f) * (b.small ? 2 : 5) : 0;
@@ -148,11 +148,21 @@ public final class Streaks {
 		int col = (a << 24) | (b.color & 0xFFFFFF);
 		// light streak behind the text, sweeping out from the middle
 		float sweep = Math.min(1f, ms / 400f);
-		int bw = (int) ((b.small ? 160 : 300) * sweep), bh = b.small ? 14 : 30;
-		int ba = (int) (alpha * 140);
-		ctx.fillGradient((int) (cx - bw), (int) (cy - bh / 2f), (int) cx, (int) (cy + bh / 2f), 0x00000000, (ba << 24));
-		ctx.fillGradient((int) cx, (int) (cy - bh / 2f), (int) (cx + bw), (int) (cy + bh / 2f), (ba << 24), 0x00000000);
-		ctx.fill((int) (cx - bw), (int) (cy + bh / 2f), (int) (cx + bw), (int) (cy + bh / 2f) + 1, ((int) (alpha * 200) << 24) | (b.color & 0xFFFFFF));
+		int bw = (int) ((b.small ? 150 : 260) * sweep), bh = b.small ? 16 : 34;
+		// a dark band that fades out to both sides, with a thin coloured line under it that also fades
+		int steps = 40;
+		for (int i = 0; i < steps; i++) {
+			float f = 1 - i / (float) steps;
+			int x0 = (int) (cx + bw * i / (float) steps), x1 = (int) (cx + bw * (i + 1) / (float) steps);
+			int band = ((int) (alpha * 150 * f * f) << 24), line = ((int) (alpha * 230 * f) << 24) | (b.color & 0xFFFFFF);
+			int top = (int) (cy - bh / 2f), bot = (int) (cy + bh / 2f);
+			ctx.fill(x0, top, x1, bot, band);
+			ctx.fill((int) (2 * cx) - x1, top, (int) (2 * cx) - x0, bot, band);
+			ctx.fill(x0, bot, x1, bot + 1, line);
+			ctx.fill((int) (2 * cx) - x1, bot, (int) (2 * cx) - x0, bot + 1, line);
+			ctx.fill(x0, top - 1, x1, top, line);
+			ctx.fill((int) (2 * cx) - x1, top - 1, (int) (2 * cx) - x0, top, line);
+		}
 		var m = ctx.getMatrices();
 		m.pushMatrix();
 		m.translate(cx + sx, cy + sy);
@@ -161,15 +171,19 @@ public final class Streaks {
 		m.scale(scale / 2f, scale / 2f);
 		int tw = tr.getWidth(b.title);
 		// glow: the text a few times, slightly bigger and see-through, then sharp on top
-		int glow = ((int) (alpha * 70) << 24) | (b.color & 0xFFFFFF);
-		for (int[] o : new int[][]{{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, 1}})
+		// dark outline so it reads on bright sky, a soft coloured glow, then the title
+		int outline = ((int) (alpha * 220) << 24);
+		for (int[] o : new int[][]{{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, 1}, {-1, 1}, {1, -1}})
+			ctx.drawText(tr, b.title, -tw / 2 + o[0], -4 + o[1], outline, false);
+		int glow = ((int) (alpha * 60) << 24) | (b.color & 0xFFFFFF);
+		for (int[] o : new int[][]{{-2, 0}, {2, 0}, {0, -2}, {0, 2}})
 			ctx.drawText(tr, b.title, -tw / 2 + o[0], -4 + o[1], glow, false);
-		ctx.drawText(tr, b.title, -tw / 2, -4, col, true);
+		ctx.drawText(tr, b.title, -tw / 2, -4, col, false);
 		m.popMatrix();
 		if (b.sub != null && ms > 180) {
 			float sa = Math.min(1f, (ms - 180) / 200f) * (1 - out);
 			int sw = tr.getWidth(b.sub);
-			ctx.drawText(tr, b.sub, (int) (cx - sw / 2f), (int) (cy + (b.small ? 10 : 20)), ((int) (sa * 230) << 24) | 0xFFFFFF, true);
+			ctx.drawText(tr, b.sub, (int) (cx - sw / 2f), (int) (cy + (b.small ? 12 : 24)), ((int) (sa * 230) << 24) | 0xFFFFFF, true);
 		}
 	}
 }
