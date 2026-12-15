@@ -309,6 +309,7 @@ public final class Events {
 			case "wp" -> ts.readWaypoint(m);
 			case "stash" -> ts.readStash(Wire.str(m, "key", ""), m);
 			case "kill" -> { if (!mine) ts.addKill(Wire.str(m, "killer", "?"), Wire.str(m, "victim", "?")); }
+			case "streak" -> { if (!mine) Streaks.fromTeammate(name, Wire.str(m, "title", ""), Wire.num(m, "n", 0), Wire.num(m, "tier", 2)); }
 			case "mark" -> {
 				if (!mine) {
 					ts.applyMark(m);

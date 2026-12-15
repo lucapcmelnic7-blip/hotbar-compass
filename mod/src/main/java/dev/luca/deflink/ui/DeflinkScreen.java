@@ -1889,6 +1889,7 @@ public class DeflinkScreen extends Screen {
 		} else if (wardSlot == Catalog.Slot.KILL) {
 			Config kc = cfg();
 			toggle(x0, y, bw, "On mob kills", () -> kc.killFxMobs, v -> kc.killFxMobs = v);
+			toggle(x0 + bw + 2, y, bw, "Kill streaks", () -> kc.killStreaks, v -> kc.killStreaks = v);
 			itemsY = y + 24;
 		} else itemsY = y;
 		Config c = cfg();

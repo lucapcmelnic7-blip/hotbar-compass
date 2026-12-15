@@ -67,10 +67,12 @@ public final class KillEffects {
 		if (!done.add(id)) return;
 		if (done.size() > 200) done.clear();
 		MinecraftClient mc = MinecraftClient.getInstance();
-		String fx = Config.get().cosmetics.getOrDefault(Catalog.Slot.KILL.name(), "");
-		if (fx.isEmpty() || mc.player == null || mc.world == null) return;
+		if (mc.player == null || mc.world == null) return;
 		net.minecraft.entity.Entity victim = mc.world.getEntityById(id);
 		boolean mob = !(victim instanceof PlayerEntity);
+		if (!mob) dev.luca.deflink.team.Streaks.onKill(at);
+		String fx = Config.get().cosmetics.getOrDefault(Catalog.Slot.KILL.name(), "");
+		if (fx.isEmpty()) return;
 		if (mob && !Config.get().killFxMobs) return;
 		play(fx, at, victim instanceof net.minecraft.entity.LivingEntity l ? l : findBody(at));
 		JsonObject e = new JsonObject();
@@ -85,8 +87,7 @@ public final class KillEffects {
 	/** Called when a death message says I killed someone. */
 	public static void onMyKill(String victim) {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		String fx = Config.get().cosmetics.getOrDefault(Catalog.Slot.KILL.name(), "");
-		if (fx.isEmpty() || mc.world == null || mc.player == null) return;
+		if (mc.world == null || mc.player == null) return;
 		Vec3d at = null;
 		int id = -1;
 		for (PlayerEntity p : mc.world.getPlayers()) if (p.getName().getString().equals(victim)) { at = p.getEntityPos(); id = p.getId(); }
@@ -198,6 +199,9 @@ public final class KillEffects {
 				}
 				burst(mc, ParticleTypes.ELECTRIC_SPARK, at, 40, 0.8, 0.6);
 				ring(mc, ParticleTypes.END_ROD, at, 0.1, 0.3, 24, 0.25, 0.02);
+				FxRender.add(FxRender.Kind.SPLAT, at, 5000, 0x0D0D0D, 1.3f);
+				Juice.flash(at, 0xDDEBFF, 250, 1f);
+				Juice.debris(r.ground, at, 6, 3.5, 6, 0.3f, false);
 				sound(mc, at, "entity.lightning_bolt.thunder", 0.8f, 1.1f);
 				sound(mc, at, "entity.lightning_bolt.impact", 1f, 1f);
 			}
@@ -228,14 +232,22 @@ public final class KillEffects {
 				FxRender.add(FxRender.Kind.RING, at, 900, 0xFF9030, 5f);
 				pt(mc, ParticleTypes.EXPLOSION_EMITTER, at.x, at.y + 1, at.z, 0, 0, 0);
 				ring(mc, ParticleTypes.LARGE_SMOKE, at, 0.2, 0.4, 28, 0.35, 0.02);
+				Juice.flash(at, 0xFFB050, 300, 1f);
+				Juice.debris(r.ground, at, 12, 5, 8, 0.35f, false);
+				Juice.debris(net.minecraft.block.Blocks.TNT.getDefaultState(), at, 3, 4, 9, 0.25f, false);
+				FxRender.add(FxRender.Kind.SPLAT, at, 6000, 0x161008, 2f);
 				burst(mc, ParticleTypes.LAVA, at, 14, 0.5, 0.6);
 				burst(mc, ParticleTypes.FLAME, at, 30, 0.4, 0.3);
 				sound(mc, at, "entity.generic.explode", 1f, 1f);
 			}
 			case "ender" -> {
-				// a hole into the void opens under the body
-				sound(mc, at, "block.end_portal.spawn", 0.5f, 1.6f);
-				sound(mc, at, "block.portal.trigger", 0.5f, 0.6f);
+				// the ground cracks open into the void
+				Juice.flash(at, 0x5A1AA0, 250, 0.8f);
+				Juice.debris(r.ground, at, 8, 3, 6, 0.3f, false);
+				FxRender.add(FxRender.Kind.RING, at, 500, 0xB060FF, 3f);
+				burst(mc, ParticleTypes.REVERSE_PORTAL, at, 50, 1.2, 0.6);
+				sound(mc, at, "block.end_portal.spawn", 0.6f, 1.6f);
+				sound(mc, at, "entity.enderman.scream", 0.5f, 0.6f);
 			}
 			case "tornado" -> {
 				FxRender.add(FxRender.Kind.RING, at, 1500, 0xE8F4F4, 3.5f);
@@ -244,15 +256,29 @@ public final class KillEffects {
 				sound(mc, at, "item.elytra.flying", 0.7f, 1.4f);
 			}
 			case "totem" -> {
-				// a real totem rises out of the body, spins, then pops like when it saves you
-				sound(mc, at, "block.beacon.activate", 0.6f, 1.8f);
+				// instant pop: the totem bursts out of the body, light rays, rings, particles everywhere
+				Juice.flash(at, 0xFFE070, 350, 0.9f);
+				FxRender.add(FxRender.Kind.GLOW, at.add(0, 1.4, 0), 500, 0xFFF0A0, 5f);
+				FxRender.add(FxRender.Kind.RING, at, 700, 0xFFD040, 4.5f);
+				FxRender.add(FxRender.Kind.RING, at.add(0, 0.05, 0), 1000, 0x9CFF5A, 3f);
+				FxRender.add(FxRender.Kind.PILLAR, at, 900, 0xCFFF80, 0.7f);
+				for (int i = 0; i < 140; i++) {
+					double a = R.nextDouble() * Math.PI * 2, sp = 0.4 + R.nextDouble() * 0.9;
+					pt(mc, ParticleTypes.TOTEM_OF_UNDYING, at.x, at.y + 1.3, at.z, Math.cos(a) * sp, 0.25 + R.nextDouble() * 0.9, Math.sin(a) * sp);
+				}
+				sound(mc, at, "item.totem.use", 1f, 1f);
+				sound(mc, at, "entity.firework_rocket.large_blast", 0.8f, 1.3f);
 			}
 			case "frost" -> {
-				// the body is frozen into a block of ice, which then shatters
-				FxRender.add(FxRender.Kind.SPLAT, at, 5000, 0xBFE8FF, 1.6f);
-				burst(mc, ParticleTypes.SNOWFLAKE, at, 40, 0.3, 0.2);
+				// ice spikes burst out of the ground and freeze the body solid
+				Juice.flash(at, 0xBFE8FF, 300, 0.8f);
+				FxRender.add(FxRender.Kind.SPLAT, at, 5000, 0xBFE8FF, 2f);
+				FxRender.add(FxRender.Kind.RING, at, 600, 0xA8DCFF, 3.5f);
+				burst(mc, ParticleTypes.SNOWFLAKE, at, 60, 0.6, 0.4);
+				burst(mc, new BlockStateParticleEffect(ParticleTypes.BLOCK, net.minecraft.block.Blocks.PACKED_ICE.getDefaultState()), at, 30, 0.6, 0.5);
 				sound(mc, at, "block.glass.place", 1f, 0.6f);
-				sound(mc, at, "entity.player.hurt_freeze", 1f, 1f);
+				sound(mc, at, "entity.player.hurt_freeze", 1f, 0.8f);
+				sound(mc, at, "block.amethyst_block.place", 1f, 0.6f);
 			}
 			case "hearts" -> {
 				FxRender.add(FxRender.Kind.GLOW, mid, 500, 0xFF7ACC, 2.5f);
@@ -288,9 +314,22 @@ public final class KillEffects {
 		int t = r.tick;
 		switch (r.fx) {
 			case "lightning" -> {
-				if (t == 4) FxRender.add(FxRender.Kind.BOLT, at, 400, 0xD8E8FF, 22);
-				if (t < 12) burst(mc, ParticleTypes.ELECTRIC_SPARK, at, 4, 0.5, 0.3);
-				return t < 12;
+				// two more strikes right after the first, around the body, and sparks running over the ground
+				if (t == 3 || t == 6) {
+					double a = R.nextDouble() * Math.PI * 2;
+					Vec3d p = at.add(Math.cos(a) * 1.4, 0, Math.sin(a) * 1.4);
+					FxRender.add(FxRender.Kind.BOLT, p, 450, 0xD8E8FF, 20);
+					FxRender.add(FxRender.Kind.GLOW, p.add(0, 0.5, 0), 300, 0xCFE4FF, 2.5f);
+					FxRender.add(FxRender.Kind.SPLAT, p, 4000, 0x111111, 0.8f);
+					burst(mc, ParticleTypes.ELECTRIC_SPARK, p, 20, 0.7, 0.5);
+					sound(mc, p, "entity.lightning_bolt.impact", 1f, 1.3f);
+					Juice.flash(at, 0xDDEBFF, 150, 0.6f);
+				}
+				if (t < 16) for (int i = 0; i < 3; i++) {
+					double a = R.nextDouble() * Math.PI * 2, rr = 0.3 + t * 0.15;
+					pt(mc, ParticleTypes.ELECTRIC_SPARK, at.x + Math.cos(a) * rr, at.y + 0.1, at.z + Math.sin(a) * rr, 0, 0.02, 0);
+				}
+				return t < 16;
 			}
 			case "confetti" -> {
 				// confetti keeps raining down for a moment
@@ -322,71 +361,99 @@ public final class KillEffects {
 				return t < 10;
 			}
 			case "ender" -> {
-				// the body sinks through the hole into the void, portal dust spiralling in after it
 				float ms = r.ms();
-				float sink = Math.max(0, (ms - 250) / 1100f);
-				if (sink <= 1) moveBody(r, r.bodyStart.add(0, -2.4 * sink * sink, 0), r.body == null ? 0 : r.body.getYaw() + 9);
-				for (int i = 0; i < 10; i++) {
-					double a = R.nextDouble() * Math.PI * 2, rr = 1.6 + R.nextDouble() * 0.6;
-					pt(mc, ParticleTypes.REVERSE_PORTAL, at.x + Math.cos(a) * rr, at.y + 0.1 + R.nextDouble() * 0.3, at.z + Math.sin(a) * rr,
-							-Math.cos(a) * 0.11 - Math.sin(a) * 0.05, -0.02, -Math.sin(a) * 0.11 + Math.cos(a) * 0.05);
+				// yanked down: slow for a blink, then gone
+				float sink = Math.max(0, (ms - 120) / 650f);
+				if (sink <= 1.2f) moveBody(r, r.bodyStart.add(0, -3 * sink * sink * sink, 0), r.body == null ? 0 : r.body.getYaw() + 18);
+				for (int i = 0; i < 14; i++) {
+					double a = R.nextDouble() * Math.PI * 2, rr = 2 + R.nextDouble() * 1.5;
+					pt(mc, ParticleTypes.REVERSE_PORTAL, at.x + Math.cos(a) * rr, at.y + 0.1 + R.nextDouble() * 1.5, at.z + Math.sin(a) * rr,
+							-Math.cos(a) * 0.18 - Math.sin(a) * 0.08, -0.05, -Math.sin(a) * 0.18 + Math.cos(a) * 0.08);
 				}
-				if (t % 3 == 0) pt(mc, ParticleTypes.SQUID_INK, at.x, at.y + 0.05, at.z, 0, -0.05, 0);
-				if (t == 30) {
-					FxRender.add(FxRender.Kind.GLOW, at.add(0, 0.3, 0), 500, 0x8030E0, 3f);
-					burst(mc, ParticleTypes.PORTAL, at, 60, 1.5, 0.6);
+				if (t % 2 == 0) pt(mc, ParticleTypes.SQUID_INK, at.x, at.y + 0.05, at.z, 0, -0.08, 0);
+				if (!r.hit && ms >= 1250) {
+					// the hole slams shut
+					r.hit = true;
+					FxRender.add(FxRender.Kind.GLOW, at.add(0, 0.3, 0), 450, 0xA040FF, 4f);
+					FxRender.add(FxRender.Kind.RING, at, 800, 0xC080FF, 4f);
+					burst(mc, ParticleTypes.PORTAL, at, 80, 2.5, 1);
+					burst(mc, ParticleTypes.WITCH, at, 30, 0.4, 0.3);
+					Juice.flash(at, 0x9040FF, 300, 0.8f);
 					sound(mc, at, "entity.enderman.teleport", 1f, 0.5f);
 					sound(mc, at, "block.end_portal_frame.fill", 1f, 0.5f);
 				}
-				return ms < 2000;
+				return ms < 1600;
 			}
 			case "tornado" -> {
-				// a real funnel (drawn in render): thin at the ground, wide at the top, spinning; dust whipping around it
+				// spins up at once, sucks up the ground, then throws the body out
 				float ms = r.ms();
-				for (int k = 0; k < 5; k++) {
+				for (int k = 0; k < 6; k++) {
 					double y = R.nextDouble() * 6, a = R.nextDouble() * Math.PI * 2, rr = funnel(y) * 1.05;
-					double sp = 0.3 + y * 0.04;
-					pt(mc, new DustParticleEffect(0xA9AFB4, 1.1f), at.x + Math.cos(a) * rr, at.y + y, at.z + Math.sin(a) * rr, -Math.sin(a) * sp, 0.05, Math.cos(a) * sp);
+					double sp = 0.35 + y * 0.05;
+					pt(mc, new DustParticleEffect(0xA9AFB4, 1.1f), at.x + Math.cos(a) * rr, at.y + y, at.z + Math.sin(a) * rr, -Math.sin(a) * sp, 0.06, Math.cos(a) * sp);
 				}
-				if (t % 2 == 0) burst(mc, new BlockStateParticleEffect(ParticleTypes.BLOCK, r.ground), at, 4, 0.5, 0.3);
-				if (t % 10 == 0) sound(mc, at, "entity.breeze.idle_ground", 0.8f, 0.6f);
-				float up = Math.min(1f, ms / 1500f);
-				double ang = ms / 150.0;
-				moveBody(r, r.bodyStart.add(Math.cos(ang) * 0.9 * up, 3.2 * up, Math.sin(ang) * 0.9 * up), (float) Math.toDegrees(ang) * 2);
-				if (t == 48) {
-					burst(mc, ParticleTypes.GUST_EMITTER_SMALL, at.add(0, 3, 0), 3, 0.5, 0.3);
-					sound(mc, at, "entity.breeze.wind_burst", 1f, 1f);
+				if (t % 2 == 0 && ms < 1700) {
+					// ground pieces sucked in from around the funnel
+					double a = R.nextDouble() * Math.PI * 2;
+					Vec3d from = at.add(Math.cos(a) * 3, 0.2, Math.sin(a) * 3);
+					Juice.piece(r.ground, from, new Vec3d(-Math.cos(a) * 3 - Math.sin(a) * 4, 9, -Math.sin(a) * 3 + Math.cos(a) * 4), 0.25f, at.y, 1200);
 				}
-				return ms < 2500;
+				if (t % 10 == 0) sound(mc, at, "entity.breeze.idle_ground", 0.9f, 0.6f);
+				if (ms < 1800) {
+					float up = Math.min(1f, ms / 900f);
+					up = 1 - (1 - up) * (1 - up);
+					double ang = ms / 110.0;
+					moveBody(r, r.bodyStart.add(Math.cos(ang) * 1.1 * up, 4 * up, Math.sin(ang) * 1.1 * up), (float) Math.toDegrees(ang) * 3);
+				} else {
+					// thrown away from the funnel
+					float k = Math.min(1f, (ms - 1800) / 450f);
+					double ang = 1800 / 110.0;
+					moveBody(r, r.bodyStart.add(Math.cos(ang) * (1.1 + 6 * k), 4 + 2.5 * k - 7 * k * k, Math.sin(ang) * (1.1 + 6 * k)), (float) Math.toDegrees(ang) * 3 + k * 720);
+				}
+				if (!r.hit && ms >= 1800) {
+					r.hit = true;
+					burst(mc, ParticleTypes.GUST_EMITTER_LARGE, at.add(0, 3, 0), 1, 0.1, 0.1);
+					Juice.debris(r.ground, at.add(0, 2.5, 0), 10, 7, 4, 0.3f, false);
+					sound(mc, at, "entity.breeze.wind_burst", 1.2f, 0.7f);
+					Juice.flash(at, 0xE0E6EA, 200, 0.5f);
+				}
+				return ms < 2400;
 			}
 			case "totem" -> {
 				float ms = r.ms();
-				if (t % 2 == 0 && ms < 1300) pt(mc, ParticleTypes.TOTEM_OF_UNDYING, at.x + (R.nextDouble() - 0.5) * 0.6, at.y + 1.2, at.z + (R.nextDouble() - 0.5) * 0.6, 0, 0.08, 0);
-				if (t == 26) {
-					// the pop
-					FxRender.add(FxRender.Kind.GLOW, at.add(0, 2, 0), 700, 0xFFE070, 4f);
-					FxRender.add(FxRender.Kind.RING, at, 1100, 0xFFD040, 3.5f);
-					FxRender.add(FxRender.Kind.PILLAR, at, 1200, 0xA8FF60, 0.5f);
-					for (int i = 0; i < 90; i++) pt(mc, ParticleTypes.TOTEM_OF_UNDYING, at.x, at.y + 2, at.z,
-							(R.nextDouble() - 0.5) * 1.2, R.nextDouble() * 0.9, (R.nextDouble() - 0.5) * 1.2);
-					sound(mc, at, "item.totem.use", 0.8f, 1f);
+				// it spirals up leaving a trail, then bursts into sparkles
+				if (ms < 1100) {
+					Vec3d p = totemPos(r, ms);
+					pt(mc, ParticleTypes.TOTEM_OF_UNDYING, p.x, p.y, p.z, (R.nextDouble() - 0.5) * 0.1, -0.05, (R.nextDouble() - 0.5) * 0.1);
+					pt(mc, ParticleTypes.END_ROD, p.x, p.y, p.z, 0, 0, 0);
 				}
-				return ms < 1900;
+				if (!r.hit && ms >= 1100) {
+					r.hit = true;
+					Vec3d p = totemPos(r, 1100);
+					FxRender.add(FxRender.Kind.GLOW, p, 450, 0xFFF4B0, 3.5f);
+					for (int i = 0; i < 60; i++) pt(mc, ParticleTypes.FIREWORK, p.x, p.y, p.z, (R.nextDouble() - 0.5) * 0.6, (R.nextDouble() - 0.3) * 0.6, (R.nextDouble() - 0.5) * 0.6);
+					for (int i = 0; i < 40; i++) pt(mc, ParticleTypes.TOTEM_OF_UNDYING, p.x, p.y, p.z, (R.nextDouble() - 0.5) * 0.8, (R.nextDouble() - 0.2) * 0.8, (R.nextDouble() - 0.5) * 0.8);
+					sound(mc, p, "entity.firework_rocket.twinkle", 1f, 1.4f);
+				}
+				return ms < 1500;
 			}
 			case "frost" -> {
 				float ms = r.ms();
-				// keep the frozen body still inside the ice
-				if (ms < 1400) moveBody(r, r.bodyStart, r.body == null ? 0 : r.body.getYaw());
-				if (t % 3 == 0 && ms < 1400) pt(mc, ParticleTypes.SNOWFLAKE, at.x + (R.nextDouble() - 0.5) * 1.6, at.y + 2.2, at.z + (R.nextDouble() - 0.5) * 1.6, 0, -0.03, 0);
-				if (t == 28) {
-					// shatter
-					FxRender.add(FxRender.Kind.RING, at, 900, 0xA8DCFF, 3f);
-					burst(mc, new BlockStateParticleEffect(ParticleTypes.BLOCK, net.minecraft.block.Blocks.PACKED_ICE.getDefaultState()), at, 90, 0.7, 0.6);
-					burst(mc, new BlockStateParticleEffect(ParticleTypes.BLOCK, net.minecraft.block.Blocks.ICE.getDefaultState()), at, 40, 0.6, 0.5);
-					sound(mc, at, "block.glass.break", 1f, 0.6f);
-					sound(mc, at, "block.amethyst_cluster.break", 1f, 0.8f);
+				if (ms < 1150) moveBody(r, r.bodyStart, r.body == null ? 0 : r.body.getYaw());
+				if (t % 2 == 0 && ms < 1150) pt(mc, ParticleTypes.SNOWFLAKE, at.x + (R.nextDouble() - 0.5) * 2, at.y + 2.5, at.z + (R.nextDouble() - 0.5) * 2, 0, -0.05, 0);
+				if (!r.hit && ms >= 1150) {
+					// shatter: real ice pieces fly everywhere
+					r.hit = true;
+					FxRender.add(FxRender.Kind.RING, at, 700, 0xE0F4FF, 4f);
+					FxRender.add(FxRender.Kind.GLOW, at.add(0, 1, 0), 300, 0xE6F6FF, 3.5f);
+					Juice.debris(net.minecraft.block.Blocks.ICE.getDefaultState(), at.add(0, 0.8, 0), 14, 6, 7, 0.32f, false);
+					Juice.debris(net.minecraft.block.Blocks.PACKED_ICE.getDefaultState(), at.add(0, 0.4, 0), 10, 5, 6, 0.26f, false);
+					burst(mc, new BlockStateParticleEffect(ParticleTypes.BLOCK, net.minecraft.block.Blocks.PACKED_ICE.getDefaultState()), at, 80, 0.7, 0.6);
+					Juice.flash(at, 0xE0F4FF, 220, 0.6f);
+					sound(mc, at, "block.glass.break", 1.2f, 0.6f);
+					sound(mc, at, "block.amethyst_cluster.break", 1f, 0.7f);
 				}
-				return ms < 1500;
+				return ms < 1300;
 			}
 			case "hearts" -> {
 				if (t < 20 && t % 2 == 0) burst(mc, ParticleTypes.HEART, at, 1, 0.1, 0.1);
@@ -410,15 +477,20 @@ public final class KillEffects {
 				float ms = r.ms();
 				if (ms < FALL_MS) {
 					Vec3d p = meteorPos(r, ms / FALL_MS);
-					for (int i = 0; i < 5; i++) pt(mc, ParticleTypes.FLAME, p.x + (R.nextDouble() - 0.5) * 0.6, p.y + (R.nextDouble() - 0.5) * 0.6, p.z + (R.nextDouble() - 0.5) * 0.6, 0, 0.02, 0);
+					FxRender.add(FxRender.Kind.GLOW, p, 220, 0xFF7020, 1.6f);
+					for (int i = 0; i < 8; i++) pt(mc, ParticleTypes.FLAME, p.x + (R.nextDouble() - 0.5) * 0.6, p.y + (R.nextDouble() - 0.5) * 0.6, p.z + (R.nextDouble() - 0.5) * 0.6, 0, 0.02, 0);
 					pt(mc, ParticleTypes.LARGE_SMOKE, p.x, p.y + 0.3, p.z, 0, 0.03, 0);
 					pt(mc, ParticleTypes.LAVA, p.x, p.y, p.z, 0, 0, 0);
 				}
 				if (!r.hit && ms >= FALL_MS) {
 					r.hit = true;
-					FxRender.add(FxRender.Kind.GLOW, at.add(0, 0.8, 0), 500, 0xFF8030, 5f);
-					FxRender.add(FxRender.Kind.RING, at, 1000, 0xFF6010, 5f);
-					FxRender.add(FxRender.Kind.SPLAT, at, 6000, 0x1A1008, 2.2f);
+					FxRender.add(FxRender.Kind.GLOW, at.add(0, 0.8, 0), 500, 0xFF8030, 6f);
+					FxRender.add(FxRender.Kind.RING, at, 700, 0xFF6010, 6f);
+					FxRender.add(FxRender.Kind.RING, at.add(0, 0.05, 0), 1100, 0xFFC060, 3.5f);
+					FxRender.add(FxRender.Kind.SPLAT, at, 6000, 0x1A1008, 2.4f);
+					Juice.flash(at, 0xFF9040, 400, 1f);
+					Juice.debris(r.ground, at, 14, 6, 9, 0.38f, false);
+					Juice.debris(net.minecraft.block.Blocks.MAGMA_BLOCK.getDefaultState(), at, 6, 5, 10, 0.28f, true);
 					pt(mc, ParticleTypes.EXPLOSION_EMITTER, at.x, at.y + 0.5, at.z, 0, 0, 0);
 					burst(mc, ParticleTypes.LAVA, at, 24, 0.7, 0.8);
 					burst(mc, new BlockStateParticleEffect(ParticleTypes.BLOCK, r.ground), at, 60, 0.8, 0.7);
@@ -434,7 +506,14 @@ public final class KillEffects {
 		return false;
 	}
 
-	private static final float FALL_MS = 750;
+	private static final float FALL_MS = 450;
+
+	/** Where the totem is: bursts out at chest height, then spirals upwards. */
+	private static Vec3d totemPos(Run r, float ms) {
+		float up = Math.max(0, (ms - 260) / 840f);
+		double a = up * Math.PI * 3;
+		return r.at.add(Math.cos(a) * 0.6 * up, 1.4 + up * up * 3.5, Math.sin(a) * 0.6 * up);
+	}
 
 	/** Tornado radius at height y. */
 	private static double funnel(double y) { return 0.3 + y * 0.12 + y * y * 0.05; }
@@ -454,6 +533,7 @@ public final class KillEffects {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		java.util.List<Run> list;
 		synchronized (runs) { list = new java.util.ArrayList<>(runs); }
+		Juice.renderDebris(m, vcp, cam);
 		int full = net.minecraft.client.render.LightmapTextureManager.MAX_LIGHT_COORDINATE;
 		int overlay = net.minecraft.client.render.OverlayTexture.DEFAULT_UV;
 		for (Run r : list) {
@@ -462,14 +542,24 @@ public final class KillEffects {
 			m.push();
 			m.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
 			switch (r.fx) {
-				case "totem" -> {
-					// rises out of the body, grows, spins, then shrinks away after the pop
-					float grow = Math.min(1f, ms / 350f), out = ms > 1500 ? Math.max(0, 1 - (ms - 1500) / 400f) : 1;
-					float size = 1.4f * (1 - (1 - grow) * (1 - grow)) * out;
-					float y = 0.6f + 1.4f * Math.min(1f, ms / 700f) + (float) Math.sin(ms / 180.0) * 0.06f;
-					if (size > 0.01f) {
-						m.translate(0, y, 0);
-						m.multiply(new org.joml.Quaternionf().rotationY((float) (ms / 1000.0 * (ms < 1300 ? 9 : 3))));
+					case "totem" -> {
+					// light rays behind it
+					if (ms < 900) {
+						m.push();
+						m.translate(0, 1.4, 0);
+						m.multiply(mc.gameRenderer.getCamera().getRotation());
+						float k = ms / 900f;
+						Juice.rays(m, Juice.rayBuffer(vcp), 14, 1.5f + 3.5f * (1 - (1 - k) * (1 - k)), 0.28f, 0xFFE070, 0.85f * (1 - k), ms / 700f, r.seed);
+						m.pop();
+					}
+					if (ms < 1100) {
+						// pops to full size at once (overshooting), tumbling like the real totem animation, then flies up spinning
+						Vec3d p = totemPos(r, ms).subtract(at);
+						float size = 1.7f * Juice.pop(Math.min(1f, ms / 260f)) * (ms > 900 ? 1 - (ms - 900) / 200f : 1);
+						m.translate(p.x, p.y, p.z);
+						float spin = (float) (ms < 260 ? ms / 260.0 * Math.PI * 4 : Math.PI * 4 + (ms - 260) / 1000.0 * Math.PI * 6);
+						m.multiply(new org.joml.Quaternionf().rotationY(spin));
+						m.multiply(new org.joml.Quaternionf().rotationX((float) Math.sin(ms / 120.0) * 0.35f * Math.max(0, 1 - ms / 700f)));
 						itemSprite(m, vcp.getBuffer(net.minecraft.client.render.RenderLayers.entityCutoutNoCull(TOTEM)), size, full, overlay);
 					}
 				}
@@ -490,41 +580,59 @@ public final class KillEffects {
 								hot ? full : net.minecraft.client.render.WorldRenderer.getLightmapCoordinates(mc.world, net.minecraft.util.math.BlockPos.ofFloored(at.add(0, 1, 0))), overlay);
 					}
 				}
-				case "frost" -> {
-					if (ms < 1450) {
-						float grow = Math.min(1f, ms / 180f);
-						m.translate(0, 0, 0);
-						m.scale(1.3f * grow, 2.1f * grow, 1.3f * grow);
+					case "frost" -> {
+					if (ms < 1170) {
+						int light = net.minecraft.client.render.WorldRenderer.getLightmapCoordinates(mc.world, net.minecraft.util.math.BlockPos.ofFloored(at.add(0, 1, 0)));
+						// the ice block around the body, popping in
+						float g = Juice.pop(Math.min(1f, ms / 200f));
+						m.push();
+						m.scale(1.3f * g, 2.1f * g, 1.3f * g);
 						m.translate(-0.5, 0, -0.5);
-						mc.getBlockRenderManager().renderBlockAsEntity(net.minecraft.block.Blocks.ICE.getDefaultState(), m, vcp,
-								net.minecraft.client.render.WorldRenderer.getLightmapCoordinates(mc.world, net.minecraft.util.math.BlockPos.ofFloored(at.add(0, 1, 0))), overlay);
+						mc.getBlockRenderManager().renderBlockAsEntity(net.minecraft.block.Blocks.ICE.getDefaultState(), m, vcp, light, overlay);
+						m.pop();
+						// spikes shooting out of the ground around it, leaning outwards
+						for (int i = 0; i < 7; i++) {
+							double a = i * Math.PI * 2 / 7 + (r.seed & 7);
+							float rise = Juice.pop(Math.min(1f, Math.max(0, ms - i * 25) / 180f));
+							float h = (1.3f + ((r.seed >> i) & 3) * 0.35f) * rise;
+							if (h <= 0.02f) continue;
+							m.push();
+							m.translate(Math.cos(a) * 1.5, 0, Math.sin(a) * 1.5);
+							m.multiply(new org.joml.Quaternionf().rotationY((float) -a).rotateZ(-0.45f));
+							m.scale(0.32f, h, 0.32f);
+							m.translate(-0.5, 0, -0.5);
+							mc.getBlockRenderManager().renderBlockAsEntity(net.minecraft.block.Blocks.PACKED_ICE.getDefaultState(), m, vcp, light, overlay);
+							m.pop();
+						}
 					}
 				}
 				case "ender" -> {
-					// a black hole in the ground with a purple swirling rim
-					float open = Math.min(1f, ms / 300f), close = ms > 1500 ? Math.max(0, 1 - (ms - 1500) / 450f) : 1;
-					float rad = 1.5f * (1 - (1 - open) * (1 - open)) * close;
+					// a black hole in the ground with a purple swirling rim: snaps open, slams shut
+					float open = Juice.pop(Math.min(1f, ms / 220f)), close = ms > 1100 ? Math.max(0, 1 - (ms - 1100) / 150f) : 1;
+					float rad = 1.7f * open * close;
 					if (rad > 0.02f) {
 						m.translate(0, 0.04, 0);
-						m.multiply(new org.joml.Quaternionf().rotationY(ms / 300f));
+						m.multiply(new org.joml.Quaternionf().rotationY(ms / 120f));
 						flat(m, vcp.getBuffer(net.minecraft.client.render.RenderLayers.text(HOLE)), rad, 0xF5050008, full);
 						m.translate(0, 0.01, 0);
-						m.multiply(new org.joml.Quaternionf().rotationY(-ms / 150f));
+						m.multiply(new org.joml.Quaternionf().rotationY(-ms / 60f));
 						flat(m, vcp.getBuffer(net.minecraft.client.render.RenderLayers.text(RING_TEX)), rad * 1.15f, 0xE09A40FF, full);
 						flat(m, vcp.getBuffer(net.minecraft.client.render.RenderLayers.text(RING_TEX)), rad * 0.75f, 0xB0602090, full);
 					}
 				}
 				case "tornado" -> {
-					// the funnel: stacked spinning rings of wind, faint at the bottom and top, fading in and out
-					float life = Math.min(1f, Math.min(ms / 350f, (2500 - ms) / 400f));
+					// the funnel: stacked spinning rings of wind; it whips up from the ground in a blink
+					float life = Math.min(1f, Math.min(ms / 120f, (2400 - ms) / 400f));
 					if (life > 0) {
-						for (int i = 0; i < 26; i++) {
+						int grown = (int) Math.min(26, 3 + ms / 12f);
+						for (int i = 0; i < grown; i++) {
 							double y = i * 0.25;
 							float rad = (float) funnel(y);
 							int alpha = (int) (life * (225 - Math.abs(i - 13) * 7));
 							m.push();
 							m.translate(0, y, 0);
-							m.multiply(new org.joml.Quaternionf().rotationY(ms / (90f + i * 6) + i));
+							m.translate(Math.sin(ms / 160.0 + i * 0.25) * y * 0.06, 0, Math.cos(ms / 200.0 + i * 0.2) * y * 0.06); // the funnel sways
+							m.multiply(new org.joml.Quaternionf().rotationY(ms / (45f + i * 3) + i));
 							flat(m, vcp.getBuffer(net.minecraft.client.render.RenderLayers.text(RING_TEX)), rad, (alpha << 24) | (i % 2 == 0 ? 0x9AA2A8 : 0x6F777D), full);
 							m.pop();
 						}

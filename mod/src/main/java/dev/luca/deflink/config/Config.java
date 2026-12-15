@@ -137,6 +137,8 @@ public class Config {
 	public boolean controlNoAsk = false;
 	/** Kill effects also play when you kill mobs (and others' mob-kill effects show). */
 	public boolean killFxMobs = true;
+	/** Kill streak announcer: off unless turned on. */
+	public boolean killStreaks = false;
 	/** Share what's in chests I open with the team (team stash). */
 	public boolean shareStash = true;
 	/** Share my Litematica placements with the team (and show theirs). */

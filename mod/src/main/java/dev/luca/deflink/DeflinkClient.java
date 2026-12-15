@@ -63,6 +63,7 @@ public class DeflinkClient implements ClientModInitializer {
 
 		CompassHud compass = new CompassHud();
 		// every part is wrapped so a Deflink bug can never crash the game
+		HudElementRegistry.addLast(Identifier.of(MOD_ID, "streaks"), (ctx, tc) -> Safe.run("streaks", () -> dev.luca.deflink.team.Streaks.render(ctx)));
 		HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR, Identifier.of(MOD_ID, "compass"),
 				(ctx, tc) -> Safe.run("compass", () -> compass.render(ctx, tc)));
 		HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR, Identifier.of(MOD_ID, "team"),
@@ -149,7 +150,7 @@ public class DeflinkClient implements ClientModInitializer {
 		Safe.run("stash", () -> dev.luca.deflink.team.StashTracker.tick(mc));
 		Safe.run("litematica", () -> dev.luca.deflink.team.LitematicaShare.tick(mc));
 		Safe.run("cosmetics", () -> dev.luca.deflink.cosmetics.Cosmetics.tick(mc));
-		Safe.run("kill fx", () -> { dev.luca.deflink.cosmetics.KillEffects.tick(mc); dev.luca.deflink.cosmetics.KillEffects.tickRuns(mc); });
+		Safe.run("kill fx", () -> { dev.luca.deflink.cosmetics.KillEffects.tick(mc); dev.luca.deflink.cosmetics.KillEffects.tickRuns(mc); dev.luca.deflink.team.Streaks.tick(mc); });
 		Safe.run("emote fx", () -> dev.luca.deflink.cosmetics.EmoteFx.tick(mc));
 		Safe.run("keys", () -> keys(mc));
 	}

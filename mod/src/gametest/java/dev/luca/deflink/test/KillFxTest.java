@@ -22,12 +22,22 @@ public class KillFxTest implements FabricClientGameTest {
 			sp.getServer().runCommand("gamemode creative @p");
 			context.waitTicks(40);
 			sp.getClientWorld().waitForChunksRender();
-			shoot(context, sp, "totem", new int[]{8, 22, 30});
-			shoot(context, sp, "tornado", new int[]{12, 32});
-			shoot(context, sp, "ender", new int[]{10, 22});
-			shoot(context, sp, "meteor", new int[]{7, 13, 45});
-			shoot(context, sp, "frost", new int[]{10, 29});
-			shoot(context, sp, "lightning", new int[]{3});
+			shoot(context, sp, "totem", new int[]{2, 6, 14, 24});
+			shoot(context, sp, "tornado", new int[]{6, 22, 40});
+			shoot(context, sp, "ender", new int[]{4, 14, 26});
+			shoot(context, sp, "meteor", new int[]{5, 10, 22, 45});
+			shoot(context, sp, "frost", new int[]{4, 14, 25});
+			shoot(context, sp, "lightning", new int[]{1, 5});
+			shoot(context, sp, "explosion", new int[]{2, 10});
+			// the kill streak banner: three kills in a row
+			context.runOnClient(mc -> {
+				dev.luca.deflink.config.Config.get().killStreaks = true;
+				for (int i = 0; i < 3; i++) dev.luca.deflink.team.Streaks.onKill(SPOT);
+			});
+			context.waitTicks(2);
+			context.takeScreenshot("killfx_streak_1");
+			context.waitTicks(10);
+			context.takeScreenshot("killfx_streak_2");
 		}
 	}
 

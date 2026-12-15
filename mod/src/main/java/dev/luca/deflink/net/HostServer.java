@@ -822,6 +822,10 @@ public final class HostServer {
 				dirty = true;
 			}
 			case "ping", "death", "pop", "onway", "kill" -> {}
+			case "streak" -> {
+				String title = Wire.str(m, "title", "");
+				if (title.length() > 24 || !title.matches("[A-Z ]+")) return false;
+			}
 			default -> { return false; }
 		}
 		return true;
