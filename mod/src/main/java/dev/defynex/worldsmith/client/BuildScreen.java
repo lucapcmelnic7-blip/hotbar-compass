@@ -396,8 +396,13 @@ public class BuildScreen extends UiScreen {
 				if (on) ctx.fill(x, y + 38, x + w, y + 40, ACC);
 				drawShapeIcon(ctx, all[i], x + w / 2, y + 15, on ? ACC : hov ? TXT : MUT);
 				String n = pretty(all[i].name().toLowerCase(Locale.ROOT));
-				n = textRenderer.trimToWidth(n, w - 2);
-				ctx.drawText(textRenderer, n, x + (w - textRenderer.getWidth(n)) / 2, y + 28, on ? TXT : MUT, false);
+				float sc = Math.min(1f, (w - 4) / (float) textRenderer.getWidth(n));
+				var mtx = ctx.getMatrices();
+				mtx.pushMatrix();
+				mtx.translate(x + w / 2f, y + 29);
+				mtx.scale(sc, sc);
+				ctx.drawText(textRenderer, n, -textRenderer.getWidth(n) / 2, 0, on ? TXT : MUT, false);
+				mtx.popMatrix();
 			}
 		}
 
@@ -423,7 +428,7 @@ public class BuildScreen extends UiScreen {
 					case SPHERE, CUBE -> dev.defynex.worldsmith.build.Tools.inShape(s, a, dy, 0, 5, 10, 1, false);
 					case DOME -> dev.defynex.worldsmith.build.Tools.inShape(s, a, dy + 4, 0, 5, 10, 1, false);
 					case CYLINDER, CONE, PYRAMID -> dev.defynex.worldsmith.build.Tools.inShape(s, a, dy + 5, 0, 5, 11, 1, false);
-					case TORUS -> dev.defynex.worldsmith.build.Tools.inShape(s, a, dy, 0, 3, 10, 1, false);
+					case TORUS -> dev.defynex.worldsmith.build.Tools.inShape(s, a, 0, b, 3, 10, 1, false); // seen from above
 				};
 				if (in) ctx.fill(x + a * 2 - 1, y + b * 2 - 1, x + a * 2 + 1, y + b * 2 + 1, color);
 			}
