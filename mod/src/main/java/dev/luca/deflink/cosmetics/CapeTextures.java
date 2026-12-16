@@ -111,7 +111,7 @@ public final class CapeTextures {
 	private static void build(String key, BufferedImage strip, int frames, int ms) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		int w = strip.getWidth(), fh = w * 16 / 10;
-		int s = Math.max(1, w / 10);
+		int s = Math.max(1, Math.min(4, w / 10)); // at most 256x128 per frame: big GIF capes from others must not eat memory
 		List<AssetInfo.TextureAsset> out = new ArrayList<>();
 		for (int f = 0; f < frames; f++) {
 			NativeImage img = new NativeImage(64 * s, 32 * s, true);

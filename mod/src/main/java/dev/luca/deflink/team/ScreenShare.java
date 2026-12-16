@@ -34,6 +34,7 @@ public final class ScreenShare {
 
 	private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
 		Thread t = new Thread(r, "Deflink screen share");
+		t.setPriority(Thread.MIN_PRIORITY);
 		t.setDaemon(true);
 		return t;
 	});
@@ -216,13 +217,17 @@ public final class ScreenShare {
 			res = res == 0 || w[1] == 0 ? 0 : Math.max(res, w[1]);
 			jq = Math.max(jq, w[2]);
 		}
-		if (now - lastFrame < 1000 / fps) return;
 		MinecraftClient mc = MinecraftClient.getInstance();
+		// never let sharing eat the sharer's game: the encoder may use at most ~40% of one core,
+		// and when the game itself drops under 45 fps the share slows down first
+		long interval = Math.max(1000 / fps, (long) (encodeMsAvg * 2.5));
+		if (mc.getCurrentFps() < 45) interval = Math.max(interval, 1000 / Math.max(1, fps / 2));
+		if (now - lastFrame < interval) return;
 		if (mc.world == null || !TeamClient.get().isOnline()) return;
 		// the line can't keep up: skip this frame (never lowers the quality you picked)
 		if (TeamClient.get().queuedBytes() > 1_500_000) return;
 		lastFrame = now;
-		targetLines = res;
+		targetLines = res == 0 ? 1080 : Math.min(res, 1080); // "full" means up to 1080p, never 1440p/4K
 		jpegQuality = jq / 100f;
 		encoding = true;
 		encodingSince = now;
@@ -243,7 +248,10 @@ public final class ScreenShare {
 				WORKER.execute(() -> {
 					try {
 						int oh = lines == 0 ? h : Math.min(h, lines), ow = Math.max(1, w * oh / Math.max(1, h));
-						encodeAndSend(oh == h ? src : shrink(src, w, h, ow, oh), ow, oh);
+						long s0 = System.nanoTime();
+						int[] small = oh == h ? src : shrink(src, w, h, ow, oh);
+						encodeMsAvg = encodeMsAvg * 0.8 + (System.nanoTime() - s0) / 1e6 * 0.2;
+						encodeAndSend(small, ow, oh);
 					} catch (Throwable t) {
 						encoding = false;
 					}
@@ -277,7 +285,11 @@ public final class ScreenShare {
 
 	private static javax.imageio.ImageWriter writer;
 
+	/** How long a frame takes to shrink + encode (smoothed), so the frame rate can adapt to the PC. */
+	private static volatile double encodeMsAvg = 0;
+
 	private static void encodeAndSend(int[] px, int w, int h) {
+		long t0 = System.nanoTime();
 		try {
 			java.awt.image.BufferedImage bi = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
 			bi.setRGB(0, 0, w, h, px, 0, w);
@@ -307,6 +319,7 @@ public final class ScreenShare {
 			DeflinkClient.LOGGER.debug("Screen share frame failed", t);
 			writer = null;
 		} finally {
+			encodeMsAvg = encodeMsAvg * 0.8 + (System.nanoTime() - t0) / 1e6 * 0.2;
 			encoding = false;
 		}
 	}

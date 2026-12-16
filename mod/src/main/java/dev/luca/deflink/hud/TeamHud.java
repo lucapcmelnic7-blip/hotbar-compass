@@ -684,7 +684,9 @@ public final class TeamHud {
 		}
 		if (cfg.frameName) ctx.drawText(tr, mem.name, tx, y + 2, off ? 0xFF888888 : 0xFFFFFFFF, true);
 		if (off) {
-			ctx.drawText(tr, "offline", tx, y + 12, 0xFF666666, true);
+			// in Deflink but not sending game info (main menu, loading, or between servers) is not "offline"
+			if (mem.online) ctx.drawText(tr, "online · not in a world", tx, y + 12, 0xFF7CB07C, true);
+			else ctx.drawText(tr, "offline", tx, y + 12, 0xFF666666, true);
 			return;
 		}
 		if (dead) {

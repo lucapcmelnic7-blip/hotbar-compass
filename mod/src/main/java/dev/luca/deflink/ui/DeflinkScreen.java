@@ -863,6 +863,16 @@ public class DeflinkScreen extends Screen {
 		if (g != null && g.result == null) {
 			button(sx, boardY + sq * 8 - 52, sw / 2 - 2, g.drawOffered ? "Accept draw" : "Draw", Chess::offerDraw);
 			button(sx + sw / 2 + 2, boardY + sq * 8 - 52, sw / 2 - 2, "Resign", () -> { Chess.resign(); reopen(); });
+		} else if (g != null) {
+			// game over: the board and moves stay; only "again" buttons where Draw/Resign were (never over the move list)
+			if ("bot".equals(g.opponent)) {
+				int elo = g.botElo;
+				String name = "Bot";
+				for (Object[] b : Chess.BOTS) if ((Integer) b[0] == elo) name = (String) b[1];
+				String n2 = name;
+				button(sx, boardY + sq * 8 - 52, sw / 2 - 2, "Play again", () -> { Chess.newBot(elo, n2, cfg().chessMinutes); reopen(); });
+			}
+			button(sx + sw / 2 + 2, boardY + sq * 8 - 52, sw / 2 - 2, "New game", () -> { Chess.game = null; Chess.viewPly = -1; reopen(); });
 		} else {
 			int y = boardY + 40;
 			// bots by strength, two per row
@@ -2015,6 +2025,10 @@ public class DeflinkScreen extends Screen {
 			m.armor[1].setDamage(m.armor[1].getMaxDamage() * 7 / 10);
 			m.armor[3].setDamage(m.armor[3].getMaxDamage() / 4);
 			m.totems = 3; m.pearls = 12; m.carts = 0; m.gapples = 20; m.crystals = 32;
+			m.hotbar = new ArrayList<>(List.of(new ItemStack(net.minecraft.item.Items.NETHERITE_SWORD), new ItemStack(net.minecraft.item.Items.MACE),
+					new ItemStack(net.minecraft.item.Items.ENDER_PEARL, 12), new ItemStack(net.minecraft.item.Items.GOLDEN_APPLE, 20),
+					new ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING), new ItemStack(net.minecraft.item.Items.WIND_CHARGE, 32),
+					new ItemStack(net.minecraft.item.Items.COBWEB, 16), new ItemStack(net.minecraft.item.Items.WATER_BUCKET), new ItemStack(net.minecraft.item.Items.OAK_PLANKS, 64)));
 			MateState.Effect e = new MateState.Effect();
 			e.id = "minecraft:speed"; e.amp = 1; e.dur = 600;
 			m.effects.add(e);
@@ -2067,22 +2081,50 @@ public class DeflinkScreen extends Screen {
 			}
 			case PRIVACY -> ctx.drawText(textRenderer, "Teammates are told what you hide.", x, py + ph - 20, MUT, false);
 			case ABOVE -> {
-				// live preview on a dark "sky", the same drawing the game uses
+				// live preview: a little scene with your own player and the card above their head, drawn exactly like in game
 				int bx = px + pw - 132, by = top, bw = 124, bh = ph - 40;
 				ctx.fill(bx, by, bx + bw, by + bh, 0xFF000000);
-				ctx.fill(bx + 1, by + 1, bx + bw - 1, by + bh - 1, 0xFF20242C);
-				ctx.fill(bx + 1, by + bh - 40, bx + bw - 1, by + bh - 1, 0xFF2A3A22);
-				ctx.drawText(textRenderer, "Preview", bx + 4, by + 4, DIM, false);
+				for (int i = 1; i < bh - 1; i++) { // evening sky
+					float f = i / (float) bh;
+					int r = (int) (0x22 + 0x40 * f), g = (int) (0x2C + 0x38 * f), b2 = (int) (0x48 + 0x30 * f);
+					ctx.fill(bx + 1, by + i, bx + bw - 1, by + i + 1, 0xFF000000 | r << 16 | g << 8 | b2);
+				}
+				int ground = by + bh - 22;
+				ctx.fill(bx + 1, ground, bx + bw - 1, ground + 3, 0xFF5DA03A);
+				ctx.fill(bx + 1, ground + 3, bx + bw - 1, by + bh - 1, 0xFF6B4A2E);
+				ctx.drawText(textRenderer, "Preview", bx + 4, by + 4, 0xFFB8BAC0, true);
 				MateState fake = previewMate();
 				long t = System.currentTimeMillis();
 				fake.hp = 8 + (float) (Math.sin(t / 900.0) * 6 + 6); // so you can see it change
-				if (c.cardStyle != Config.CardStyle.OFF) TeamHud.card(ctx, textRenderer, fake, new double[]{bx + bw / 2.0, by + bh - 70, 6}, c);
+				fake.selected = (int) (t / 1500 % 9);
+				fake.hand = fake.hotbar.get(fake.selected);
+				int size = Math.max(22, Math.min(40, (bh - 60) / 4));
+				int headTop = ground - (int) (1.9f * size);
+				boolean drewPlayer = false;
+				if (client.player != null) {
+					try {
+						var st = dev.luca.deflink.mixin.InventoryScreenInvoker.deflink$renderState(client.player);
+						if (st instanceof net.minecraft.client.render.entity.state.LivingEntityRenderState l) {
+							l.bodyYaw = 200;
+							l.relativeHeadYaw = 0;
+							l.pitch = 0;
+						}
+						org.joml.Quaternionf rot = new org.joml.Quaternionf().rotateZ((float) Math.PI);
+						org.joml.Quaternionf cam = new org.joml.Quaternionf().rotateX((float) Math.toRadians(6));
+						rot.mul(cam);
+						ctx.addEntity(st, size, new org.joml.Vector3f(0, st.height / 2f + 0.0625f, 0), rot, cam,
+								bx + 1, headTop - 4, bx + bw - 1, ground + 2);
+						drewPlayer = true;
+					} catch (Throwable ignored) {}
+				}
+				if (!drewPlayer) { // no world yet: a simple Steve
+					int fx = bx + bw / 2, u = size / 8;
+					ctx.fill(fx - 4 * u, headTop, fx + 4 * u, headTop + 8 * u, 0xFFC8A07A);
+					ctx.fill(fx - 4 * u, headTop + 8 * u, fx + 4 * u, headTop + 20 * u, 0xFF3A8FB7);
+					ctx.fill(fx - 4 * u, headTop + 20 * u, fx + 4 * u, ground, 0xFF3A3A9A);
+				}
+				if (c.cardStyle != Config.CardStyle.OFF) TeamHud.card(ctx, textRenderer, fake, new double[]{bx + bw / 2.0, headTop - 4, 6}, c);
 				else ctx.drawCenteredTextWithShadow(textRenderer, "Off", bx + bw / 2, by + bh / 2, MUT);
-				// a little player-ish figure under the card
-				int fx = bx + bw / 2;
-				ctx.fill(fx - 4, by + bh - 66, fx + 4, by + bh - 58, 0xFFC8A07A);
-				ctx.fill(fx - 4, by + bh - 58, fx + 4, by + bh - 46, 0xFF3A8FB7);
-				ctx.fill(fx - 4, by + bh - 46, fx + 4, by + bh - 40, 0xFF3A3A9A);
 			}
 			case KEYS -> {
 				for (Object[] r : keyRows) ctx.drawText(textRenderer, (String) r[0], x, (Integer) r[1] + 5, TXT, false);

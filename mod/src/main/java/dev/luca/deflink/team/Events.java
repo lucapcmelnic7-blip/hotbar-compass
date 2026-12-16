@@ -309,7 +309,10 @@ public final class Events {
 				if (m.has("drops")) d.drops.add(m.getAsJsonObject("drops"));
 				ts.deaths.removeIf(o -> o.from.equals(d.from));
 				if (cfg.deathBeacon) ts.deaths.add(d);
-				if (!mine) ts.toast(name + " died", "Beacon at their death spot", "minecraft:totem_of_undying", 0xFFFF5555, null);
+				if (!mine) {
+					ts.toast(name + " died", "Beacon at their death spot", "minecraft:totem_of_undying", 0xFFFF5555, null);
+					Warnings.died(from);
+				}
 			}
 			case "wp" -> ts.readWaypoint(m);
 			case "stash" -> ts.readStash(Wire.str(m, "key", ""), m);

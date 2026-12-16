@@ -87,6 +87,8 @@ public final class Streaks {
 	}
 
 	private static Object lastPlayer, lastWorld;
+	private static float lastHp = 20;
+	private static net.minecraft.util.math.Vec3d lastPos;
 
 	public static void tick(MinecraftClient mc) {
 		if (mc.player == null) { lastPlayer = null; return; }
@@ -94,6 +96,12 @@ public final class Streaks {
 		// instant respawn, or a "death" that only resets your health (practice servers)
 		boolean dead = mc.player.isDead() || mc.player.getHealth() <= 0 || mc.currentScreen instanceof net.minecraft.client.gui.screen.DeathScreen;
 		boolean respawned = lastPlayer != null && lastPlayer != mc.player && lastWorld == mc.world;
+		// practice/duel servers: no death at all, you're just healed and teleported back. Low health -> full health + a big jump = died
+		float hp = mc.player.getHealth();
+		net.minecraft.util.math.Vec3d pos = mc.player.getEntityPos();
+		if (lastPos != null && lastPlayer == mc.player && lastHp <= 6 && hp >= mc.player.getMaxHealth() - 0.5f && pos.squaredDistanceTo(lastPos) > 12 * 12) respawned = true;
+		lastHp = hp;
+		lastPos = pos;
 		if ((dead && !wasDead) || respawned) died();
 		if (lastWorld != mc.world) { streak = 0; multi = 0; } // new server or world: start over quietly
 		wasDead = dead;

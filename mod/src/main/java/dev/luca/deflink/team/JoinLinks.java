@@ -43,6 +43,14 @@ public final class JoinLinks {
 					askJoin(StringArgumentType.getString(ctx, "code"));
 					return 1;
 				})))
+				.then(literal("perf").executes(ctx -> {
+					// where Deflink spent time in the last 10 seconds (for finding lag)
+					var lines = dev.luca.deflink.util.Safe.report();
+					ctx.getSource().sendFeedback(Text.literal("Deflink time use, last 10s (1000 ms/s = one full core):").formatted(Formatting.GOLD));
+					for (int i = 0; i < Math.min(12, lines.size()); i++) ctx.getSource().sendFeedback(Text.literal(" " + lines.get(i)));
+					for (String l : lines) DeflinkClient.LOGGER.info("Deflink perf: {}", l);
+					return 1;
+				}))
 				.then(literal("link").executes(ctx -> {
 					if (!dev.luca.deflink.net.HostServer.isRunning()) {
 						ctx.getSource().sendError(Text.literal("Only the host can make an invite link."));

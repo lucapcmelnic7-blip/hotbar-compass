@@ -32,13 +32,23 @@ public final class StateSender {
 	private static boolean wasDead;
 	private static JsonObject lastDropSummary = new JsonObject();
 
+	private static long lastOwnDeath;
+
+	/** I died: tell the team once (the tick check and the death message can both see it). */
+	static void ownDeath(ClientPlayerEntity p) {
+		long now = System.currentTimeMillis();
+		if (now - lastOwnDeath < 4000) return;
+		lastOwnDeath = now;
+		Events.onOwnDeath(p, lastDropSummary);
+	}
+
 	public static void tick() {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		ClientPlayerEntity p = mc.player;
 		if (p == null || !TeamClient.get().isOnline()) return;
 		boolean dead = p.isDead() || p.getHealth() <= 0;
 		if (!dead) lastDropSummary = dropSummary(p);
-		if (dead && !wasDead) Events.onOwnDeath(p, lastDropSummary);
+		if (dead && !wasDead) ownDeath(p);
 		wasDead = dead;
 		if (++tick % 5 != 0) return;
 		long now = System.currentTimeMillis();
@@ -185,12 +195,34 @@ public final class StateSender {
 	}
 
 	/** Chat death messages: count our kills ("X was slain by <us>"). */
+	private static final java.util.regex.Pattern DEATH_WORDS = java.util.regex.Pattern.compile(
+			"(?i)\\b(died|fell|drowned|burned|blew up|eliminated|slain|killed|perished|was shot|was destroyed)\\b");
+
 	public static void onGameMessage(Text message) {
 		TextContent c = message.getContent();
-		if (!(c instanceof TranslatableTextContent tc) || !tc.getKey().startsWith("death.")) return;
-		Object[] args = tc.getArgs();
-		if (args.length < 2) return;
 		String me = TeamStore.get().myName();
+		if (!(c instanceof TranslatableTextContent tc0) || !tc0.getKey().startsWith("death.")) {
+			// PvP servers write their own death lines ("Defynex was slain by X", "X killed Defynex"): end my streak on those
+			String txt = message.getString();
+			if (!me.isEmpty() && txt.length() < 200 && txt.contains(me) && !txt.contains(":") && !txt.contains("»")) {
+				String low = txt.toLowerCase(java.util.Locale.ROOT), m = me.toLowerCase(java.util.Locale.ROOT);
+				boolean byMe = low.contains("by " + m) || low.matches(".*\\b" + java.util.regex.Pattern.quote(m) + "\\b\\s+(killed|slew|eliminated|destroyed|shot)\\b.*");
+				boolean meDied = low.matches(".*\\b(killed|slain|slew|eliminated|destroyed|shot)\\s+(by\\s+)?\\w*\\s*" + java.util.regex.Pattern.quote(m) + "\\b.*")
+						|| (low.startsWith(m) && DEATH_WORDS.matcher(low.substring(m.length())).find());
+				if (meDied && !byMe) Streaks.died();
+			}
+			return;
+		}
+		TranslatableTextContent tc = tc0;
+		Object[] args = tc.getArgs();
+		if (args.length < 1) return;
+		if (args[0] instanceof Text v0 && v0.getString().equals(me)) {
+			// any vanilla death line about me (catches instant respawn, where the game never shows me dead)
+			Streaks.died();
+			ClientPlayerEntity p = MinecraftClient.getInstance().player;
+			if (p != null && TeamClient.get().isOnline()) ownDeath(p);
+		}
+		if (args.length < 2) return;
 		String killer = args[1] instanceof Text t ? t.getString() : String.valueOf(args[1]);
 		String victim = args[0] instanceof Text t ? t.getString() : String.valueOf(args[0]);
 		TeamStore ts = TeamStore.get();

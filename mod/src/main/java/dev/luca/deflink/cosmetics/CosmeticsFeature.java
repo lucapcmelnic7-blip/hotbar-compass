@@ -28,6 +28,10 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
 	@Override
 	public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state, float limbAngle, float limbDistance) {
 		if (state.invisible) return;
+		dev.luca.deflink.util.Safe.run("cosmetic models", () -> renderInner(matrices, queue, light, state, limbDistance));
+	}
+
+	private void renderInner(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state, float limbDistance) {
 		ClothCape.render(matrices, queue, light, state, getContextModel());
 		Profile p = Cosmetics.ofEntity(state.id);
 		if (p == null || !p.any()) return;

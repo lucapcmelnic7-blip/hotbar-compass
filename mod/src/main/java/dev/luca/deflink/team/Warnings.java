@@ -31,7 +31,7 @@ public final class Warnings {
 		if (!known) return;
 		Config c = Config.get();
 		if (ms.dead && !prevDead) {
-			play(c.alertDied);
+			died(ms.uuid);
 			return;
 		}
 		if (c.alertLowHp.on && ms.hp <= c.alertLowHp.threshold && prevHp > c.alertLowHp.threshold && !ms.dead) play(c.alertLowHp);
@@ -44,6 +44,16 @@ public final class Warnings {
 		int armor = ms.lowestArmorPercent();
 		int thr = Math.round(c.alertArmor.threshold * 100);
 		if (armor <= thr && prevArmor > thr) play(c.alertArmor);
+	}
+
+	private static final java.util.Map<String, Long> DIED_AT = new java.util.HashMap<>();
+
+	/** A teammate died (from their death message or their state): one alert per death. */
+	static void died(String uuid) {
+		long now = System.currentTimeMillis();
+		Long last = DIED_AT.put(uuid, now);
+		if (last != null && now - last < 5000) return;
+		play(Config.get().alertDied);
 	}
 
 	public static void play(Config.Alert a) {

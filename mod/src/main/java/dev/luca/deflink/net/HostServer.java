@@ -498,7 +498,7 @@ public final class HostServer {
 			}
 			case "auth" -> {
 				if (c.uuid == null) { deny(c, "Log in first"); return false; }
-				boolean ok = verify(c.name, c.serverId, c.uuid);
+				Boolean ok = verify(c.name, c.serverId, c.uuid);
 				c.socket.timeout(40_000); // the other side sends a keepalive every 10s
 				exec(() -> finishAuth(c, ok));
 				return true;
@@ -510,9 +510,14 @@ public final class HostServer {
 		}
 	}
 
-	private void finishAuth(Conn c, boolean verified) {
+	private void finishAuth(Conn c, Boolean verified) {
 		if (c.closed) return;
-		if (!verified) { deny(c, "Minecraft account check failed"); return; }
+		if (verified == null) {
+			// Mojang is down or blocked on this PC: people already in the team still get in (they have the team key);
+			// new people have to try again later
+			if (!data.members.containsKey(c.uuid)) { deny(c, "Mojang's account check isn't reachable right now. Try again in a minute."); return; }
+			DeflinkClient.LOGGER.info("Let {} in without the Mojang check (already a member, Mojang unreachable)", c.name);
+		} else if (!verified) { deny(c, "Minecraft account check failed"); return; }
 		Member mem = data.members.get(c.uuid);
 		if (mem != null) {
 			mem.name = c.name;
@@ -686,20 +691,32 @@ public final class HostServer {
 	/** Only for automated tests: replaces the Mojang account check. Never set in the game. */
 	static java.util.function.BiPredicate<String, String> testVerifier;
 
-	private boolean verify(String name, String serverId, String uuid) {
+	/** null = Mojang couldn't be reached (not a "no"). */
+	private Boolean verify(String name, String serverId, String uuid) {
 		if (testVerifier != null) return testVerifier.test(name, uuid);
-		try {
-			String url = "https://sessionserver.mojang.com/session/minecraft/hasJoined?username="
-					+ URLEncoder.encode(name, StandardCharsets.UTF_8) + "&serverId=" + URLEncoder.encode(serverId, StandardCharsets.UTF_8);
-			HttpResponse<String> r = http.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10)).GET().build(),
-					HttpResponse.BodyHandlers.ofString());
-			if (r.statusCode() != 200 || r.body().isBlank()) return false;
-			JsonObject p = JsonParser.parseString(r.body()).getAsJsonObject();
-			return uuid.equalsIgnoreCase(Wire.str(p, "id", ""));
-		} catch (Exception e) {
-			DeflinkClient.LOGGER.warn("Session check failed", e);
-			return false;
+		String url = "https://sessionserver.mojang.com/session/minecraft/hasJoined?username="
+				+ URLEncoder.encode(name, StandardCharsets.UTF_8) + "&serverId=" + URLEncoder.encode(serverId, StandardCharsets.UTF_8);
+		Exception last = null;
+		for (int attempt = 0; attempt < 3; attempt++) {
+			try {
+				if (attempt > 0) Thread.sleep(700L * attempt);
+				HttpResponse<String> r = http.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(8)).GET().build(),
+						HttpResponse.BodyHandlers.ofString());
+				if (r.statusCode() == 200 && !r.body().isBlank()) {
+					JsonObject p = JsonParser.parseString(r.body()).getAsJsonObject();
+					return uuid.equalsIgnoreCase(Wire.str(p, "id", ""));
+				}
+				if (r.statusCode() == 204 || r.statusCode() == 200) return false; // Mojang says: not this account
+				last = new IllegalStateException("HTTP " + r.statusCode()); // 429 / 5xx: try again
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				return null;
+			} catch (Exception e) {
+				last = e;
+			}
 		}
+		DeflinkClient.LOGGER.warn("Session check failed (Mojang unreachable): {}", String.valueOf(last));
+		return null;
 	}
 
 	private void admit(Conn c, Member mem) {

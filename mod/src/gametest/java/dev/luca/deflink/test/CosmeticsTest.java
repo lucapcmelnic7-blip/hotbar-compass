@@ -158,6 +158,11 @@ public class CosmeticsTest implements FabricClientGameTest {
 				done = at[i];
 				context.takeScreenshot("cos_killfx_rainbow_" + (i + 1));
 			}
+			// performance: 12 s with everything on, then print where Deflink spent its time
+			context.waitTicks(240);
+			context.runOnClient(mc -> {
+				for (String l : dev.luca.deflink.util.Safe.report()) dev.luca.deflink.DeflinkClient.LOGGER.info("PERF {}", l);
+			});
 		}
 	}
 
