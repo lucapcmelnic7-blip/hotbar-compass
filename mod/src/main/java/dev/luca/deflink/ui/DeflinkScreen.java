@@ -1598,8 +1598,8 @@ public class DeflinkScreen extends Screen {
 			int cx = px + pw / 2, cy = py + ph / 2;
 			ctx.drawItem(new ItemStack(Items.FILLED_MAP), cx - 8, cy - 58);
 			ctx.drawCenteredTextWithShadow(textRenderer, "A web browser inside Minecraft", cx, cy - 36, TXT);
-			para(ctx, "Watch videos, read the wiki or keep a page on your screen while you play. It needs the free mod MCEF Modern "
-					+ "(put it in your mods folder next to Deflink and restart). The first start downloads the browser once.", px + 40, cy - 20, pw - 80, MUT);
+			ctx.drawWrappedText(textRenderer, Text.literal("Watch videos, read the wiki or keep a page on your screen while you play. It needs the free mod MCEF Modern "
+					+ "(put it in your mods folder next to Deflink and restart). The first start downloads the browser once."), px + 40, cy - 20, pw - 80, MUT, false);
 			return;
 		}
 		if (urlField != null) {
