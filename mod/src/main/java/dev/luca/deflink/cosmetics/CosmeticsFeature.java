@@ -28,6 +28,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
 	@Override
 	public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state, float limbAngle, float limbDistance) {
 		if (state.invisible) return;
+		ClothCape.render(matrices, queue, light, state, getContextModel());
 		Profile p = Cosmetics.ofEntity(state.id);
 		if (p == null || !p.any()) return;
 		PlayerEntityModel body = getContextModel();
@@ -57,7 +58,10 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
 			if (s == Catalog.Slot.HALO) {
 				// float above the hat (if any), bobbing gently
 				float lift = hat.isEmpty() ? 0 : switch (hat) {
-					case "top_hat" -> 6.5f; case "witch_hat" -> 9f; case "santa_hat" -> 5f; case "cowboy_hat" -> 3.5f; default -> 3f;
+					case "top_hat" -> 6.5f; case "witch_hat" -> 8f; case "santa_hat" -> 5.5f; case "cowboy_hat" -> 4f; case "wizard_hat" -> 10f;
+					case "chef_hat" -> 7f; case "viking_helmet" -> 6f; case "pirate_hat" -> 5f; case "party_hat" -> 7f; case "beanie" -> 5f;
+					case "propeller_cap" -> 4.5f; case "fedora" -> 3.5f; case "grad_cap" -> 1.5f; case "frog_hat" -> 3.5f; case "mushroom_cap" -> 4f;
+					case "astronaut" -> 4.5f; case "bunny_ears" -> 6f; case "crown" -> 3.5f; default -> 2.5f;
 				};
 				matrices.translate(0, (-lift + (float) Math.sin(mo.age * 0.08) * 0.5f) / 16f, 0);
 			}
@@ -105,7 +109,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
 				return new float[]{-m.speed * 8, 0, s * 0.6f};
 			}
 			case "bounce":
-				return new float[]{(float) Math.sin(t * 0.3) * m.speed * 12, 0, 0};
+				return new float[]{(float) Math.sin(t * 0.3) * (2 + m.speed * 12), 0, 0};
 			case "spin":
 				return new float[]{0, t * (m.speed > 0.1f || m.flying ? 40 : 12), 0};
 			case "ear":
@@ -116,6 +120,20 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
 			}
 			case "tail":
 				return new float[]{-m.speed * 25, (float) Math.sin(t * 0.12) * 18, 0};
+			case "tassel": {
+				// a hanging bit that lags behind: swings back when you run, and sways
+				float sw = (float) Math.sin(t * 0.11) * 8 + m.speed * 22;
+				return new float[]{sw * 0.6f, 0, (float) Math.sin(t * 0.083 + 1) * 6};
+			}
+			case "tasselSwing": {
+				float sw = (float) Math.sin(t * 0.13) * 10;
+				return new float[]{0, sw * 0.5f + m.speed * 12, sw};
+			}
+			case "flutter": {
+				// cloth tails: flap faster and lift when moving
+				float f = (float) Math.sin(t * (0.35 + m.speed * 0.6) + (part.endsWith("2") ? 1.1 : 0)) * (6 + m.speed * 14);
+				return new float[]{-m.speed * 35 + f, 0, f * 0.3f};
+			}
 			case "tailSeg":
 				return new float[]{(float) Math.sin(t * 0.15) * 4, (float) Math.sin(t * 0.12 - 0.5) * 6, 0};
 			default:

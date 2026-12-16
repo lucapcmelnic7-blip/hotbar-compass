@@ -8,7 +8,7 @@ public final class Catalog {
 	private Catalog() {}
 
 	public enum Slot {
-		WINGS("Wings"), BACK("Back"), TAIL("Tail"), HEAD("Head"), HALO("Halo"), FACE("Face"), CAPE("Cape"), AURA("Aura"), TRAIL("Trail"), KILL("Kill FX");
+		WINGS("Wings"), BACK("Back"), TAIL("Tail"), HEAD("Head"), HALO("Halo"), FACE("Face"), CAPE("Cape"), AURA("Aura"), TRAIL("Trail"), BODY("Body"), KILL("Kill FX");
 		public final String label;
 		Slot(String l) { label = l; }
 	}
@@ -23,6 +23,9 @@ public final class Catalog {
 			new Entry(Slot.WINGS, "phoenix", "Phoenix wings", Items.BLAZE_ROD),
 			new Entry(Slot.WINGS, "fairy", "Fairy wings", Items.PINK_DYE),
 			new Entry(Slot.WINGS, "mech", "Mech wings", Items.IRON_BARS),
+			new Entry(Slot.WINGS, "crystal", "Crystal wings", Items.DIAMOND),
+			new Entry(Slot.WINGS, "shadow", "Shadow wings", Items.BLACK_DYE),
+			new Entry(Slot.WINGS, "ender", "Ender wings", Items.ENDER_EYE),
 			new Entry(Slot.BACK, "backpack", "Backpack", Items.BUNDLE),
 			new Entry(Slot.BACK, "jetpack", "Jetpack", Items.FIREWORK_ROCKET),
 			new Entry(Slot.BACK, "guitar", "Guitar", Items.NOTE_BLOCK),
@@ -47,6 +50,11 @@ public final class Catalog {
 			new Entry(Slot.HEAD, "cat_ears", "Cat ears", Items.STRING),
 			new Entry(Slot.HEAD, "bunny_ears", "Bunny ears", Items.RABBIT_FOOT),
 			new Entry(Slot.HEAD, "devil_horns", "Devil horns", Items.NETHER_WART),
+			new Entry(Slot.HEAD, "fedora", "Fedora", Items.BROWN_WOOL),
+			new Entry(Slot.HEAD, "grad_cap", "Graduation cap", Items.BOOK),
+			new Entry(Slot.HEAD, "frog_hat", "Frog hat", Items.LILY_PAD),
+			new Entry(Slot.HEAD, "mushroom_cap", "Mushroom cap", Items.RED_MUSHROOM),
+			new Entry(Slot.HEAD, "astronaut", "Astronaut helmet", Items.GLASS),
 			new Entry(Slot.HALO, "halo", "Halo", Items.GLOWSTONE_DUST),
 			new Entry(Slot.FACE, "sunglasses", "Sunglasses", Items.TINTED_GLASS),
 			new Entry(Slot.FACE, "mask", "Mask", Items.BLACK_DYE),
@@ -59,6 +67,12 @@ public final class Catalog {
 			new Entry(Slot.CAPE, "aurora", "Aurora cape", Items.PRISMARINE_SHARD),
 			new Entry(Slot.CAPE, "sakura", "Sakura cape", Items.PINK_PETALS),
 			new Entry(Slot.CAPE, "ocean", "Ocean cape", Items.HEART_OF_THE_SEA),
+			new Entry(Slot.CAPE, "galaxy", "Galaxy cape", Items.AMETHYST_SHARD),
+			new Entry(Slot.CAPE, "lava", "Lava cape", Items.LAVA_BUCKET),
+			new Entry(Slot.CAPE, "storm", "Storm cape", Items.TRIDENT),
+			new Entry(Slot.CAPE, "royal", "Royal cape", Items.GOLD_BLOCK),
+			new Entry(Slot.CAPE, "frost", "Frost cape", Items.BLUE_ICE),
+			new Entry(Slot.CAPE, "digital", "Digital rain cape", Items.SCULK_SENSOR),
 			new Entry(Slot.CAPE, "custom", "My own picture", Items.PAINTING),
 			new Entry(Slot.AURA, "flames", "Flames", Items.BLAZE_POWDER),
 			new Entry(Slot.AURA, "hearts", "Hearts", Items.POPPY),
@@ -74,6 +88,10 @@ public final class Catalog {
 			new Entry(Slot.TRAIL, "fire", "Fire", Items.FIRE_CHARGE),
 			new Entry(Slot.TRAIL, "blood", "Blood", Items.REDSTONE),
 			new Entry(Slot.TRAIL, "metal", "Metal sparks", Items.IRON_INGOT),
+			new Entry(Slot.BODY, "outline", "Glowing outline", Items.GLOW_INK_SAC),
+			new Entry(Slot.BODY, "ghosts", "Sprint afterimages", Items.PHANTOM_MEMBRANE),
+			new Entry(Slot.BODY, "footprints", "Glowing footprints", Items.LEATHER_BOOTS),
+			new Entry(Slot.BODY, "soul_shadow", "Soul shadow", Items.SOUL_LANTERN),
 			new Entry(Slot.KILL, "lightning", "Lightning", Items.LIGHTNING_ROD),
 			new Entry(Slot.KILL, "confetti", "Confetti", Items.FIREWORK_STAR),
 			new Entry(Slot.KILL, "blood", "Blood burst", Items.REDSTONE_BLOCK),

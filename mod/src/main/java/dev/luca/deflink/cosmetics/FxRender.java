@@ -96,6 +96,8 @@ public final class FxRender {
 			m.pop();
 		}
 		KillEffects.render(m, vcp, cam);
+		SoftFx.render(m, vcp, cam);
+		BodyFx.render(m, vcp, cam);
 	}
 
 	private static int dim(int rgb, float b) {

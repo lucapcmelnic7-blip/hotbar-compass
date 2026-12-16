@@ -5,6 +5,6 @@
 	"name": "Deflink visual tests",
 	"environment": "*",
 	"entrypoints": {
-		"fabric-client-gametest": ["dev.luca.deflink.test.KillFxTest"]
+		"fabric-client-gametest": ["dev.luca.deflink.test.CosmeticsTest", "dev.luca.deflink.test.KillFxTest"]
 	}
 }

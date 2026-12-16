@@ -73,6 +73,7 @@ public class DeflinkClient implements ClientModInitializer {
 					Safe.run("remote control", () -> dev.luca.deflink.team.RemoteControl.tick(MinecraftClient.getInstance()));
 					Safe.run("team HUD", () -> TeamHud.render(ctx, tc));
 				});
+		dev.luca.deflink.ui.PauseCard.register();
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("marks", () -> MarkRenderer.render(ctx)));
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("world effects", () -> WorldFx.render(ctx)));
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("cosmetic fx", () -> dev.luca.deflink.cosmetics.FxRender.render(ctx)));

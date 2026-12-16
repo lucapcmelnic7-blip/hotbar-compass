@@ -34,7 +34,7 @@ public final class CosmeticModel {
 	}
 
 	private static final class Box { float[] f, t; float[][] uv = new float[6][]; boolean glow; }
-	private static final class Quad { float[][] p = new float[4][]; float[] uv; boolean glow; }
+	private static final class Quad { float[][] p = new float[4][]; float[][] n; float[] uv; boolean glow; }
 	private static final class Part {
 		String name, anim;
 		float[] pivot, rot;
@@ -105,6 +105,11 @@ public final class CosmeticModel {
 			JsonArray a = q.getAsJsonArray("uv");
 			quad.uv = new float[]{a.get(0).getAsFloat() / tw, a.get(1).getAsFloat() / th, a.get(2).getAsFloat() / tw, a.get(3).getAsFloat() / th};
 			quad.glow = q.has("glow");
+			if (q.has("n")) {
+				JsonArray ns = q.getAsJsonArray("n");
+				quad.n = new float[4][];
+				for (int i = 0; i < 4; i++) quad.n[i] = f3(ns.get(i).getAsJsonArray());
+			}
 			if (quad.glow) glow[0] = true;
 			p.quads.add(quad);
 		}
@@ -119,6 +124,13 @@ public final class CosmeticModel {
 			int full = LightmapTextureManager.MAX_LIGHT_COORDINATE;
 			queue.submitCustom(matrices, RenderLayers.entityTranslucentEmissive(texture), (e, vc) -> emit(e, vc, full, true, anim));
 		}
+	}
+
+	/** Draws straight into a vertex consumer provider (world effects drawn outside entity rendering). */
+	public void renderDirect(MatrixStack matrices, net.minecraft.client.render.VertexConsumerProvider vcp, int light) {
+		MatrixStack.Entry e = matrices.peek();
+		emit(e, vcp.getBuffer(RenderLayers.entityCutoutNoCull(texture)), light, false, null);
+		if (hasGlow) emit(e, vcp.getBuffer(RenderLayers.entityTranslucentEmissive(texture)), LightmapTextureManager.MAX_LIGHT_COORDINATE, true, null);
 	}
 
 	private void emit(MatrixStack.Entry e, VertexConsumer vc, int light, boolean glowPass, Animator anim) {
@@ -167,6 +179,25 @@ public final class CosmeticModel {
 
 	private static void quad(Quad q, Matrix4f m, MatrixStack.Entry e, VertexConsumer vc, int light) {
 		float[][] p = q.p;
+		if (q.n != null) {
+			// smooth shading: a normal for every corner (front side), flipped for the back side
+			Vector3f[] n = new Vector3f[4], b = new Vector3f[4];
+			for (int i = 0; i < 4; i++) {
+				m.transformDirection(q.n[i][0], q.n[i][1], q.n[i][2], NRM).normalize();
+				n[i] = new Vector3f(NRM);
+				b[i] = new Vector3f(NRM).negate();
+			}
+			float[] uv = q.uv;
+			vert(vc, e, m, p[0][0], p[0][1], p[0][2], uv[0], uv[1], light, n[0]);
+			vert(vc, e, m, p[1][0], p[1][1], p[1][2], uv[2], uv[1], light, n[1]);
+			vert(vc, e, m, p[2][0], p[2][1], p[2][2], uv[2], uv[3], light, n[2]);
+			vert(vc, e, m, p[3][0], p[3][1], p[3][2], uv[0], uv[3], light, n[3]);
+			vert(vc, e, m, p[1][0], p[1][1], p[1][2], uv[2], uv[1], light, b[1]);
+			vert(vc, e, m, p[0][0], p[0][1], p[0][2], uv[0], uv[1], light, b[0]);
+			vert(vc, e, m, p[3][0], p[3][1], p[3][2], uv[0], uv[3], light, b[3]);
+			vert(vc, e, m, p[2][0], p[2][1], p[2][2], uv[2], uv[3], light, b[2]);
+			return;
+		}
 		// facing direction from the corners; drawn from both sides
 		float ax = p[1][0] - p[0][0], ay = p[1][1] - p[0][1], az = p[1][2] - p[0][2];
 		float bx = p[3][0] - p[0][0], by = p[3][1] - p[0][1], bz = p[3][2] - p[0][2];

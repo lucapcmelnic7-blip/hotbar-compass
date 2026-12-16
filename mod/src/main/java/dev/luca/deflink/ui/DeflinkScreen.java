@@ -1817,7 +1817,7 @@ public class DeflinkScreen extends Screen {
 		return switch (s) {
 			case WINGS -> Items.ELYTRA; case BACK -> Items.BUNDLE; case TAIL -> Items.STRING; case HEAD -> Items.GOLDEN_HELMET;
 			case HALO -> Items.GLOWSTONE_DUST; case FACE -> Items.CARVED_PUMPKIN; case CAPE -> Items.WHITE_BANNER;
-			case AURA -> Items.BLAZE_POWDER; case TRAIL -> Items.FIREWORK_ROCKET; case KILL -> Items.NETHERITE_SWORD;
+			case AURA -> Items.BLAZE_POWDER; case TRAIL -> Items.FIREWORK_ROCKET; case BODY -> Items.GLOW_INK_SAC; case KILL -> Items.NETHERITE_SWORD;
 		};
 	}
 
@@ -1832,6 +1832,7 @@ public class DeflinkScreen extends Screen {
 			case CAPE -> "Capes, including your own picture or GIF.";
 			case AURA -> "Particles that float around you.";
 			case TRAIL -> "Particles left behind where you walk.";
+			case BODY -> "Effects on your whole body: outline, afterimages, footprints.";
 			case KILL -> "Plays where something you killed died. Others with Deflink see it.";
 		};
 	}

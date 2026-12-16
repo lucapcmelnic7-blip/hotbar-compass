@@ -132,6 +132,7 @@ public final class KillEffects {
 		final long seed = R.nextLong();
 		boolean hit;
 		int tick;
+		float yaw;
 
 		Run(String fx, Vec3d at, net.minecraft.entity.LivingEntity body, net.minecraft.block.BlockState ground) {
 			this.fx = fx; this.at = at; this.body = body; this.ground = ground;
@@ -156,7 +157,21 @@ public final class KillEffects {
 		start(mc, r);
 	}
 
-	/** Move the victim's body (it lies there for a moment after dying) without the game pulling it back. */
+	private static final float RB_R = 2.6f, RB_W = 0.75f;
+
+	/** A point on the rainbow arc: g 0..1 from the pot end to the far end, across 0..1 from inner to outer edge. */
+	private static Vec3d rainbowPoint(Run r, float g, float across) {
+		double ang = Math.PI * g, rad = RB_R - RB_W / 2 + RB_W * across;
+		double rx = Math.cos(r.yaw), rz = Math.sin(r.yaw);
+		return r.at.add(rx * Math.cos(ang) * rad, Math.sin(ang) * rad, rz * Math.cos(ang) * rad);
+	}
+
+	private static Vec3d rainbowEnd(Run r, int end) {
+		Vec3d p = rainbowPoint(r, end, 0.5f);
+		return new Vec3d(p.x, r.at.y, p.z);
+	}
+
+		/** Move the victim's body (it lies there for a moment after dying) without the game pulling it back. */
 	private static void moveBody(Run r, Vec3d to, float yaw) {
 		net.minecraft.entity.LivingEntity b = r.body;
 		if (b == null || b.isRemoved()) return;
@@ -299,7 +314,18 @@ public final class KillEffects {
 				sound(mc, at, "entity.warden.sonic_boom", 0.6f, 1.2f);
 				sound(mc, at, "block.sculk_shrieker.shriek", 0.6f, 1f);
 			}
-			case "rainbow" -> sound(mc, at, "block.amethyst_block.resonate", 1f, 1.2f);
+			case "rainbow" -> {
+				sound(mc, at, "block.amethyst_block.resonate", 1f, 1.2f);
+				sound(mc, at, "block.note_block.chime", 0.8f, 1.6f);
+				// the arc faces whoever is watching
+				r.yaw = (float) Math.toRadians(mc.gameRenderer.getCamera().getYaw());
+				for (int i = 0; i < 2; i++) {
+					Vec3d end = rainbowEnd(r, i == 0 ? 0 : 1);
+					for (int k = 0; k < 6; k++)
+						SoftFx.add(SoftFx.SMOKE, end.x + (R.nextDouble() - 0.5) * 0.6, end.y + R.nextDouble() * 0.4, end.z + (R.nextDouble() - 0.5) * 0.6)
+								.vel(0, 0.005, 0).size(0.35f, 0.7f).life(2.2f).col(0xFFFFFF).lit().a(0.9f).spin(0.01f);
+				}
+			}
 			case "meteor" -> {
 				sound(mc, at.add(6, 14, 3), "entity.blaze.shoot", 1f, 0.4f);
 				sound(mc, at.add(6, 14, 3), "entity.ghast.shoot", 0.8f, 0.5f);
@@ -464,13 +490,33 @@ public final class KillEffects {
 				return t < 20;
 			}
 			case "rainbow" -> {
-				// rainbow rings that climb up and spread out
-				if (t < 24 && t % 2 == 0) {
-					int c = rainbow(t / 24f);
-					ring(mc, new DustParticleEffect(c, 1.3f), at, 0.1 + t * 0.09, 0.5 + t * 0.03, 22, 0.04, 0.02);
-					if (t % 6 == 0) FxRender.add(FxRender.Kind.RING, at, 900, c, 2.5f);
+				Vec3d pot = rainbowEnd(r, 0);
+				// sparkles running along the arc while it grows
+				if (t < 14) {
+					float g = Math.min(1f, t / 12f);
+					Vec3d p = rainbowPoint(r, g, 0.5f);
+					SoftFx.add(SoftFx.STAR, p.x, p.y, p.z).vel(0, -0.01, 0).size(0.25f, 0).life(0.8f).col(rainbow(g)).tw(0.5f).spin(0.1f);
 				}
-				return t < 24;
+				if (t == 12) {
+					sound(mc, pot, "entity.player.levelup", 0.7f, 1.4f);
+					sound(mc, pot, "block.amethyst_block.chime", 1f, 1.5f);
+					// the pot bursts with gold coins
+					for (int i = 0; i < 34; i++) {
+						double a = R.nextDouble() * Math.PI * 2, sp = 0.05 + R.nextDouble() * 0.12;
+						SoftFx.P c = SoftFx.add(SoftFx.COIN, pot.x, pot.y + 0.75, pot.z).vel(Math.cos(a) * sp, 0.25 + R.nextDouble() * 0.2, Math.sin(a) * sp)
+								.grav(0.03f).drag(0.985f).size(0.13f, 0.12f).life(2.2f + R.nextFloat()).lit().spin(0.35f + R.nextFloat() * 0.3f);
+						c.bounce = true;
+					}
+					for (int i = 0; i < 16; i++)
+						SoftFx.add(SoftFx.STAR, pot.x + (R.nextDouble() - 0.5), pot.y + 0.8 + R.nextDouble(), pot.z + (R.nextDouble() - 0.5))
+								.size(0.3f, 0).life(0.7f + R.nextFloat() * 0.4f).col(0xFFE070).tw(0.5f).spin(0.1f);
+					FxRender.add(FxRender.Kind.RING, pot, 900, 0xFFD040, 2.2f);
+				}
+				if (t > 12 && t < 40 && t % 4 == 0) sound(mc, pot, "entity.experience_orb.pickup", 0.4f, 0.8f + R.nextFloat() * 0.8f);
+				if (t > 12 && t < 50 && t % 3 == 0)
+					SoftFx.add(SoftFx.STAR, pot.x + (R.nextDouble() - 0.5) * 0.7, pot.y + 0.7 + R.nextDouble() * 0.3, pot.z + (R.nextDouble() - 0.5) * 0.7)
+							.vel(0, 0.01, 0).size(0.18f, 0).life(0.6f).col(0xFFF0A0).tw(0.6f);
+				return t < 56;
 			}
 			case "meteor" -> {
 				// a real burning rock falls from the sky (drawn in render), trails fire, hits and stays smoking for a moment
@@ -528,6 +574,53 @@ public final class KillEffects {
 	private static final Identifier HOLE = Identifier.of("deflink", "textures/fx/splat.png");
 	private static final Identifier RING_TEX = Identifier.of("deflink", "textures/fx/ring.png");
 
+	private static void renderRainbow(net.minecraft.client.util.math.MatrixStack m, net.minecraft.client.render.VertexConsumerProvider vcp, Vec3d cam, Run r, float ms) {
+		int full = net.minecraft.client.render.LightmapTextureManager.MAX_LIGHT_COORDINATE;
+		// the arc grows across the sky, glows, then fades
+		float grow = Math.min(1f, ms / 600f);
+		grow = 1 - (1 - grow) * (1 - grow) * (1 - grow);
+		float alpha = ms < 2200 ? 1 : Math.max(0, 1 - (ms - 2200) / 600f);
+		if (alpha > 0) {
+			net.minecraft.client.render.VertexConsumer vc = vcp.getBuffer(net.minecraft.client.render.RenderLayers.eyes(SoftFx.TEX));
+			net.minecraft.client.util.math.MatrixStack.Entry e = m.peek();
+			int segs = 40;
+			int n = Math.max(1, Math.round(segs * grow));
+			for (int i = 0; i < n; i++) {
+				float g0 = i / (float) segs, g1 = Math.min(grow, (i + 1) / (float) segs);
+				float shimmer = 0.75f + 0.25f * (float) Math.sin(ms / 140f - i * 0.4f);
+				int k = (int) (235 * alpha * shimmer);
+				int c = 0xFF000000 | (k << 16) | (k << 8) | k;
+				Vec3d a0 = rainbowPoint(r, g0, 0).subtract(cam), a1 = rainbowPoint(r, g0, 1).subtract(cam);
+				Vec3d b0 = rainbowPoint(r, g1, 0).subtract(cam), b1 = rainbowPoint(r, g1, 1).subtract(cam);
+				float u0 = 0.5f + 0.25f * g0, u1 = 0.5f + 0.25f * g1;
+				// v 0.75 = red (outer), 1.0 = violet (inner)
+				for (int side = 0; side < 2; side++) {
+					Vec3d[] q = side == 0 ? new Vec3d[]{a0, b0, b1, a1} : new Vec3d[]{a1, b1, b0, a0};
+					float[] vv = side == 0 ? new float[]{1f, 1f, 0.75f, 0.75f} : new float[]{0.75f, 0.75f, 1f, 1f};
+					float[] uu = {u0, u1, u1, u0};
+					for (int j = 0; j < 4; j++) SoftFx.vert(vc, e, (float) q[j].x, (float) q[j].y, (float) q[j].z, uu[j], vv[j], c, full);
+				}
+			}
+		}
+		// the pot of gold pops up at the end of the rainbow
+		if (ms > 350 && ms < 3000) {
+			CosmeticModel pot = CosmeticModel.get("pot_of_gold");
+			if (pot != null) {
+				Vec3d p = rainbowEnd(r, 0).subtract(cam);
+				float s = Juice.pop(Math.min(1f, (ms - 350) / 320f)) * (ms > 2600 ? 1 - (ms - 2600) / 400f : 1);
+				float shake = ms > 600 && ms < 760 ? (float) Math.sin(ms / 12f) * 0.08f : 0;
+				m.push();
+				m.translate(p.x, p.y, p.z);
+				m.multiply(new org.joml.Quaternionf().rotationY(-r.yaw + (float) Math.PI / 2 + shake));
+				m.scale(s * 1.4f / 16f, -s * 1.4f / 16f, s * 1.4f / 16f);
+				MinecraftClient mc = MinecraftClient.getInstance();
+				int light = mc.world == null ? full : net.minecraft.client.render.WorldRenderer.getLightmapCoordinates(mc.world, net.minecraft.util.math.BlockPos.ofFloored(r.at.x, r.at.y + 0.5, r.at.z));
+				pot.renderDirect(m, vcp, light);
+				m.pop();
+			}
+		}
+	}
+
 	/** Draws the solid parts of running kill effects (called from FxRender while drawing the world). */
 	static void render(net.minecraft.client.util.math.MatrixStack m, net.minecraft.client.render.VertexConsumerProvider vcp, Vec3d cam) {
 		MinecraftClient mc = MinecraftClient.getInstance();
@@ -562,6 +655,11 @@ public final class KillEffects {
 						m.multiply(new org.joml.Quaternionf().rotationX((float) Math.sin(ms / 120.0) * 0.35f * Math.max(0, 1 - ms / 700f)));
 						itemSprite(m, vcp.getBuffer(net.minecraft.client.render.RenderLayers.entityCutoutNoCull(TOTEM)), size, full, overlay);
 					}
+				}
+				case "rainbow" -> {
+					m.pop();
+					m.push();
+					renderRainbow(m, vcp, cam, r, ms);
 				}
 				case "meteor" -> {
 					if (ms < FALL_MS) {

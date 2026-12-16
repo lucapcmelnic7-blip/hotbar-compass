@@ -27,12 +27,13 @@ jobs:
           mkdir -p runc && printf "onboardAccessibility:false\ntutorialStep:none\nskipMultiplayerWarning:true\n" > runc/options.txt
           LIBGL_ALWAYS_SOFTWARE=1 timeout 900 xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew runShots --no-configuration-cache > shots.log 2>&1 || true
           grep -hE "SHOT|Exception|Caused by" shots.log | head -60 || true
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest --no-configuration-cache > gametest.log 2>&1 || true
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 1800 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest --no-configuration-cache > gametest.log 2>&1 || true
           mkdir -p /tmp/shots
           grep -hE "killfx|Exception|Caused by|FAIL|passed|failed" gametest.log | head -40 || true
           tail -15 gametest.log || true
           find . -name '*killfx*.png' | head -30
           find . -name '*killfx*.png' -exec cp {} /tmp/shots/ \; 2>/dev/null || true
+          find . -name '*_cos_*.png' -exec cp {} /tmp/shots/ \; 2>/dev/null || true
           cp gametest.log /tmp/shots/ || true
           mkdir -p /tmp/shots && cp runc/deflink-shots/*.png /tmp/shots/ 2>/dev/null || true
           cp shots.log /tmp/shots/ || true
