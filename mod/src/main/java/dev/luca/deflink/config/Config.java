@@ -148,6 +148,13 @@ public class Config {
 	/** My own cape picture (hash), frames and ms per frame (GIFs). */
 	public String capeHash = "";
 
+	// ---- team list
+	/** Show my team in the public team list (host only). */
+	public boolean teamListed = false;
+	/** Show which server we play on in the list (otherwise only players on the same server can tell). */
+	public boolean listShowServer = true;
+	public String listDesc = "";
+
 	// ---- in-game browser (needs MCEF Modern)
 	public String browserUrl = "https://www.youtube.com";
 	public String browserHome = "https://www.google.com";
@@ -312,6 +319,8 @@ public class Config {
 		capeFrames = Math.max(1, Math.min(32, capeFrames));
 		capeMs = Math.max(30, Math.min(1000, capeMs));
 		if (hideCosmeticsOf == null) hideCosmeticsOf = new ArrayList<>();
+		if (listDesc == null) listDesc = "";
+		if (listDesc.length() > 80) listDesc = listDesc.substring(0, 80);
 		if (browserUrl == null || browserUrl.isBlank()) browserUrl = d.browserUrl;
 		if (browserHome == null || browserHome.isBlank()) browserHome = d.browserHome;
 		if (browserBookmarks == null) browserBookmarks = d.browserBookmarks;

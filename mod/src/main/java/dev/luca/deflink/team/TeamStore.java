@@ -27,6 +27,8 @@ public final class TeamStore {
 	public static final class Member {
 		public String uuid, name, role;
 		public boolean online;
+		/** Place in the stand-in order: 0 host, 1 first stand-in... */
+		public int rank = 99;
 	}
 
 	public static final class ChatMsg {
@@ -241,6 +243,19 @@ public final class TeamStore {
 		return MinecraftClient.getInstance().getSession().getUsername();
 	}
 
+	/** My place in the stand-in order (0 = host). */
+	public int myRank() {
+		Member me = members.get(myUuid());
+		return me == null ? 99 : me.rank;
+	}
+
+	/** Members sorted by stand-in order. */
+	public List<Member> byRank() {
+		List<Member> l = new ArrayList<>(members.values());
+		l.sort(java.util.Comparator.comparingInt(x -> x.rank));
+		return l;
+	}
+
 	public boolean isAdmin() { return "ADMIN".equals(role) || "HOST".equals(role); }
 	public boolean isHost() { return "HOST".equals(role); }
 
@@ -360,6 +375,7 @@ public final class TeamStore {
 			}
 			case "chat" -> {
 				addChat(m, true);
+				HostServer.replicaAdd(m);
 				// "come play with me": answer with R right away
 				if ("invite".equals(Wire.str(m, "kind", "")) && !Wire.str(m, "from", "").equals(myUuid())) {
 					String srv = Wire.str(m, "srv", ""), who = Wire.str(m, "name", nameOf(Wire.str(m, "from", "")));
@@ -398,11 +414,14 @@ public final class TeamStore {
 			case "ctl" -> RemoteControl.receive(m);
 			case "schem" -> LitematicaShare.receive(m);
 			case "merge_back" -> {
+				// we stood in as host: hand everything from that time back (the host keeps the higher-ranked version of conflicts)
 				long since = TeamClient.get().takeoverTime();
-				JsonArray mine = new JsonArray();
-				for (List<ChatMsg> l : chats.values()) for (ChatMsg c : l) if (c.time >= since && c.raw != null) mine.add(c.raw);
-				TeamClient.get().send(TeamClient.mergeMessage(mine));
+				JsonObject mine = HostServer.replicaSince(since);
+				JsonObject mm = TeamClient.mergeMessage(mine.getAsJsonArray("history"));
+				if (mine.has("team")) mm.add("team", mine.get("team"));
+				TeamClient.get().send(mm);
 				TeamClient.get().clearTakeover();
+				notice("The host is back. Everything from while you stood in was handed over.");
 			}
 			default -> {}
 		}
@@ -417,6 +436,7 @@ public final class TeamStore {
 			mem.name = Wire.str(o, "name", "");
 			mem.role = Wire.str(o, "role", "MEMBER");
 			mem.online = o.has("online") && o.get("online").getAsBoolean();
+			mem.rank = Wire.num(o, "rank", 99);
 			members.put(mem.uuid, mem);
 		}
 		mates.keySet().removeIf(u -> !members.containsKey(u));
@@ -516,6 +536,7 @@ public final class TeamStore {
 	/** Drop old pings, deaths, toasts. */
 	public void tick() {
 		long now = System.currentTimeMillis();
+		HostServer.replicaFlush();
 		Config cfg = Config.get();
 		pings.removeIf(p -> now - p.time > cfg.pingSeconds * 1000L);
 		deaths.removeIf(d -> now - d.time > cfg.deathBeaconSeconds * 1000L);

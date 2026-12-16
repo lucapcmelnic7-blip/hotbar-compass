@@ -68,6 +68,11 @@ public final class HostServer {
 		public String owner = "";
 		public Map<String, Member> members = new LinkedHashMap<>();
 		public Map<String, String> backups = new LinkedHashMap<>(); // admin uuid -> public address
+		/**
+		 * Who stands in for whom: the host first, then everyone in the order they were let in (the host can move people).
+		 * When the host is away, the highest one online keeps the team going; when copies disagree, the higher one wins.
+		 */
+		public List<String> order = new ArrayList<>();
 		public JsonArray marks = new JsonArray();
 		public JsonObject stats = new JsonObject();
 		/** Team waypoints: {id, name, x, y, z, dim, srv, by, color}. */
@@ -231,6 +236,7 @@ public final class HostServer {
 		if (!backupMode) data.members.put(ownerUuid, new Member(ownerUuid, ownerName, Role.HOST));
 		if (!backupMode && !Link.isTeamCode(data.code)) data.code = Link.newCode();
 		if (data.code == null) data.code = "";
+		fixOrder();
 		Path hf = dir.resolve("history.json");
 		if (Files.exists(hf)) {
 			try {
@@ -243,6 +249,27 @@ public final class HostServer {
 			}
 		}
 		dirty = true;
+	}
+
+	/** Keeps the stand-in order complete and sane: owner first, every member once, nobody who left. */
+	private void fixOrder() {
+		if (data.order == null) data.order = new ArrayList<>();
+		List<String> o = new ArrayList<>();
+		if (data.owner != null && data.members.containsKey(data.owner)) o.add(data.owner);
+		for (String u : data.order) if (u != null && data.members.containsKey(u) && !o.contains(u)) o.add(u);
+		for (String u : data.members.keySet()) if (!o.contains(u)) o.add(u);
+		data.order = o;
+	}
+
+	/** 0 = the host, 1 = first stand-in... (members not found go last). */
+	private int rank(String uuid) {
+		int i = data.order.indexOf(uuid);
+		return i < 0 ? Integer.MAX_VALUE : i;
+	}
+
+	private int rankByName(String name) {
+		for (Member m : data.members.values()) if (m.name.equalsIgnoreCase(name)) return rank(m.uuid);
+		return Integer.MAX_VALUE;
 	}
 
 	private static boolean validHistory(JsonObject h) {
@@ -263,17 +290,71 @@ public final class HostServer {
 		}
 	}
 
-	/** Write a replica (used by admins' clients when the host sends a sync). */
-	public static void saveReplica(JsonObject team, JsonArray hist) {
+	// ------------------------------------------------------------ my own copy
+
+	/** The copy every teammate keeps (so they can stand in as host). Kept up to date as messages arrive. */
+	private static final List<JsonObject> REPLICA = new ArrayList<>();
+	private static boolean replicaDirty;
+	private static long replicaSavedAt;
+
+	/** The host sent the full picture: save it. */
+	public static synchronized void saveReplica(JsonObject team, JsonArray hist) {
+		if (isRunning()) return; // while standing in, the running host owns these files
 		try {
 			Path d = replicaDir();
 			SafeFiles.writeString(d.resolve("team.json"), team.toString());
 			SafeFiles.writeString(d.resolve("history.json"), hist.toString());
+			REPLICA.clear();
+			for (JsonElement e : hist) if (e.isJsonObject()) REPLICA.add(e.getAsJsonObject());
+			replicaDirty = false;
 		} catch (Exception e) {
-			DeflinkClient.LOGGER.warn("Could not save backup copy", e);
+			DeflinkClient.LOGGER.warn("Could not save the team copy", e);
 		}
 	}
 
+	/** A new message arrived: add it to my copy (saved a few seconds later). */
+	public static synchronized void replicaAdd(JsonObject msg) {
+		if (isRunning() || Wire.str(msg, "id", "").isEmpty()) return;
+		REPLICA.add(msg);
+		while (REPLICA.size() > HISTORY_MAX) REPLICA.remove(0);
+		replicaDirty = true;
+	}
+
+	public static synchronized void replicaFlush() {
+		long now = System.currentTimeMillis();
+		if (!replicaDirty || isRunning() || now - replicaSavedAt < 10_000) return;
+		replicaSavedAt = now;
+		try {
+			JsonArray arr = new JsonArray();
+			for (JsonObject m : REPLICA) arr.add(m);
+			SafeFiles.writeString(replicaDir().resolve("history.json"), arr.toString());
+			replicaDirty = false;
+		} catch (Exception e) {
+			DeflinkClient.LOGGER.warn("Could not save the team copy", e);
+		}
+	}
+
+	/** What happened while I stood in as host: messages since then, plus waypoints, marks and chests. */
+	public static JsonObject replicaSince(long since) {
+		JsonObject out = new JsonObject();
+		JsonArray hist = new JsonArray();
+		try {
+			Path hf = replicaDir().resolve("history.json");
+			if (Files.exists(hf)) for (JsonElement e : JsonParser.parseString(Files.readString(hf)).getAsJsonArray())
+				if (e.isJsonObject() && Wire.lng(e.getAsJsonObject(), "time", 0) >= since) hist.add(e);
+			Path tf = replicaDir().resolve("team.json");
+			if (Files.exists(tf)) {
+				JsonObject t = JsonParser.parseString(Files.readString(tf)).getAsJsonObject();
+				JsonObject team = new JsonObject();
+				for (String k : new String[]{"waypoints", "marks", "stash"}) if (t.has(k)) team.add(k, t.get(k));
+				out.add("team", team);
+			}
+		} catch (Exception e) {
+			DeflinkClient.LOGGER.warn("Could not read the team copy", e);
+		}
+		out.add("history", hist);
+		return out;
+	}
 
 	// --------------------------------------------------------------- networking
 
@@ -413,6 +494,16 @@ public final class HostServer {
 		if (mem != null) {
 			mem.name = c.name;
 			admit(c, mem);
+		} else if (!backupMode && !c.code.isEmpty() && c.code.equalsIgnoreCase(data.code)
+				&& PRE_APPROVED.containsKey(c.uuid) && System.currentTimeMillis() - PRE_APPROVED.get(c.uuid) < 15 * 60_000L) {
+			// the host already let them in from the team list
+			PRE_APPROVED.remove(c.uuid);
+			Member nm = new Member(c.uuid, c.name, Role.MEMBER);
+			data.members.put(c.uuid, nm);
+			fixOrder();
+			dirty = true;
+			admit(c, nm);
+			membersChanged();
 		} else if (!backupMode && !c.code.isEmpty() && c.code.equalsIgnoreCase(data.code)) {
 			Conn old = pending.put(c.uuid, c);
 			if (old != null && old != c) old.close();
@@ -422,6 +513,11 @@ public final class HostServer {
 			deny(c, c.code.isEmpty() ? "You are not on this team. Ask for the invite code." : "Wrong invite code");
 		}
 	}
+
+	/** Players the host already said yes to from the team list (valid 15 minutes). */
+	private static final Map<String, Long> PRE_APPROVED = new ConcurrentHashMap<>();
+
+	public static void preApprove(String uuid) { PRE_APPROVED.put(uuid, System.currentTimeMillis()); }
 
 	private void onClosed(Conn c) {
 		if (c.uuid == null) return;
@@ -482,8 +578,9 @@ public final class HostServer {
 				if (!applyEvent(c, m)) return;
 				broadcast(m, null);
 			}
-			case "merge" -> { // a backup host hands back messages written while we were away
-				if (me.role == Role.MEMBER || !m.has("history") || !m.get("history").isJsonArray()) return;
+			case "merge" -> { // a stand-in host hands back what happened while we were away
+				if (!m.has("history") || !m.get("history").isJsonArray()) return;
+				if (m.has("team") && m.get("team").isJsonObject()) mergeTeam(m.getAsJsonObject("team"));
 				Set<String> ids = new HashSet<>();
 				for (JsonObject h : history) ids.add(Wire.str(h, "id", ""));
 				int added = 0;
@@ -502,6 +599,50 @@ public final class HostServer {
 			case "history" -> sendHistory(c, Wire.str(m, "ch", "team"), Wire.lng(m, "before", Long.MAX_VALUE));
 			default -> {}
 		}
+	}
+
+	/**
+	 * Waypoints, marks and chest records written while someone else was hosting. New ones are added; when both
+	 * copies have the same one, the version by the higher-ranked teammate wins (same rank: the newer one).
+	 */
+	private void mergeTeam(JsonObject t) {
+		data.waypoints = mergeList(data.waypoints, t.get("waypoints"), "id");
+		data.marks = mergeList(data.marks, t.get("marks"), "target");
+		if (t.has("stash") && t.get("stash").isJsonObject()) {
+			for (Map.Entry<String, JsonElement> e : t.getAsJsonObject("stash").entrySet()) {
+				if (!e.getValue().isJsonObject() || e.getKey().length() > 200) continue;
+				JsonObject in = e.getValue().getAsJsonObject();
+				JsonElement cur = data.stash.get(e.getKey());
+				if (cur == null || !cur.isJsonObject() || wins(in, cur.getAsJsonObject())) data.stash.add(e.getKey(), in);
+			}
+			while (data.stash.size() > 2000) data.stash.remove(data.stash.keySet().iterator().next());
+		}
+		dirty = true;
+	}
+
+	private JsonArray mergeList(JsonArray mine, JsonElement theirs, String key) {
+		if (theirs == null || !theirs.isJsonArray()) return mine;
+		Map<String, JsonObject> byKey = new LinkedHashMap<>();
+		for (JsonElement e : mine) if (e.isJsonObject()) byKey.put(Wire.str(e.getAsJsonObject(), key, ""), e.getAsJsonObject());
+		for (JsonElement e : theirs.getAsJsonArray()) {
+			if (!e.isJsonObject()) continue;
+			JsonObject in = e.getAsJsonObject();
+			String k = Wire.str(in, key, "");
+			if (k.isEmpty() || k.length() > 64 || in.toString().length() > 2000) continue;
+			JsonObject cur = byKey.get(k);
+			if (cur == null || wins(in, cur)) byKey.put(k, in);
+		}
+		JsonArray out = new JsonArray();
+		for (JsonObject o : byKey.values()) out.add(o);
+		while (out.size() > 500) out.remove(0);
+		return out;
+	}
+
+	/** Does the incoming copy beat ours? Higher-ranked author first, then newer. */
+	private boolean wins(JsonObject in, JsonObject cur) {
+		int ri = rankByName(Wire.str(in, "by", "")), rc = rankByName(Wire.str(cur, "by", ""));
+		if (ri != rc) return ri < rc;
+		return Wire.lng(in, "time", 0) > Wire.lng(cur, "time", 0);
 	}
 
 	private void deny(Conn c, String why) {
@@ -549,10 +690,9 @@ public final class HostServer {
 		p.addProperty("name", c.name);
 		p.addProperty("online", true);
 		broadcast(p, c.uuid);
-		if (mem.role != Role.MEMBER) {
-			sendPendingToAdmins();
-			c.send(syncMsg());
-		}
+		if (mem.role != Role.MEMBER) sendPendingToAdmins();
+		// everyone keeps a copy, so anyone in the stand-in order can keep the team going
+		c.send(syncMsg(c.uuid));
 	}
 
 	private JsonObject welcome(Member mem) {
@@ -581,16 +721,21 @@ public final class HostServer {
 			o.addProperty("name", mm.name);
 			o.addProperty("role", mm.role.name());
 			o.addProperty("online", online.containsKey(mm.uuid));
+			o.addProperty("rank", rank(mm.uuid));
 			arr.add(o);
 		}
 		return arr;
 	}
 
-	private JsonObject syncMsg() {
+	/** Everything a teammate needs to stand in as host: team data and every message they're allowed to read. */
+	private JsonObject syncMsg(String viewer) {
 		JsonObject s = Wire.msg("sync");
 		s.add("team", GSON.toJsonTree(data));
 		JsonArray h = new JsonArray();
-		for (JsonObject m : history) h.add(m);
+		for (JsonObject m : history) {
+			String ch = Wire.str(m, "ch", "team");
+			if (ch.equals("team") || ch.equals(viewer) || Wire.str(m, "from", "").equals(viewer)) h.add(m);
+		}
 		s.add("history", h);
 		return s;
 	}
@@ -647,6 +792,7 @@ public final class HostServer {
 				if (p != null && !p.closed) {
 					Member nm = new Member(p.uuid, p.name, Role.MEMBER);
 					data.members.put(p.uuid, nm);
+					fixOrder();
 					dirty = true;
 					admit(p, nm);
 					membersChanged();
@@ -674,6 +820,7 @@ public final class HostServer {
 				if (t == null || t.role == Role.HOST || (t.role == Role.ADMIN && me.role != Role.HOST)) return;
 				data.members.remove(target);
 				data.backups.remove(target);
+				fixOrder();
 				dirty = true;
 				Conn tc = online.remove(target);
 				if (tc != null) {
@@ -702,6 +849,17 @@ public final class HostServer {
 				}
 				membersChanged();
 			}
+			case "order" -> { // only the real host moves people up or down the stand-in order
+				if (me.role != Role.HOST || backupMode) return;
+				int i = data.order.indexOf(target);
+				if (i <= 0) return;
+				int j = "up".equals(Wire.str(m, "dir", "")) ? i - 1 : i + 1;
+				if (j <= 0 || j >= data.order.size()) return;
+				data.order.set(i, data.order.get(j));
+				data.order.set(j, target);
+				dirty = true;
+				membersChanged();
+			}
 			case "rename" -> {
 				String n = Wire.str(m, "name", "").trim();
 				if (!n.isEmpty() && n.length() <= 32) { data.name = n; dirty = true; membersChanged(); }
@@ -718,23 +876,20 @@ public final class HostServer {
 	}
 
 	private void membersChanged() {
+		TeamDirectory.changed();
 		JsonObject u = Wire.msg("members");
 		u.addProperty("team", data.name);
 		u.add("members", membersJson());
 		JsonArray b = new JsonArray();
 		for (String a : data.backups.values()) b.add(a);
 		u.add("backups", b);
-		JsonObject sync = null;
 		for (Conn c : online.values()) {
 			Member m = data.members.get(c.uuid);
 			JsonObject copy = u.deepCopy();
 			copy.addProperty("code", data.code);
 			if (m != null) copy.addProperty("role", m.role.name());
 			c.send(copy);
-			if (m != null && m.role != Role.MEMBER) {
-				if (sync == null) sync = syncMsg();
-				c.send(sync);
-			}
+			if (m != null) c.send(syncMsg(c.uuid));
 		}
 	}
 
@@ -752,6 +907,7 @@ public final class HostServer {
 					mk.addProperty("target", name);
 					mk.addProperty("style", Wire.str(m, "style", "TARGET"));
 					mk.addProperty("by", c.name);
+					mk.addProperty("time", System.currentTimeMillis());
 					keep.add(mk);
 				}
 				while (keep.size() > 200) keep.remove(0);
@@ -785,6 +941,7 @@ public final class HostServer {
 					wp.addProperty("srv", Wire.str(m, "srv", ""));
 					wp.addProperty("color", Wire.num(m, "color", 0x55FFFF));
 					wp.addProperty("by", c.name);
+					wp.addProperty("time", System.currentTimeMillis());
 					keep.add(wp);
 				}
 				while (keep.size() > 200) keep.remove(0);

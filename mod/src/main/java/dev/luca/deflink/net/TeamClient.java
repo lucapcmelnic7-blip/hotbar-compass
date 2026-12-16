@@ -367,6 +367,22 @@ public final class TeamClient {
 		}
 	}
 
+	/** Proves to Mojang that I (this account) am making a request tied to serverId. Returns null if fine. Slow: not on the game thread. */
+	public String proveAccount(String serverId) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		Session session = mc.getSession();
+		UUID uuid = session.getUuidOrNull();
+		if (uuid == null) return "no Minecraft account (offline mode)";
+		try {
+			sessionService().joinServer(uuid, session.getAccessToken(), serverId);
+			return null;
+		} catch (com.mojang.authlib.exceptions.InvalidCredentialsException e) {
+			return "your login expired, restart Minecraft";
+		} catch (Exception e) {
+			return "Mojang didn't answer (" + e.getClass().getSimpleName() + ")";
+		}
+	}
+
 	private synchronized com.mojang.authlib.minecraft.MinecraftSessionService sessionService() {
 		if (sessionService == null) {
 			sessionService = new com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService(java.net.Proxy.NO_PROXY)
@@ -400,17 +416,54 @@ public final class TeamClient {
 			}
 			return;
 		}
-		boolean canBackup = linkMode() || !cfg.publicAddress.isBlank();
-		if (h == null && ts.isAdmin() && cfg.backupHost && canBackup
-				&& failingSince > 0 && now - failingSince > 20_000 && status != Status.ONLINE) {
-			failingSince = 0;
-			String err = HostServer.start(true, ts.myUuid(), ts.myName());
-			if (err == null) {
-				takeoverTime = now;
-				TeamStore.get().notice("The host is offline. You are now the backup host.");
-				reconnect();
+		// Stand-in order: the host's first pick waits 20 s, the next 32 s, and so on, so the highest-ranked
+		// teammate who is online takes over. Before starting we check nobody else already did.
+		boolean link = linkMode();
+		boolean canBackup = link ? ts.myRank() >= 1 && ts.myRank() < 99 : ts.isAdmin() && !cfg.publicAddress.isBlank();
+		long wait = 20_000L + Math.max(0, Math.min(20, ts.myRank() - 1)) * 12_000L;
+		if (h == null && cfg.backupHost && canBackup && !standInCheck
+				&& failingSince > 0 && now - failingSince > wait && status != Status.ONLINE) {
+			standInCheck = true;
+			String code = cfg.inviteCode;
+			Thread t = new Thread(() -> {
+				boolean someone = link && probeStandIn(code);
+				MinecraftClient.getInstance().execute(() -> {
+					standInCheck = false;
+					if (someone) { failingSince = System.currentTimeMillis(); return; } // connect to them instead
+					if (HostServer.running() != null || status == Status.ONLINE) return;
+					failingSince = 0;
+					String err = HostServer.start(true, ts.myUuid(), ts.myName());
+					if (err == null) {
+						takeoverTime = System.currentTimeMillis();
+						TeamStore.get().notice("The host is offline. You keep the team going until they're back.");
+						reconnect();
+					}
+				});
+			}, "Deflink stand-in check");
+			t.setDaemon(true);
+			t.start();
+		}
+	}
+
+	private volatile boolean standInCheck;
+
+	/** Is a teammate already standing in as host? */
+	private static boolean probeStandIn(String code) {
+		for (String broker : Mqtt.brokers()) {
+			Pipe p = null;
+			try {
+				p = Link.connect(code, true, broker);
+				p.timeout(5000);
+				DataOutputStream o = new DataOutputStream(new BufferedOutputStream(p.out()));
+				Wire.write(o, Wire.msg("probe"));
+				JsonObject r = Wire.read(new DataInputStream(new BufferedInputStream(p.in())));
+				if ("here".equals(Wire.str(r, "t", ""))) return true;
+			} catch (Exception ignored) {
+			} finally {
+				if (p != null) p.close();
 			}
 		}
+		return false;
 	}
 
 	/** Is the real host answering on the team code? */

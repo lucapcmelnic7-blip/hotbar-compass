@@ -156,6 +156,8 @@ public class DeflinkClient implements ClientModInitializer {
 		Safe.run("kill fx", () -> { dev.luca.deflink.cosmetics.KillEffects.tick(mc); dev.luca.deflink.cosmetics.KillEffects.tickRuns(mc); dev.luca.deflink.team.Streaks.tick(mc); });
 		Safe.run("emote fx", () -> dev.luca.deflink.cosmetics.EmoteFx.tick(mc));
 		Safe.run("browser", () -> dev.luca.deflink.browser.BrowserHud.tick(mc));
+		Safe.run("team list", dev.luca.deflink.net.TeamDirectory::tick);
+		if (mc.world != null && mc.world.getTime() % 1200 == 0) Safe.run("keys", dev.luca.deflink.net.Ident::savePins);
 		Safe.run("keys", () -> keys(mc));
 	}
 

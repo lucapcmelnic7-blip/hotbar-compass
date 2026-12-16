@@ -30,7 +30,7 @@ public final class CosmeticNet {
 	}
 
 	static final String P = "dfl1c/";
-	public static final int MAX_PROFILE = 4096, MAX_IMAGE = 300_000;
+	public static final int MAX_PROFILE = 6144, MAX_IMAGE = 300_000;
 
 	private static final Map<String, Mqtt> conns = new ConcurrentHashMap<>();
 	private static final Set<String> topics = ConcurrentHashMap.newKeySet();
@@ -101,16 +101,20 @@ public final class CosmeticNet {
 			switch (kind) {
 				case "p/" -> {
 					if (payload.length == 0 || payload.length > MAX_PROFILE || !key.matches("[0-9a-f]{32}")) return;
-					l.profile(key, JsonParser.parseString(new String(payload, StandardCharsets.UTF_8)).getAsJsonObject());
+					// signed by the player's own key, so nobody can dress someone else up
+					String d = Ident.open(key, payload);
+					if (d != null) l.profile(key, JsonParser.parseString(d).getAsJsonObject());
 				}
 				case "i/" -> {
 					if (payload.length == 0 || payload.length > MAX_IMAGE || !key.matches("[0-9a-f]{24}")) return;
 					l.image(key, payload);
 				}
 				case "e/" -> {
-					if (payload.length > 512 || !key.matches("[0-9a-f]{32}")) return;
-					l.emote(key, JsonParser.parseString(new String(payload, StandardCharsets.UTF_8)).getAsJsonObject());
+					if (payload.length > 1024 || !key.matches("[0-9a-f]{32}")) return;
+					String d = Ident.open(key, payload);
+					if (d != null) l.emote(key, JsonParser.parseString(d).getAsJsonObject());
 				}
+				case "t/", "r/", "a/" -> TeamDirectory.received(kind, key, payload);
 				default -> {}
 			}
 		} catch (Exception ignored) {
@@ -120,7 +124,7 @@ public final class CosmeticNet {
 	/** Publish my cosmetics (kept by the brokers). */
 	public static void setMine(String uuid, JsonObject profile) {
 		myTopic = P + "p/" + id(uuid);
-		myProfile = profile.toString().getBytes(StandardCharsets.UTF_8);
+		myProfile = Ident.seal(profile.toString());
 		for (Mqtt m : conns.values()) {
 			try { m.publish(myTopic, myProfile, true); } catch (Exception ignored) {}
 		}
@@ -137,7 +141,7 @@ public final class CosmeticNet {
 	}
 
 	public static void emote(String uuid, JsonObject e) {
-		byte[] d = e.toString().getBytes(StandardCharsets.UTF_8);
+		byte[] d = Ident.seal(e.toString());
 		for (Mqtt m : conns.values()) {
 			try { m.publish(P + "e/" + id(uuid), d, false); } catch (Exception ignored) {}
 		}
@@ -151,7 +155,7 @@ public final class CosmeticNet {
 			want.add(P + "p/" + i);
 			want.add(P + "e/" + i);
 		}
-		for (String t : topics) if (t.startsWith(P + "i/")) want.add(t);
+		for (String t : topics) if (t.startsWith(P + "i/") || t.startsWith(P + "t/") || t.startsWith(P + "r/") || t.startsWith(P + "a/")) want.add(t);
 		for (String t : want) if (topics.add(t)) sub(t, true);
 		for (String t : new java.util.ArrayList<>(topics)) if (!want.contains(t)) { topics.remove(t); sub(t, false); }
 	}
@@ -165,6 +169,19 @@ public final class CosmeticNet {
 	public static void gotImage(String hash) {
 		String t = P + "i/" + hash;
 		if (topics.remove(t)) sub(t, false);
+	}
+
+	// ---- used by the team list
+
+	static void publish(String topic, byte[] data, boolean retain) {
+		for (Mqtt m : conns.values()) {
+			try { m.publish(topic, data, retain); } catch (Exception ignored) {}
+		}
+	}
+
+	/** Keep listening on a topic (also after reconnects). */
+	static void listen(String topic, boolean on) {
+		if (on ? topics.add(topic) : topics.remove(topic)) sub(topic, on);
 	}
 
 	private static void sub(String t, boolean on) {

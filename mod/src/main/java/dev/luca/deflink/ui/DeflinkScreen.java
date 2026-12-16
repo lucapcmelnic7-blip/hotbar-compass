@@ -1283,6 +1283,7 @@ public class DeflinkScreen extends Screen {
 			}
 			int y2 = y + 58;
 			button(x, y2, 140, "Create a team", this::createTeam);
+			button(x + 144, y2, 140, "Find a team…", () -> client.setScreen(new TeamListScreen(this)));
 			button(x, py + ph - 24, 110, "Fix-it", () -> client.setScreen(new FixItScreen(this)));
 			button(x + w - 150, py + ph - 24, 150, "Advanced (playit.gg)", () -> { advanced = true; reopen(); });
 			return;
@@ -1318,6 +1319,7 @@ public class DeflinkScreen extends Screen {
 			button(x + w - 70, y - 2, 70, "Cancel", this::leaveTeam);
 		}
 		button(x + w - 144, y - 2, 70, "Fix-it", () -> client.setScreen(new FixItScreen(this)));
+		button(x + w - 218, y - 2, 70, "Team list", () -> client.setScreen(new TeamListScreen(this)));
 		y += 34;
 		button(x + w - 70, y - 2, 70, "Copy invite", () -> {
 			client.keyboard.setClipboard(TeamActions.invite(TeamActions.currentCode()));
@@ -1331,10 +1333,18 @@ public class DeflinkScreen extends Screen {
 					Text.literal("Teammates online now are moved over automatically. Anyone offline (or removed) needs the new code."))));
 		}
 		y += 28;
+		if (!ts.isAdmin() && TeamClient.get().isOnline()) {
+			toggle(x, y - 1, 200, "Stand in for the host", () -> c.backupHost, v -> { c.backupHost = v; Config.save(); });
+			y += 26;
+		}
 		if (ts.isAdmin() && TeamClient.get().isOnline()) {
 			nameField = field(x, y, 140, ts.teamName, "Team name");
 			button(x + 144, y - 1, 56, "Rename", () -> ts.admin("rename", null, "name", nameField.getText()));
-			if (!ts.isHost()) toggle(x + 206, y - 1, w - 206, "Stand in when host is off", () -> c.backupHost, v -> {
+			if (ts.isHost() && hosting && !ts.hostIsBackup) {
+				toggle(x + 206, y - 1, 120, "List my team", () -> c.teamListed, v -> { c.teamListed = v; dev.luca.deflink.net.TeamDirectory.changed(); });
+				toggle(x + 330, y - 1, w - 330, "Show server", () -> c.listShowServer, v -> { c.listShowServer = v; dev.luca.deflink.net.TeamDirectory.changed(); });
+			}
+			if (!ts.isHost()) toggle(x + 206, y - 1, w - 206, "Stand in for the host", () -> c.backupHost, v -> {
 				c.backupHost = v;
 				Config.save();
 				if (!c.publicAddress.isBlank()) ts.admin("backup", null, "address", v ? c.publicAddress : "");
@@ -1351,8 +1361,13 @@ public class DeflinkScreen extends Screen {
 		hostMembersTop = y + 14;
 		int my = hostMembersTop;
 		if (ts.isAdmin() && TeamClient.get().isOnline()) {
-			for (TeamStore.Member m : ts.members.values()) {
+			for (TeamStore.Member m : ts.byRank()) {
 				if (my > py + ph - 24) break;
+				// the host sets who stands in first (moves people up or down the order)
+				if (ts.isHost() && !ts.hostIsBackup && m.rank > 0) {
+					if (m.rank > 1) addDrawableChild(DButton.make(Text.literal("▲"), b -> ts.admin("order", m.uuid, "dir", "up")).dimensions(x + w - 214, my, 20, 18).build());
+					if (m.rank < ts.members.size() - 1) addDrawableChild(DButton.make(Text.literal("▼"), b -> ts.admin("order", m.uuid, "dir", "down")).dimensions(x + w - 192, my, 20, 18).build());
+				}
 				if (!m.role.equals("HOST") && !m.uuid.equals(ts.myUuid())) {
 					if (ts.isHost()) button(x + w - 170, my, 100, "Role: " + cap(m.role), () -> ts.admin("role", m.uuid, "role", m.role.equals("ADMIN") ? "MEMBER" : "ADMIN"));
 					if (ts.isHost() || m.role.equals("MEMBER")) button(x + w - 66, my, 66, "Remove", () -> ts.admin("remove", m.uuid, null, null));
@@ -1479,11 +1494,14 @@ public class DeflinkScreen extends Screen {
 		if (!ts.members.isEmpty()) {
 			ctx.drawText(textRenderer, "Members", x, hostMembersTop - 11, TXT, true);
 			int my = hostMembersTop;
-			for (TeamStore.Member m : ts.members.values()) {
+			ctx.drawText(textRenderer, textRenderer.trimToWidth("Stand-in order: if the host is away, the highest one online keeps the team going", pw - 90), x + 60, hostMembersTop - 11, DIM, false);
+			for (TeamStore.Member m : ts.byRank()) {
 				if (my > py + ph - 24) break;
-				TeamHud.head(ctx, m.uuid, x, my + 2, 12);
-				ctx.drawText(textRenderer, m.name, x + 16, my + 4, m.online ? TXT : MUT, false);
-				ctx.fill(x + 100, my + 6, x + 104, my + 10, m.online ? 0xFF55FF55 : 0xFF5A5A60);
+				String rk = m.rank == 0 ? "★" : "#" + m.rank;
+				ctx.drawText(textRenderer, rk, x, my + 4, m.rank == 0 ? ACC : MUT, false);
+				TeamHud.head(ctx, m.uuid, x + 18, my + 2, 12);
+				ctx.drawText(textRenderer, m.name, x + 34, my + 4, m.online ? TXT : MUT, false);
+				ctx.fill(x + 118, my + 6, x + 122, my + 10, m.online ? 0xFF55FF55 : 0xFF5A5A60);
 				if (m.role.equals("HOST") || m.uuid.equals(ts.myUuid()) || !ts.isAdmin()) ctx.drawText(textRenderer, cap(m.role), px + pw - 80, my + 4, ACC, false);
 				my += 20;
 			}
