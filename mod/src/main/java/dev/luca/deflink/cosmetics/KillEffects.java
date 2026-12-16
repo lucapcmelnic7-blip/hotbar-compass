@@ -271,7 +271,7 @@ public final class KillEffects {
 				sound(mc, at, "item.elytra.flying", 0.7f, 1.4f);
 			}
 			case "totem" -> {
-				// instant pop: the totem bursts out of the body, light rays, rings, particles everywhere
+				// instant pop: light rays, rings and totem particles burst out of the body (no totem item)
 				Juice.flash(at, 0xFFE070, 350, 0.9f);
 				FxRender.add(FxRender.Kind.GLOW, at.add(0, 1.4, 0), 500, 0xFFF0A0, 5f);
 				FxRender.add(FxRender.Kind.RING, at, 700, 0xFFD040, 4.5f);
@@ -644,16 +644,7 @@ public final class KillEffects {
 						Juice.rays(m, Juice.rayBuffer(vcp), 14, 1.5f + 3.5f * (1 - (1 - k) * (1 - k)), 0.28f, 0xFFE070, 0.85f * (1 - k), ms / 700f, r.seed);
 						m.pop();
 					}
-					if (ms < 1100) {
-						// pops to full size at once (overshooting), tumbling like the real totem animation, then flies up spinning
-						Vec3d p = totemPos(r, ms).subtract(at);
-						float size = 1.7f * Juice.pop(Math.min(1f, ms / 260f)) * (ms > 900 ? 1 - (ms - 900) / 200f : 1);
-						m.translate(p.x, p.y, p.z);
-						float spin = (float) (ms < 260 ? ms / 260.0 * Math.PI * 4 : Math.PI * 4 + (ms - 260) / 1000.0 * Math.PI * 6);
-						m.multiply(new org.joml.Quaternionf().rotationY(spin));
-						m.multiply(new org.joml.Quaternionf().rotationX((float) Math.sin(ms / 120.0) * 0.35f * Math.max(0, 1 - ms / 700f)));
-						itemSprite(m, vcp.getBuffer(net.minecraft.client.render.RenderLayers.entityCutoutNoCull(TOTEM)), size, full, overlay);
-					}
+					// (no flying totem item: just the light, rings, particles and sound)
 				}
 				case "rainbow" -> {
 					m.pop();

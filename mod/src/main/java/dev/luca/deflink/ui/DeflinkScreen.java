@@ -890,16 +890,20 @@ public class DeflinkScreen extends Screen {
 				reopen();
 			});
 			y += 23;
+			// invites and teammates two to a row, so they all fit on small screens
+			List<Object[]> chessBtns = new ArrayList<>();
 			for (var e : new ArrayList<>(Chess.invites.entrySet())) {
-				if (y > py + ph - 30) break;
 				String u = e.getKey();
-				button(sx, y, sw, "Accept " + ts().nameOf(u) + " (" + e.getValue() + " min)", () -> { Chess.accept(u); reopen(); });
-				y += 22;
+				chessBtns.add(new Object[]{"Accept " + ts().nameOf(u) + " (" + e.getValue() + "m)", (Runnable) () -> { Chess.accept(u); reopen(); }});
 			}
-			for (TeamStore.Member m : mates()) {
-				if (!m.online || y > py + ph - 30) continue;
-				button(sx, y, sw, "Invite " + m.name + " (" + cfg().chessMinutes + " min)", () -> Chess.invite(m.uuid, cfg().chessMinutes));
-				y += 22;
+			for (TeamStore.Member m : mates())
+				if (m.online) chessBtns.add(new Object[]{"Invite " + m.name, (Runnable) () -> Chess.invite(m.uuid, cfg().chessMinutes)});
+			for (int i = 0; i < chessBtns.size(); i++) {
+				int col = i % 2;
+				if (col == 0 && i > 0) y += 22;
+				if (y > py + ph - 26) break;
+				Object[] b = chessBtns.get(i);
+				button(sx + col * (bw2 + 2), y, bw2, textRenderer.trimToWidth((String) b[0], bw2 - 8), (Runnable) b[1]);
 			}
 		}
 		for (int r = 0; r < 8; r++) {
@@ -1751,7 +1755,9 @@ public class DeflinkScreen extends Screen {
 		}
 		settingsIntroY = top + row * 21 + 6;
 		Config c = cfg();
-		int x = px + 112, w = pw - 120, h2 = (w - 4) / 2, x2 = x + h2 + 4, y = top;
+		if (scrollPage != page) { scrollPage = page; settingsScroll = 0; }
+		int firstKid = children().size();
+		int x = px + 112, w = pw - 120, h2 = (w - 4) / 2, x2 = x + h2 + 4, y = top - settingsScroll;
 		switch (page) {
 			case FRAMES -> {
 				toggle(x, y, h2, "Team frames", () -> c.framesEnabled, v -> c.framesEnabled = v);
@@ -1955,7 +1961,24 @@ public class DeflinkScreen extends Screen {
 				}
 			}
 		}
+		// small screens: what doesn't fit scrolls with the mouse wheel instead of spilling over other things
+		int limit = py + ph - 4, maxBottom = 0;
+		List<net.minecraft.client.gui.Element> kids = new ArrayList<>(children());
+		for (int i = firstKid; i < kids.size(); i++) {
+			if (!(kids.get(i) instanceof net.minecraft.client.gui.widget.ClickableWidget cw)) continue;
+			maxBottom = Math.max(maxBottom, cw.getY() + cw.getHeight() + settingsScroll);
+			if (cw.getY() < top || cw.getY() + cw.getHeight() > limit) { cw.visible = false; cw.active = false; }
+		}
+		settingsMaxScroll = Math.max(0, maxBottom - limit);
+		if (settingsScroll > settingsMaxScroll) { settingsScroll = settingsMaxScroll; reopenSoon = true; }
+		settingsArea = new int[]{x, top, w, limit - top};
 	}
+
+	private static int settingsScroll = 0;
+	private static Page scrollPage = null;
+	private int settingsMaxScroll = 0;
+	private int[] settingsArea;
+	private boolean reopenSoon;
 
 	private int shieldSwatchY;
 	private static net.minecraft.client.option.KeyBinding rebinding;
@@ -2003,6 +2026,15 @@ public class DeflinkScreen extends Screen {
 	private void renderSettings(DrawContext ctx) {
 		Config c = cfg();
 		int x = px + 112, top = py + 32;
+		if (reopenSoon) { reopenSoon = false; client.execute(this::reopen); }
+		if (settingsMaxScroll > 0 && settingsArea != null) {
+			// a thin scroll bar at the right edge of the settings
+			int bx = settingsArea[0] + settingsArea[2] + 2, by = settingsArea[1], bh = settingsArea[3];
+			int knob = Math.max(12, bh * bh / (bh + settingsMaxScroll));
+			int ky = by + (bh - knob) * settingsScroll / settingsMaxScroll;
+			ctx.fill(bx, by, bx + 2, by + bh, 0x30FFFFFF);
+			ctx.fill(bx, ky, bx + 2, ky + knob, 0xC0E89868);
+		}
 		{
 			// a short intro for the page, under the page list
 			int iy = settingsIntroY;
@@ -2682,6 +2714,12 @@ public class DeflinkScreen extends Screen {
 			return true;
 		}
 		if (tab == Tab.BROWSER && browserScroll(mouseX, mouseY, v)) return true;
+		if ((tab == Tab.SETTINGS || tab == Tab.LOOKS) && settingsMaxScroll > 0 && settingsArea != null && mouseX >= settingsArea[0] - 4) {
+			int before = settingsScroll;
+			settingsScroll = Math.max(0, Math.min(settingsMaxScroll, settingsScroll - (int) (v * 21)));
+			if (settingsScroll != before) reopen();
+			return true;
+		}
 		if (tab == Tab.CHATS) {
 			int max = Math.max(0, chatContent - chatView);
 			chatScroll = Math.max(0, Math.min(max, chatScroll + (int) (v * 20)));
