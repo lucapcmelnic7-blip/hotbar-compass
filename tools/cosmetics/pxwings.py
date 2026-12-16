@@ -336,3 +336,69 @@ DARK = {'O': '#0c0a10', 'W': '#ffffff', 'L': '#d8d0e6', 'M': '#b0a4c4', 'D': '#7
 ALL[0] = lambda: sprite_wing('angel_wings', ['#fbf8f0', '#ffe9a0'], ANGEL)
 ALL[4] = lambda: sprite_wing('phoenix_wings', ['#ff6a1a', '#ffe060'], ANGEL, glow_tips=True)
 ALL[8] = lambda: sprite_wing('shadow_wings', ['#3a2c48', '#b060ff'], DARK, glow_tips=True)
+
+
+# ---------------------------------------------------------------------------------------------
+# Essential-style v2: big wings that sweep up and out, built from separate chunky voxel feathers
+# with noisy pixel shading (each feather is a thin box, not a flat picture).
+
+def feather_px(dark=False, tipglow=False):
+    """Noisy greys for a feather: lighter near the root, darker at the edges and the tip."""
+    def p(w, h, seed):
+        rnd = np.random.RandomState(seed)
+        o = np.zeros((h, w, 4), np.float32)
+        for y in range(h):
+            for x in range(w):
+                t = x / max(1, w - 1)  # along the feather (root -> tip)
+                v = 1.0 - 0.18 * t + rnd.uniform(-0.09, 0.05)
+                if y == 0 or y == h - 1:
+                    v -= 0.16
+                if t > 0.85:
+                    v -= 0.1
+                if tipglow:
+                    v = 1.0 if t > 0.72 else 0.0
+                o[y, x, :3] = max(0.0, min(1.0, v))
+                o[y, x, 3] = 1.0 if (not tipglow or t > 0.72) else 0.0
+        return o
+    return p
+
+
+def flat_feather(part, a, d, length, width, thick, paint, tint=1, glow=False, key=None):
+    """A thin box from point a, pointing along unit vector d (in the part's x/y plane)."""
+    ang = math.degrees(math.atan2(d[1], d[0]))
+    q = part.part('', tuple(a), (0, 0, ang))
+    q.box((0, -width / 2, -thick / 2), (length, width / 2, thick / 2), paint, tint=tint, glow=glow, key=key)
+    return q
+
+
+def voxel_wing(name, tints, glow_tips=False, dark=False):
+    m = model(name, 'body', tints=tints)
+    fp = feather_px(dark)
+    gp = feather_px(tipglow=True) if glow_tips else None
+    for side in (-1, 1):
+        sh, el, sa, ea = frames(m, side)
+        flat_feather(sh, (0, 0, 0), (side, 0, 0), ARM1, 1.4, 1.2, fp, key='arm1')
+        flat_feather(el, (0, 0, 0), (side, 0, 0), ARM2, 1.2, 1.0, fp, key='arm2')
+        # (segment, segment length, frame angle, feathers, start angle, end angle, short, long)
+        # angle 0 = straight down, 90 = straight out, 150 = up and out
+        rows = ((sh, ARM1, sa, 7, 8, 55, 8, 11), (el, ARM2, ea, 10, 60, 150, 12, 19))
+        k = 0
+        for part, along, fa, n, a0, a1, L0, L1 in rows:
+            for i in range(n):
+                t = i / (n - 1)
+                th = math.radians(a0 + (a1 - a0) * t)
+                d = rz(-fa, np.array([side * math.sin(th), math.cos(th), 0]))
+                L = L0 + (L1 - L0) * math.sin(t * math.pi * 0.5)
+                base = np.array([side * along * (0.08 + 0.9 * t), 0.2, 0.15 + 0.06 * (k % 2)])
+                flat_feather(part, base, d, L, 2.6, 0.5, fp, key=('f', k % 3))
+                if gp is not None:
+                    flat_feather(part, base + np.array([0, 0, 0.02]), d, L * 1.002, 2.65, 0.55, gp, tint=2, glow=True, key=('g', k % 3))
+                # short covert on top, the same way
+                flat_feather(part, base + np.array([0, -0.2, -0.35]), d, L * 0.5, 2.8, 0.6, fp, key=('c', k % 3))
+                k += 1
+    return m
+
+
+ALL[0] = lambda: voxel_wing('angel_wings', ['#f4f4f6', '#ffe9a0'])
+ALL[4] = lambda: voxel_wing('phoenix_wings', ['#ff6a1a', '#ffe060'], glow_tips=True)
+ALL[8] = lambda: voxel_wing('shadow_wings', ['#3a2c48', '#b060ff'], glow_tips=True)
