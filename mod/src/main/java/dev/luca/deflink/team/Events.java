@@ -188,7 +188,8 @@ public final class Events {
 		if (mc.player == null || mc.world == null || s.isRelative()) return;
 		Vec3d at = new Vec3d(s.getX(), s.getY(), s.getZ());
 		if (mc.player.getEntityPos().squaredDistanceTo(at) < 4) {
-			if (debounce("self")) stat("pops");
+			// the sound only plays for a real pop (not for dropping or moving a totem)
+			if (debounce("self")) { lastSelfPop = System.currentTimeMillis(); stat("pops"); }
 			return;
 		}
 		PlayerEntity near = null;
@@ -207,6 +208,9 @@ public final class Events {
 			TeamStore.get().sendEvent("pop", d);
 		}
 	}
+
+	/** When my own totem last popped (sent to teammates so their alert only plays for real pops). */
+	public static volatile long lastSelfPop = 0;
 
 	private static boolean debounce(String key) {
 		long now = System.currentTimeMillis();

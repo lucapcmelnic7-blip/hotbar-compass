@@ -148,6 +148,7 @@ public final class StateSender {
 		if (server) s.addProperty("srv", currentServer(mc));
 		else hidden.add("server");
 		s.add("hidden", hidden);
+		s.addProperty("popAt", Events.lastSelfPop);
 		// tells teammates they can open my screen any time (Settings > Privacy)
 		if (dev.luca.deflink.config.Config.get().shareScreenNoAsk || dev.luca.deflink.config.Config.get().controlNoAsk) s.addProperty("watch", true);
 		return s;

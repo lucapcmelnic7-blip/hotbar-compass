@@ -29,6 +29,8 @@ public final class MateState {
 	public ItemStack offhand = ItemStack.EMPTY;
 	public ItemStack hand = ItemStack.EMPTY;
 	public int selected = -1;
+	/** Their last real totem pop (their clock), -1 = their Deflink doesn't say. */
+	public long popAt = -1;
 	public List<ItemStack> hotbar; // 9 slots, null if hidden
 	public final List<Effect> effects = new ArrayList<>();
 	public int totems = -1, carts = -1, pearls = -1, gapples = -1, crystals = -1;
@@ -91,6 +93,7 @@ public final class MateState {
 		} else {
 			totems = carts = pearls = gapples = crystals = -1;
 		}
+		popAt = m.has("popAt") ? Wire.lng(m, "popAt", -1) : -1;
 		hand = m.has("hand") ? stack(m.get("hand")) : ItemStack.EMPTY;
 		selected = m.has("sel") ? Math.max(-1, Math.min(8, Wire.num(m, "sel", -1))) : -1;
 		if (m.has("bar")) {
