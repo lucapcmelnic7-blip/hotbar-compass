@@ -27,9 +27,11 @@ public class TeamListScreen extends PanelScreen {
 		TeamDirectory.browse(true);
 		boolean onServer = !TeamDirectory.serverHash().isEmpty();
 		if (!onServer) sameServer = false;
-		var a = addDrawableChild(DButton.make(Text.literal("This server"), b -> { sameServer = true; scroll = 0; clearAndInit(); })
-				.dimensions(px + 10, py + 34, 90, 18).build());
-		a.active = !sameServer && onServer;
+		if (onServer) {
+			var a = addDrawableChild(DButton.make(Text.literal("This server"), b -> { sameServer = true; scroll = 0; clearAndInit(); })
+					.dimensions(px + 10, py + 34, 90, 18).build());
+			a.active = !sameServer;
+		}
 		var b2 = addDrawableChild(DButton.make(Text.literal("Everywhere"), b -> { sameServer = false; scroll = 0; clearAndInit(); })
 				.dimensions(px + 102, py + 34, 90, 18).build());
 		b2.active = sameServer;

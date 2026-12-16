@@ -157,7 +157,7 @@ final class CosmeticParticles {
 				case "fairy" -> SoftFx.add(SoftFx.STAR, b.x, b.y, b.z).vel(rnd(0.01), -0.005, rnd(0.01)).size(0.1f, 0.0f).life(1.2f).col(R.nextBoolean() ? 0xFF9AE0 : 0x9AF0FF).tw(0.7f).spin(0.1f);
 				case "mech" -> { if (R.nextInt(3) == 0) { SoftFx.P s = SoftFx.add(SoftFx.STREAK, b.x, b.y, b.z).vel(rnd(0.15), 0.05, rnd(0.15)).grav(0.015f).size(0.03f, 0.01f).life(0.5f).col(0x9AD8FF); s.bounce = true; } }
 				case "crystal" -> SoftFx.add(SoftFx.STAR, b.x, b.y, b.z).vel(0, 0.004, 0).size(0.11f, 0.0f).life(1.0f).col(0xB0F4FF).tw(0.8f).spin(0.05f);
-				case "shadow" -> SoftFx.add(SoftFx.SMOKE, b.x, b.y, b.z).vel(rnd(0.01), 0.01, rnd(0.01)).size(0.12f, 0.35f).life(1.2f).col(0x7A3AFF).a(0.5f).spin(0.03f);
+				case "shadow" -> SoftFx.add(SoftFx.DOT, b.x, b.y, b.z).vel(rnd(0.01), 0.012, rnd(0.01)).size(0.08f, 0.02f).life(1.0f).col(0xA060FF);
 				case "ender" -> {
 					Vec3d c = back(p, 0, 1.3, 0.4);
 					SoftFx.add(SoftFx.DOT, b.x, b.y, b.z).vel((c.x - b.x) * 0.04, (c.y - b.y) * 0.04, (c.z - b.z) * 0.04).size(0.07f, 0.02f).life(1.0f).col(0xD060FF);
