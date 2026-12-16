@@ -67,12 +67,12 @@ final class Ribbons {
 				float ax = (float) (a.pos.x - cam.x), ay = (float) (a.pos.y - cam.y) + ha, az = (float) (a.pos.z - cam.z);
 				float bx = (float) (b.pos.x - cam.x), by = (float) (b.pos.y - cam.y) + hb, bz = (float) (b.pos.z - cam.z);
 				float[] sa = side[i], sb = side[i + 1];
-				float[][] q = {{ax - sa[0] * wa, ay - sa[1] * wa, az - sa[2] * wa}, {bx - sb[0] * wb, by - sb[1] * wb, bz - sb[2] * wb},
+				float[][] qd = {{ax - sa[0] * wa, ay - sa[1] * wa, az - sa[2] * wa}, {bx - sb[0] * wb, by - sb[1] * wb, bz - sb[2] * wb},
 						{bx + sb[0] * wb, by + sb[1] * wb, bz + sb[2] * wb}, {ax + sa[0] * wa, ay + sa[1] * wa, az + sa[2] * wa}};
 				float[] us = {ua, ub, ub, ua}, vs = {1f, 1f, 0.75f, 0.75f};
 				int[] cs = {ca, cb, cb, ca};
-				for (int k = 0; k < 4; k++) SoftFx.vert(vc, e, q[k][0], q[k][1], q[k][2], us[k], vs[k], cs[k], light);
-				for (int k = 3; k >= 0; k--) SoftFx.vert(vc, e, q[k][0], q[k][1], q[k][2], us[k], vs[k], cs[k], light);
+				for (int k = 0; k < 4; k++) SoftFx.vert(vc, e, qd[k][0], qd[k][1], qd[k][2], us[k], vs[k], cs[k], light);
+				for (int k = 3; k >= 0; k--) SoftFx.vert(vc, e, qd[k][0], qd[k][1], qd[k][2], us[k], vs[k], cs[k], light);
 			}
 		}
 	}
