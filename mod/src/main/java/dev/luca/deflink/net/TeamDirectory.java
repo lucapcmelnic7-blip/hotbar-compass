@@ -246,7 +246,10 @@ public final class TeamDirectory {
 	private static void onLink(String linkId, byte[] payload) {
 		if (OPENING.remove(linkId) == null || payload.length == 0 || payload.length > 4096) return;
 		String d = Ident.open("l" + linkId, payload);
-		if (d == null) return;
+		if (d == null) {
+			MinecraftClient.getInstance().execute(() -> TeamStore.get().notice("That invite link couldn't be checked. Ask for a new one."));
+			return;
+		}
 		JsonObject o = JsonParser.parseString(d).getAsJsonObject();
 		Listing l = new Listing();
 		l.id = Wire.str(o, "team", "");

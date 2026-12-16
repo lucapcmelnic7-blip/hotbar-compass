@@ -42,6 +42,7 @@ public final class ScreenShare {
 	/** Teammates watching me -> last "alive" time. */
 	public static final Map<String, Long> watchers = new ConcurrentHashMap<>();
 	private static volatile boolean encoding;
+	private static volatile long encodingSince;
 	private static long lastFrame;
 	private static int frameNo;
 	private static volatile int targetLines = 720;
@@ -205,6 +206,8 @@ public final class ScreenShare {
 			pending = null;
 			upload(img);
 		}
+		// a frame that never came back (screenshot failed) must not stop sharing for good
+		if (encoding && now - encodingSince > 3000) encoding = false;
 		if (watchers.isEmpty() || encoding) return;
 		int fps = 1, res = 240, jq = 30;
 		for (String u : watchers.keySet()) {
@@ -222,6 +225,7 @@ public final class ScreenShare {
 		targetLines = res;
 		jpegQuality = jq / 100f;
 		encoding = true;
+		encodingSince = now;
 		myScreenOpen = mc.currentScreen != null;
 		try {
 			ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(), image -> {

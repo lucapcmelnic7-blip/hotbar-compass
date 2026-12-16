@@ -41,7 +41,7 @@ public final class SkinHeads {
 
 	/** 64 ARGB colours, row by row. Never null: a placeholder face until the real one loads. */
 	public static int[] face(String uuid) {
-		int[] f = FACES.get(uuid);
+		int[] f = uuid == null ? null : FACES.get(uuid);
 		if (f != null) return f;
 		if (uuid != null && uuid.length() == 32 && LOADING.putIfAbsent(uuid, true) == null) {
 			POOL.execute(() -> load(uuid));

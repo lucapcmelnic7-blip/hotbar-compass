@@ -418,6 +418,8 @@ public final class Chess {
 			Thread t = new Thread(() -> {
 				int mv = -1;
 				try { mv = think(copy, elo); } catch (Throwable ignored) {}
+				// never leave the game stuck: if the bot failed, it plays any legal move
+				if (mv < 0) { try { var l = legal(copy); if (!l.isEmpty()) mv = l.get(0); } catch (Throwable ignored) {} }
 				botResult = mv;
 				botThinking = false;
 			}, "Deflink chess bot");
