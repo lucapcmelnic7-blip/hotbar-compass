@@ -63,6 +63,7 @@ public class DeflinkClient implements ClientModInitializer {
 
 		CompassHud compass = new CompassHud();
 		// every part is wrapped so a Deflink bug can never crash the game
+		HudElementRegistry.addLast(Identifier.of(MOD_ID, "browser"), (ctx, tc) -> Safe.run("browser window", () -> dev.luca.deflink.browser.BrowserHud.renderHud(ctx)));
 		HudElementRegistry.addLast(Identifier.of(MOD_ID, "streaks"), (ctx, tc) -> Safe.run("streaks", () -> dev.luca.deflink.team.Streaks.render(ctx)));
 		HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR, Identifier.of(MOD_ID, "compass"),
 				(ctx, tc) -> Safe.run("compass", () -> compass.render(ctx, tc)));
@@ -77,6 +78,7 @@ public class DeflinkClient implements ClientModInitializer {
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("marks", () -> MarkRenderer.render(ctx)));
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("world effects", () -> WorldFx.render(ctx)));
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("cosmetic fx", () -> dev.luca.deflink.cosmetics.FxRender.render(ctx)));
+		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("browser screen", () -> dev.luca.deflink.browser.BrowserHud.renderWorld(ctx)));
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> MarkCommands.register(dispatcher));
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> JoinLinks.register(dispatcher));
@@ -153,6 +155,7 @@ public class DeflinkClient implements ClientModInitializer {
 		Safe.run("cosmetics", () -> dev.luca.deflink.cosmetics.Cosmetics.tick(mc));
 		Safe.run("kill fx", () -> { dev.luca.deflink.cosmetics.KillEffects.tick(mc); dev.luca.deflink.cosmetics.KillEffects.tickRuns(mc); dev.luca.deflink.team.Streaks.tick(mc); });
 		Safe.run("emote fx", () -> dev.luca.deflink.cosmetics.EmoteFx.tick(mc));
+		Safe.run("browser", () -> dev.luca.deflink.browser.BrowserHud.tick(mc));
 		Safe.run("keys", () -> keys(mc));
 	}
 

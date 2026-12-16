@@ -147,6 +147,21 @@ public class Config {
 	public Map<String, String> cosmetics = new java.util.LinkedHashMap<>();
 	/** My own cape picture (hash), frames and ms per frame (GIFs). */
 	public String capeHash = "";
+
+	// ---- in-game browser (needs MCEF Modern)
+	public String browserUrl = "https://www.youtube.com";
+	public String browserHome = "https://www.google.com";
+	public List<String> browserBookmarks = new ArrayList<>(List.of("https://www.youtube.com", "https://www.twitch.tv", "https://minecraft.wiki", "https://www.google.com"));
+	/** Browser window on the HUD: centre (fraction of the screen), width (fraction), rotation (degrees), opacity. */
+	public boolean browserHud = false;
+	public float bhX = 0.82f, bhY = 0.22f, bhW = 0.28f, bhRot = 0f, bhAlpha = 1f;
+	/** Video only: the biggest video on the page fills the window (picture-in-picture). */
+	public boolean browserVideoOnly = false;
+	/** Screen in the world: 0 off, 1 floats in front of you, 2 pinned at a spot. */
+	public int browser3d = 0;
+	public double b3x, b3y, b3z;
+	public float b3yaw, b3size = 3.2f;
+	public String b3dim = "";
 	public int capeFrames = 1, capeMs = 100;
 	public long cosmeticsTime = 0;
 	/** See other players' cosmetics; only teammates'; players whose cosmetics I hid. */
@@ -297,6 +312,18 @@ public class Config {
 		capeFrames = Math.max(1, Math.min(32, capeFrames));
 		capeMs = Math.max(30, Math.min(1000, capeMs));
 		if (hideCosmeticsOf == null) hideCosmeticsOf = new ArrayList<>();
+		if (browserUrl == null || browserUrl.isBlank()) browserUrl = d.browserUrl;
+		if (browserHome == null || browserHome.isBlank()) browserHome = d.browserHome;
+		if (browserBookmarks == null) browserBookmarks = d.browserBookmarks;
+		browserBookmarks.removeIf(b -> b == null || b.isBlank());
+		bhX = clamp(bhX, 0f, 1f);
+		bhY = clamp(bhY, 0f, 1f);
+		bhW = clamp(bhW, 0.08f, 1f);
+		bhAlpha = clamp(bhAlpha, 0.15f, 1f);
+		if (bhRot < -180 || bhRot > 180 || Float.isNaN(bhRot)) bhRot = 0;
+		browser3d = Math.max(0, Math.min(2, browser3d));
+		b3size = clamp(b3size, 1f, 12f);
+		if (b3dim == null) b3dim = "";
 		if (killEffect == null) killEffect = "";
 		if (emoteWheel == null || emoteWheel.size() != 8) emoteWheel = d.emoteWheel;
 		if (outfits == null) outfits = new LinkedHashMap<>();

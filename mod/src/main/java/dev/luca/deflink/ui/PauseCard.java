@@ -32,7 +32,7 @@ public final class PauseCard extends ClickableWidget {
 			if (!(screen instanceof GameMenuScreen gm) || !gm.shouldShowMenu()) return;
 			if (Config.get().panicHidden) return;
 			int cw = Math.min(150, Math.max(110, w / 2 - 118));
-			Screens.getWidgets(screen).add(new PauseCard(6, 6, cw, 44));
+			Screens.getButtons(screen).add(new PauseCard(6, 6, cw, 44));
 		});
 	}
 
