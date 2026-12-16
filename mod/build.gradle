@@ -15,8 +15,11 @@ repositories.remove(centralMirror)
 repositories.addFirst(centralMirror)
 
 repositories {
-	// MCEF Modern (the optional in-game browser)
-	maven { url = 'https://maven.dimaskama.net/releases' }
+	// MCEF Modern (the optional in-game browser): only ever looked up there
+	exclusiveContent {
+		forRepository { maven { url = 'https://maven.dimaskama.net/releases' } }
+		filter { includeGroup 'net.dimaskama' }
+	}
 }
 
 dependencies {
