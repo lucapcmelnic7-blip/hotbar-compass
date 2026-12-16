@@ -86,16 +86,30 @@ public final class Streaks {
 		shown = new Banner(title, sub, color, System.currentTimeMillis(), small);
 	}
 
+	private static Object lastPlayer, lastWorld;
+
 	public static void tick(MinecraftClient mc) {
-		if (mc.player == null) return;
-		boolean dead = mc.player.isDead();
-		if (dead && !wasDead) {
-			if (streak >= 3 && Config.get().killStreaks) show("STREAK ENDED", streak + " kills", 0xFFB0B0B0, true);
-			streak = 0;
-			multi = 0;
-		}
+		if (mc.player == null) { lastPlayer = null; return; }
+		// a death ends the streak however the server shows it: death screen, a new player after respawning,
+		// instant respawn, or a "death" that only resets your health (practice servers)
+		boolean dead = mc.player.isDead() || mc.player.getHealth() <= 0 || mc.currentScreen instanceof net.minecraft.client.gui.screen.DeathScreen;
+		boolean respawned = lastPlayer != null && lastPlayer != mc.player && lastWorld == mc.world;
+		if ((dead && !wasDead) || respawned) died();
+		if (lastWorld != mc.world) { streak = 0; multi = 0; } // new server or world: start over quietly
 		wasDead = dead;
+		lastPlayer = mc.player;
+		lastWorld = mc.world;
 	}
+
+	/** I died (also called from the death event). */
+	public static void died() {
+		if (streak >= 3 && Config.get().killStreaks) show("STREAK ENDED", streak + " kills", 0xFFB0B0B0, true);
+		streak = 0;
+		multi = 0;
+		lastKill = 0;
+	}
+
+	public static int current() { return streak; }
 
 	private static void milestone(Vec3d at, int tier) {
 		if (at == null) return;
@@ -131,59 +145,79 @@ public final class Streaks {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		TextRenderer tr = mc.textRenderer;
 		float ms = System.currentTimeMillis() - b.start;
-		float life = b.small ? 2200 : 2600;
+		float life = b.small ? 2400 : 3000;
 		if (ms > life) { shown = null; return; }
 		int w = ctx.getScaledWindowWidth(), h = ctx.getScaledWindowHeight();
-		float cx = w / 2f, cy = b.small ? h * 0.2f : h * 0.3f;
-		// slam in (huge -> overshoot -> settle), shake for a moment, then fly up and fade
-		float in = Math.min(1f, ms / 280f);
-		float scale = (b.small ? 2f : 4.4f) * (1 + (1 - Juice.pop(in)) * 1.6f);
-		float out = ms > life - 350 ? (ms - (life - 350)) / 350f : 0;
-		float alpha = Math.min(1f, ms / 90f) * (1 - out);
-		float shake = ms < 450 ? (1 - ms / 450f) * (b.small ? 2 : 5) : 0;
-		float sx = (float) Math.sin(ms * 0.11) * shake, sy = (float) Math.cos(ms * 0.13) * shake;
-		cy -= out * 30;
-		int a = (int) (alpha * 255);
-		if (a <= 4) return;
-		int col = (a << 24) | (b.color & 0xFFFFFF);
-		// light streak behind the text, sweeping out from the middle
-		float sweep = Math.min(1f, ms / 400f);
-		int bw = (int) ((b.small ? 150 : 260) * sweep), bh = b.small ? 16 : 34;
-		// a dark band that fades out to both sides, with a thin coloured line under it that also fades
-		int steps = 40;
-		for (int i = 0; i < steps; i++) {
-			float f = 1 - i / (float) steps;
-			int x0 = (int) (cx + bw * i / (float) steps), x1 = (int) (cx + bw * (i + 1) / (float) steps);
-			int band = ((int) (alpha * 150 * f * f) << 24), line = ((int) (alpha * 230 * f) << 24) | (b.color & 0xFFFFFF);
-			int top = (int) (cy - bh / 2f), bot = (int) (cy + bh / 2f);
-			ctx.fill(x0, top, x1, bot, band);
-			ctx.fill((int) (2 * cx) - x1, top, (int) (2 * cx) - x0, bot, band);
-			ctx.fill(x0, bot, x1, bot + 1, line);
-			ctx.fill((int) (2 * cx) - x1, bot, (int) (2 * cx) - x0, bot + 1, line);
-			ctx.fill(x0, top - 1, x1, top, line);
-			ctx.fill((int) (2 * cx) - x1, top - 1, (int) (2 * cx) - x0, top, line);
+		float cx = w / 2f, cy = b.small ? h * 0.18f : h * 0.27f;
+		int rgb = b.color & 0xFFFFFF;
+		// timing: the plate opens sideways, the title punches in, holds, then everything slides up and fades
+		float open = ease(Math.min(1f, ms / 220f));
+		float punch = Math.min(1f, Math.max(0f, (ms - 80) / 260f));
+		float out = ms > life - 400 ? (ms - (life - 400)) / 400f : 0;
+		float alpha = (1 - out) * Math.min(1f, ms / 80f);
+		if (alpha <= 0.02f) return;
+		cy -= ease(out) * 18;
+		float big = b.small ? 1.6f : 3.0f;
+		float scale = big * (1 + (1 - Juice.pop(punch)) * 0.9f);
+		int tw = tr.getWidth(b.title);
+		// the plate: a dark slanted bar sized to the title, a coloured edge on the left and right, and a thin rule under it
+		int halfW = (int) ((tw * big / 2f + (b.small ? 14 : 26)) * open);
+		int halfH = b.small ? 10 : 19;
+		int top = (int) cy - halfH, bot = (int) cy + halfH;
+		int slant = b.small ? 4 : 8;
+		int plate = (int) (alpha * 200) << 24 | 0x0C0C10;
+		for (int y = top; y < bot; y++) {
+			int off = (int) (slant * (y - top) / (float) (bot - top));
+			ctx.fill((int) cx - halfW + slant - off, y, (int) cx + halfW - off, y + 1, plate);
 		}
+		int edge = (int) (alpha * 255) << 24 | rgb;
+		for (int y = top; y < bot; y++) {
+			int off = (int) (slant * (y - top) / (float) (bot - top));
+			ctx.fill((int) cx - halfW + slant - off - 3, y, (int) cx - halfW + slant - off, y + 1, edge);
+			ctx.fill((int) cx + halfW - off, y, (int) cx + halfW - off + 3, y + 1, edge);
+		}
+		// a light sweep across the plate once
+		float sw = (ms - 120) / 420f;
+		if (sw > 0 && sw < 1) {
+			int sx = (int) (cx - halfW + sw * halfW * 2);
+			ctx.fill(sx - 6, top, sx + 6, bot, (int) (alpha * 50 * (1 - Math.abs(sw * 2 - 1))) << 24 | 0xFFFFFF);
+		}
+		// the title, with a hard drop shadow in a darker shade of its colour
 		var m = ctx.getMatrices();
 		m.pushMatrix();
-		m.translate(cx + sx, cy + sy);
-		float tilt = (1 - Juice.pop(in)) * -0.25f;
-		m.rotate(tilt);
-		m.scale(scale / 2f, scale / 2f);
-		int tw = tr.getWidth(b.title);
-		// glow: the text a few times, slightly bigger and see-through, then sharp on top
-		// dark outline so it reads on bright sky, a soft coloured glow, then the title
-		int outline = ((int) (alpha * 220) << 24);
-		for (int[] o : new int[][]{{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, 1}, {-1, 1}, {1, -1}})
-			ctx.drawText(tr, b.title, -tw / 2 + o[0], -4 + o[1], outline, false);
-		int glow = ((int) (alpha * 60) << 24) | (b.color & 0xFFFFFF);
-		for (int[] o : new int[][]{{-2, 0}, {2, 0}, {0, -2}, {0, 2}})
-			ctx.drawText(tr, b.title, -tw / 2 + o[0], -4 + o[1], glow, false);
-		ctx.drawText(tr, b.title, -tw / 2, -4, col, false);
+		m.translate(cx, cy + 0.5f);
+		m.scale(scale, scale);
+		int a = (int) (alpha * 255);
+		int shadow = (a << 24) | darker(rgb);
+		ctx.drawText(tr, b.title, -tw / 2 + 1, -4 + 1, shadow, false);
+		ctx.drawText(tr, b.title, -tw / 2, -4, (a << 24) | lighter(rgb), false);
 		m.popMatrix();
-		if (b.sub != null && ms > 180) {
-			float sa = Math.min(1f, (ms - 180) / 200f) * (1 - out);
-			int sw = tr.getWidth(b.sub);
-			ctx.drawText(tr, b.sub, (int) (cx - sw / 2f), (int) (cy + (b.small ? 12 : 24)), ((int) (sa * 230) << 24) | 0xFFFFFF, true);
+		// the line under: streak count in pips (up to 10), then the subtitle
+		if (b.sub != null && ms > 200) {
+			float sa = Math.min(1f, (ms - 200) / 200f) * (1 - out);
+			int sw2 = tr.getWidth(b.sub);
+			int ly = bot + 4;
+			ctx.fill((int) (cx - sw2 / 2f) - 5, ly - 2, (int) (cx + sw2 / 2f) + 5, ly + 10, (int) (sa * 150) << 24);
+			ctx.drawText(tr, b.sub, (int) (cx - sw2 / 2f), ly, ((int) (sa * 235) << 24) | 0xFFFFFF, false);
+			if (!b.small && streak > 0) {
+				int n = Math.min(10, streak), pw = 6, gap = 3, total = n * pw + (n - 1) * gap;
+				int px = (int) (cx - total / 2f), pyy = ly + 14;
+				for (int i = 0; i < n; i++) {
+					float pa = Math.min(1f, Math.max(0f, (ms - 260 - i * 40) / 120f)) * (1 - out);
+					ctx.fill(px + i * (pw + gap), pyy, px + i * (pw + gap) + pw, pyy + 3, ((int) (pa * 255) << 24) | rgb);
+				}
+			}
 		}
+	}
+
+	private static float ease(float t) { return 1 - (1 - t) * (1 - t) * (1 - t); }
+
+	private static int darker(int rgb) {
+		return ((rgb >> 16 & 0xFF) * 2 / 5) << 16 | ((rgb >> 8 & 0xFF) * 2 / 5) << 8 | (rgb & 0xFF) * 2 / 5;
+	}
+
+	private static int lighter(int rgb) {
+		int r = rgb >> 16 & 0xFF, g = rgb >> 8 & 0xFF, b = rgb & 0xFF;
+		return (r + (255 - r) / 4) << 16 | (g + (255 - g) / 4) << 8 | (b + (255 - b) / 4);
 	}
 }

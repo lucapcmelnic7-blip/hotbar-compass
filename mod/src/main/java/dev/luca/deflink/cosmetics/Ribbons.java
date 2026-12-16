@@ -45,29 +45,36 @@ final class Ribbons {
 			Pt[] pts = q.toArray(new Pt[0]);
 			MatrixStack.Entry e = m.peek();
 			int light = LightmapTextureManager.MAX_LIGHT_COORDINATE;
-			for (int i = 0; i < pts.length - 1; i++) {
+			// the ribbon always turns its face to the camera (so it never shows edge-on)
+			int n = pts.length;
+			float[][] side = new float[n][3];
+			for (int i = 0; i < n; i++) {
+				Vec3d p0 = pts[Math.max(0, i - 1)].pos, p1 = pts[Math.min(n - 1, i + 1)].pos;
+				double tx = p1.x - p0.x, ty = p1.y - p0.y, tz = p1.z - p0.z;
+				double vx = pts[i].pos.x - cam.x, vy = pts[i].pos.y + 0.55 - cam.y, vz = pts[i].pos.z - cam.z;
+				double sx = ty * vz - tz * vy, sy = tz * vx - tx * vz, sz = tx * vy - ty * vx;
+				double l = Math.sqrt(sx * sx + sy * sy + sz * sz);
+				if (l < 1e-6) { sx = 0; sy = 1; sz = 0; l = 1; }
+				side[i][0] = (float) (sx / l); side[i][1] = (float) (sy / l); side[i][2] = (float) (sz / l);
+			}
+			for (int i = 0; i < n - 1; i++) {
 				Pt a = pts[i], b = pts[i + 1];
 				float fa = 1 - (now - a.t) / (float) KEEP, fb = 1 - (now - b.t) / (float) KEEP;
-				float wa = 0.45f * fa, wb = 0.45f * fb;
-				float ha = 0.55f + (float) Math.sin(a.t * 0.008) * 0.06f, hb = 0.55f + (float) Math.sin(b.t * 0.008) * 0.06f;
+				float wa = 0.32f * fa, wb = 0.32f * fb;
+				float ha = 0.55f + (float) Math.sin(a.t * 0.008) * 0.08f, hb = 0.55f + (float) Math.sin(b.t * 0.008) * 0.08f;
 				int ca = shade(fa), cb = shade(fb);
-				float ua = 0.5f + 0.25f * (i / (float) pts.length), ub = 0.5f + 0.25f * ((i + 1) / (float) pts.length);
-				float ax = (float) (a.pos.x - cam.x), ay = (float) (a.pos.y - cam.y), az = (float) (a.pos.z - cam.z);
-				float bx = (float) (b.pos.x - cam.x), by = (float) (b.pos.y - cam.y), bz = (float) (b.pos.z - cam.z);
-				for (int side = 0; side < 2; side++) {
-					float[] y0 = {ay + ha - wa, by + hb - wb}, y1 = {ay + ha + wa, by + hb + wb};
-					if (side == 0) {
-						SoftFx.vert(vc, e, ax, y0[0], az, ua, 1f, ca, light);
-						SoftFx.vert(vc, e, bx, y0[1], bz, ub, 1f, cb, light);
-						SoftFx.vert(vc, e, bx, y1[1], bz, ub, 0.75f, cb, light);
-						SoftFx.vert(vc, e, ax, y1[0], az, ua, 0.75f, ca, light);
-					} else {
-						SoftFx.vert(vc, e, ax, y1[0], az, ua, 0.75f, ca, light);
-						SoftFx.vert(vc, e, bx, y1[1], bz, ub, 0.75f, cb, light);
-						SoftFx.vert(vc, e, bx, y0[1], bz, ub, 1f, cb, light);
-						SoftFx.vert(vc, e, ax, y0[0], az, ua, 1f, ca, light);
-					}
-				}
+				float ua = 0.5f + 0.25f * (i / (float) n), ub = 0.5f + 0.25f * ((i + 1) / (float) n);
+				float ax = (float) (a.pos.x - cam.x), ay = (float) (a.pos.y - cam.y) + ha, az = (float) (a.pos.z - cam.z);
+				float bx = (float) (b.pos.x - cam.x), by = (float) (b.pos.y - cam.y) + hb, bz = (float) (b.pos.z - cam.z);
+				// never through the camera (your own trail in first person, or someone running into you)
+				if (ax * ax + (ay - 0.1f) * (ay - 0.1f) + az * az < 1.6f || bx * bx + (by - 0.1f) * (by - 0.1f) + bz * bz < 1.6f) continue;
+				float[] sa = side[i], sb = side[i + 1];
+				float[][] qd = {{ax - sa[0] * wa, ay - sa[1] * wa, az - sa[2] * wa}, {bx - sb[0] * wb, by - sb[1] * wb, bz - sb[2] * wb},
+						{bx + sb[0] * wb, by + sb[1] * wb, bz + sb[2] * wb}, {ax + sa[0] * wa, ay + sa[1] * wa, az + sa[2] * wa}};
+				float[] us = {ua, ub, ub, ua}, vs = {1f, 1f, 0.75f, 0.75f};
+				int[] cs = {ca, cb, cb, ca};
+				for (int k = 0; k < 4; k++) SoftFx.vert(vc, e, qd[k][0], qd[k][1], qd[k][2], us[k], vs[k], cs[k], light);
+				for (int k = 3; k >= 0; k--) SoftFx.vert(vc, e, qd[k][0], qd[k][1], qd[k][2], us[k], vs[k], cs[k], light);
 			}
 		}
 	}

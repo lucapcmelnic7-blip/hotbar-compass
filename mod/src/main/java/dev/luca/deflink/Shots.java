@@ -123,7 +123,9 @@ final class Shots {
 			s.add(new Shot("wardrobe_head" + sz, () -> { DeflinkScreen.previewWardrobe(dev.luca.deflink.cosmetics.Catalog.Slot.HEAD); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(true, DeflinkScreen.Tab.WARDROBE)); }));
 			s.add(new Shot("wardrobe_body" + sz, () -> { DeflinkScreen.previewWardrobe(dev.luca.deflink.cosmetics.Catalog.Slot.BODY); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(true, DeflinkScreen.Tab.WARDROBE)); }));
 			s.add(new Shot("search" + sz, () -> { DeflinkScreen.previewSearch = "wing"; MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.CHATS)); }));
-			s.add(new Shot("pause_menu" + sz, () -> { DeflinkScreen.previewSearch = null; MinecraftClient.getInstance().setScreen(new net.minecraft.client.gui.screen.GameMenuScreen(true)); }));
+			s.add(new Shot("team_list" + sz, () -> MinecraftClient.getInstance().setScreen(new dev.luca.deflink.ui.TeamListScreen(null))));
+			s.add(new Shot("colour_picker" + sz, () -> MinecraftClient.getInstance().setScreen(new dev.luca.deflink.ui.ColorPickerScreen(null, "Main colour", 0x44AAFF, c -> {}))));
+			s.add(new Shot("search_off" + sz, () -> { DeflinkScreen.previewSearch = null; MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.TEAM)); }));
 			s.add(new Shot("ask_control" + sz, () -> {
 				TeamStore ts = TeamStore.get();
 				ts.ask("Mira wants to control you", "They can move, click and type in your game. Press Esc any time to take it back.", "minecraft:lead",
@@ -136,6 +138,21 @@ final class Shots {
 				MinecraftClient.getInstance().setScreen(new AskScreen(ts.toasts.get(ts.toasts.size() - 1)));
 			}));
 		}
+		// the smallest screen Minecraft makes on "Auto" (427x240): where buttons and text collide first
+		s.add(new Shot("scale_small", () -> {
+			MinecraftClient mc = MinecraftClient.getInstance();
+			mc.getWindow().setWindowedSize(1708, 960);
+			mc.options.getGuiScale().setValue(4);
+			mc.onResolutionChanged();
+		}));
+		for (DeflinkScreen.Tab tab : new DeflinkScreen.Tab[]{DeflinkScreen.Tab.CHATS, DeflinkScreen.Tab.TEAM, DeflinkScreen.Tab.HOST})
+			s.add(new Shot("team_" + tab.name().toLowerCase() + "_small", () -> MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, tab))));
+		s.add(new Shot("chess_lobby_small", () -> { Chess.game = null; Chess.invites.put(A, 5); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.CHESS)); }));
+		s.add(new Shot("chess_game_small", () -> { chessGame(false); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.CHESS)); }));
+		s.add(new Shot("chess_promote_small", () -> { chessGame(true); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.CHESS)); }));
+		s.add(new Shot("settings_above_small", () -> { DeflinkScreen.previewPage(DeflinkScreen.Page.ABOVE, false); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.SETTINGS)); }));
+		s.add(new Shot("settings_privacy_small", () -> { DeflinkScreen.previewPage(DeflinkScreen.Page.PRIVACY, false); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.SETTINGS)); }));
+		s.add(new Shot("visuals_emotes_small", () -> MinecraftClient.getInstance().setScreen(DeflinkScreen.open(true, DeflinkScreen.Tab.EMOTES))));
 		return s;
 	}
 

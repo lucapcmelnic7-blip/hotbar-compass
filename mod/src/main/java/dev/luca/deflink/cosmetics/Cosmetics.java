@@ -77,6 +77,12 @@ public final class Cosmetics {
 					if (Catalog.find(s, e.getValue()) != null) p.worn.put(s, e.getValue());
 				} catch (Exception ignored) {}
 			}
+			for (Map.Entry<String, int[]> e : c.cosmeticColors.entrySet()) {
+				try {
+					Catalog.Slot s = Catalog.Slot.valueOf(e.getKey());
+					if (e.getValue() != null && e.getValue().length == 2) p.colors.put(s, e.getValue().clone());
+				} catch (Exception ignored) {}
+			}
 			if ("custom".equals(p.get(Catalog.Slot.CAPE)) && !c.capeHash.isEmpty()) {
 				p.capeHash = c.capeHash;
 				p.capeFrames = c.capeFrames;
@@ -93,6 +99,15 @@ public final class Cosmetics {
 		Config c = Config.get();
 		if (id == null || id.isEmpty() || id.equals(c.cosmetics.get(slot.name()))) c.cosmetics.remove(slot.name());
 		else c.cosmetics.put(slot.name(), id);
+		changed();
+	}
+
+	/** Set my main (which = 0) or accent (1) colour for a slot; rgb -1 = back to the cosmetic's own. */
+	public static void setColor(Catalog.Slot slot, int which, int rgb) {
+		Config c = Config.get();
+		int[] cur = c.cosmeticColors.getOrDefault(slot.name(), new int[]{-1, -1}).clone();
+		cur[which] = rgb < 0 ? -1 : rgb & 0xFFFFFF;
+		if (cur[0] < 0 && cur[1] < 0) c.cosmeticColors.remove(slot.name()); else c.cosmeticColors.put(slot.name(), cur);
 		changed();
 	}
 

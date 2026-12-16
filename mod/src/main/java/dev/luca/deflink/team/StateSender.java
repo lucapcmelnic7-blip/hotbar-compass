@@ -93,6 +93,15 @@ public final class StateSender {
 			a.add(MateState.json(p.getEquippedStack(EquipmentSlot.FEET)));
 			s.add("armor", a);
 			s.add("off", MateState.json(p.getOffHandStack()));
+			s.add("hand", MateState.json(p.getMainHandStack()));
+			// which hotbar slot is held, and the hotbar itself (small; the full inventory only goes out once a second)
+			PlayerInventory hb = p.getInventory();
+			JsonArray bar = new JsonArray();
+			for (int i = 0; i < 9; i++) {
+				if (hb.getStack(i) == p.getMainHandStack()) s.addProperty("sel", i);
+				bar.add(MateState.json(hb.getStack(i)));
+			}
+			if (inv) s.add("bar", bar);
 		} else hidden.add("armor");
 		if (fx) {
 			JsonArray arr = new JsonArray();
@@ -139,6 +148,7 @@ public final class StateSender {
 		if (server) s.addProperty("srv", currentServer(mc));
 		else hidden.add("server");
 		s.add("hidden", hidden);
+		s.addProperty("popAt", Events.lastSelfPop);
 		// tells teammates they can open my screen any time (Settings > Privacy)
 		if (dev.luca.deflink.config.Config.get().shareScreenNoAsk || dev.luca.deflink.config.Config.get().controlNoAsk) s.addProperty("watch", true);
 		return s;

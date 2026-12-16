@@ -150,6 +150,10 @@ public final class SoftFx {
 		int rgb = p.color1 >= 0 ? lerpRgb(p.color, p.color1, t) : p.color;
 		float u0 = (p.sprite % 4) / 4f, v0 = (p.sprite / 4) / 4f, u1 = u0 + 0.25f, v1 = v0 + 0.25f;
 		float cx = (float) (p.x - cam.x), cy = (float) (p.y - cam.y), cz = (float) (p.z - cam.z);
+		// right at the lens a particle fills the whole screen: skip it, and thin out the ones just past it
+		float d2 = cx * cx + cy * cy + cz * cz;
+		if (d2 < 0.6f * 0.6f) return;
+		if (d2 < 1.2f * 1.2f) a *= (float) (Math.sqrt(d2) - 0.6) / 0.6f;
 		MatrixStack.Entry e = m.peek();
 		int argb;
 		int light = LightmapTextureManager.MAX_LIGHT_COORDINATE;

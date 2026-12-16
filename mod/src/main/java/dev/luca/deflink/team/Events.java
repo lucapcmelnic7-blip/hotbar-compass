@@ -128,6 +128,7 @@ public final class Events {
 	// ------------------------------------------------------------------ deaths & stats
 
 	static void onOwnDeath(ClientPlayerEntity p, JsonObject drops) {
+		Streaks.died();
 		MinecraftClient mc = MinecraftClient.getInstance();
 		JsonObject d = new JsonObject();
 		d.addProperty("x", p.getX());
@@ -187,7 +188,8 @@ public final class Events {
 		if (mc.player == null || mc.world == null || s.isRelative()) return;
 		Vec3d at = new Vec3d(s.getX(), s.getY(), s.getZ());
 		if (mc.player.getEntityPos().squaredDistanceTo(at) < 4) {
-			if (debounce("self")) stat("pops");
+			// the sound only plays for a real pop (not for dropping or moving a totem)
+			if (debounce("self")) { lastSelfPop = System.currentTimeMillis(); stat("pops"); }
 			return;
 		}
 		PlayerEntity near = null;
@@ -206,6 +208,9 @@ public final class Events {
 			TeamStore.get().sendEvent("pop", d);
 		}
 	}
+
+	/** When my own totem last popped (sent to teammates so their alert only plays for real pops). */
+	public static volatile long lastSelfPop = 0;
 
 	private static boolean debounce(String key) {
 		long now = System.currentTimeMillis();
@@ -309,6 +314,7 @@ public final class Events {
 			case "wp" -> ts.readWaypoint(m);
 			case "stash" -> ts.readStash(Wire.str(m, "key", ""), m);
 			case "kill" -> { if (!mine) ts.addKill(Wire.str(m, "killer", "?"), Wire.str(m, "victim", "?")); }
+			case "duo", "duo_go" -> DuoEmotes.received(m, from, name, mine);
 			case "streak" -> { if (!mine) Streaks.fromTeammate(name, Wire.str(m, "title", ""), Wire.num(m, "n", 0), Wire.num(m, "tier", 2)); }
 			case "mark" -> {
 				if (!mine) {

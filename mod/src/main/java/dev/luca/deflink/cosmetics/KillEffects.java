@@ -271,7 +271,7 @@ public final class KillEffects {
 				sound(mc, at, "item.elytra.flying", 0.7f, 1.4f);
 			}
 			case "totem" -> {
-				// instant pop: the totem bursts out of the body, light rays, rings, particles everywhere
+				// instant pop: light rays, rings and totem particles burst out of the body (no totem item)
 				Juice.flash(at, 0xFFE070, 350, 0.9f);
 				FxRender.add(FxRender.Kind.GLOW, at.add(0, 1.4, 0), 500, 0xFFF0A0, 5f);
 				FxRender.add(FxRender.Kind.RING, at, 700, 0xFFD040, 4.5f);
@@ -319,12 +319,11 @@ public final class KillEffects {
 				sound(mc, at, "block.note_block.chime", 0.8f, 1.6f);
 				// the arc faces whoever is watching
 				r.yaw = (float) Math.toRadians(mc.gameRenderer.getCamera().getYaw());
-				for (int i = 0; i < 2; i++) {
-					Vec3d end = rainbowEnd(r, i == 0 ? 0 : 1);
-					for (int k = 0; k < 6; k++)
-						SoftFx.add(SoftFx.SMOKE, end.x + (R.nextDouble() - 0.5) * 0.6, end.y + R.nextDouble() * 0.4, end.z + (R.nextDouble() - 0.5) * 0.6)
-								.vel(0, 0.005, 0).size(0.35f, 0.7f).life(2.2f).col(0xFFFFFF).lit().a(0.9f).spin(0.01f);
-				}
+				// a soft cloud where the rainbow lands (the pot of gold is at the other end)
+				Vec3d end = rainbowEnd(r, 1);
+				for (int k = 0; k < 6; k++)
+					SoftFx.add(SoftFx.SMOKE, end.x + (R.nextDouble() - 0.5) * 0.6, end.y + R.nextDouble() * 0.4, end.z + (R.nextDouble() - 0.5) * 0.6)
+							.vel(0, 0.005, 0).size(0.3f, 0.6f).life(2.2f).col(0xFFFFFF).lit().a(0.9f).spin(0.01f);
 			}
 			case "meteor" -> {
 				sound(mc, at.add(6, 14, 3), "entity.blaze.shoot", 1f, 0.4f);
@@ -504,7 +503,7 @@ public final class KillEffects {
 					for (int i = 0; i < 34; i++) {
 						double a = R.nextDouble() * Math.PI * 2, sp = 0.05 + R.nextDouble() * 0.12;
 						SoftFx.P c = SoftFx.add(SoftFx.COIN, pot.x, pot.y + 0.75, pot.z).vel(Math.cos(a) * sp, 0.25 + R.nextDouble() * 0.2, Math.sin(a) * sp)
-								.grav(0.03f).drag(0.985f).size(0.13f, 0.12f).life(2.2f + R.nextFloat()).lit().spin(0.35f + R.nextFloat() * 0.3f);
+								.grav(0.03f).drag(0.985f).size(0.13f, 0.12f).life(2.2f + R.nextFloat()).spin(0.35f + R.nextFloat() * 0.3f);
 						c.bounce = true;
 					}
 					for (int i = 0; i < 16; i++)
@@ -612,7 +611,7 @@ public final class KillEffects {
 				m.push();
 				m.translate(p.x, p.y, p.z);
 				m.multiply(new org.joml.Quaternionf().rotationY(-r.yaw + (float) Math.PI / 2 + shake));
-				m.scale(s * 1.4f / 16f, -s * 1.4f / 16f, s * 1.4f / 16f);
+				m.scale(s * 1.4f, -s * 1.4f, s * 1.4f);
 				MinecraftClient mc = MinecraftClient.getInstance();
 				int light = mc.world == null ? full : net.minecraft.client.render.WorldRenderer.getLightmapCoordinates(mc.world, net.minecraft.util.math.BlockPos.ofFloored(r.at.x, r.at.y + 0.5, r.at.z));
 				pot.renderDirect(m, vcp, light);
@@ -645,16 +644,7 @@ public final class KillEffects {
 						Juice.rays(m, Juice.rayBuffer(vcp), 14, 1.5f + 3.5f * (1 - (1 - k) * (1 - k)), 0.28f, 0xFFE070, 0.85f * (1 - k), ms / 700f, r.seed);
 						m.pop();
 					}
-					if (ms < 1100) {
-						// pops to full size at once (overshooting), tumbling like the real totem animation, then flies up spinning
-						Vec3d p = totemPos(r, ms).subtract(at);
-						float size = 1.7f * Juice.pop(Math.min(1f, ms / 260f)) * (ms > 900 ? 1 - (ms - 900) / 200f : 1);
-						m.translate(p.x, p.y, p.z);
-						float spin = (float) (ms < 260 ? ms / 260.0 * Math.PI * 4 : Math.PI * 4 + (ms - 260) / 1000.0 * Math.PI * 6);
-						m.multiply(new org.joml.Quaternionf().rotationY(spin));
-						m.multiply(new org.joml.Quaternionf().rotationX((float) Math.sin(ms / 120.0) * 0.35f * Math.max(0, 1 - ms / 700f)));
-						itemSprite(m, vcp.getBuffer(net.minecraft.client.render.RenderLayers.entityCutoutNoCull(TOTEM)), size, full, overlay);
-					}
+					// (no flying totem item: just the light, rings, particles and sound)
 				}
 				case "rainbow" -> {
 					m.pop();

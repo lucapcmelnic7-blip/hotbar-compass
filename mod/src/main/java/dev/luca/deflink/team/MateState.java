@@ -27,6 +27,11 @@ public final class MateState {
 	public boolean dead;
 	public final ItemStack[] armor = new ItemStack[]{ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY}; // head..feet
 	public ItemStack offhand = ItemStack.EMPTY;
+	public ItemStack hand = ItemStack.EMPTY;
+	public int selected = -1;
+	/** Their last real totem pop (their clock), -1 = their Deflink doesn't say. */
+	public long popAt = -1;
+	public List<ItemStack> hotbar; // 9 slots, null if hidden
 	public final List<Effect> effects = new ArrayList<>();
 	public int totems = -1, carts = -1, pearls = -1, gapples = -1, crystals = -1;
 	public List<ItemStack> inventory; // 36 slots, hotbar = 0..8; null if hidden
@@ -87,6 +92,17 @@ public final class MateState {
 			crystals = Wire.num(c, "crystal", 0);
 		} else {
 			totems = carts = pearls = gapples = crystals = -1;
+		}
+		popAt = m.has("popAt") ? Wire.lng(m, "popAt", -1) : -1;
+		hand = m.has("hand") ? stack(m.get("hand")) : ItemStack.EMPTY;
+		selected = m.has("sel") ? Math.max(-1, Math.min(8, Wire.num(m, "sel", -1))) : -1;
+		if (m.has("bar")) {
+			List<ItemStack> bar = new ArrayList<>(9);
+			for (JsonElement e : m.getAsJsonArray("bar")) if (bar.size() < 9) bar.add(stack(e));
+			while (bar.size() < 9) bar.add(ItemStack.EMPTY);
+			hotbar = bar;
+		} else if (hidden.contains("inventory")) {
+			hotbar = null;
 		}
 		if (m.has("inv")) {
 			List<ItemStack> inv = new ArrayList<>(36);

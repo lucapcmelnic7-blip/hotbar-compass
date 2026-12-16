@@ -15,6 +15,7 @@ import dev.luca.deflink.team.Images;
 import dev.luca.deflink.team.MateState;
 import dev.luca.deflink.cosmetics.CapeTextures;
 import dev.luca.deflink.cosmetics.Catalog;
+import dev.luca.deflink.cosmetics.CosmeticModel;
 import dev.luca.deflink.cosmetics.Cosmetics;
 import dev.luca.deflink.cosmetics.Profile;
 import dev.luca.deflink.team.TeamActions;
@@ -141,6 +142,11 @@ public class DeflinkScreen extends Screen {
 
 	private void reopen() {
 		if (client == null) return;
+		// coming back from a yes/no or another screen: show the menu again (it rebuilds itself)
+		if (client.currentScreen != this) {
+			client.setScreen(this);
+			return;
+		}
 		String q = search == null ? "" : search.getText();
 		boolean focused = search != null && search.isFocused();
 		clearAndInit();
@@ -884,16 +890,20 @@ public class DeflinkScreen extends Screen {
 				reopen();
 			});
 			y += 23;
+			// invites and teammates two to a row, so they all fit on small screens
+			List<Object[]> chessBtns = new ArrayList<>();
 			for (var e : new ArrayList<>(Chess.invites.entrySet())) {
-				if (y > py + ph - 30) break;
 				String u = e.getKey();
-				button(sx, y, sw, "Accept " + ts().nameOf(u) + " (" + e.getValue() + " min)", () -> { Chess.accept(u); reopen(); });
-				y += 22;
+				chessBtns.add(new Object[]{"Accept " + ts().nameOf(u) + " (" + e.getValue() + "m)", (Runnable) () -> { Chess.accept(u); reopen(); }});
 			}
-			for (TeamStore.Member m : mates()) {
-				if (!m.online || y > py + ph - 30) continue;
-				button(sx, y, sw, "Invite " + m.name + " (" + cfg().chessMinutes + " min)", () -> Chess.invite(m.uuid, cfg().chessMinutes));
-				y += 22;
+			for (TeamStore.Member m : mates())
+				if (m.online) chessBtns.add(new Object[]{"Invite " + m.name, (Runnable) () -> Chess.invite(m.uuid, cfg().chessMinutes)});
+			for (int i = 0; i < chessBtns.size(); i++) {
+				int col = i % 2;
+				if (col == 0 && i > 0) y += 22;
+				if (y > py + ph - 26) break;
+				Object[] b = chessBtns.get(i);
+				button(sx + col * (bw2 + 2), y, bw2, textRenderer.trimToWidth((String) b[0], bw2 - 8), (Runnable) b[1]);
 			}
 		}
 		for (int r = 0; r < 8; r++) {
@@ -1283,6 +1293,7 @@ public class DeflinkScreen extends Screen {
 			}
 			int y2 = y + 58;
 			button(x, y2, 140, "Create a team", this::createTeam);
+			button(x + 144, y2, 140, "Find a team…", () -> client.setScreen(new TeamListScreen(this)));
 			button(x, py + ph - 24, 110, "Fix-it", () -> client.setScreen(new FixItScreen(this)));
 			button(x + w - 150, py + ph - 24, 150, "Advanced (playit.gg)", () -> { advanced = true; reopen(); });
 			return;
@@ -1318,23 +1329,47 @@ public class DeflinkScreen extends Screen {
 			button(x + w - 70, y - 2, 70, "Cancel", this::leaveTeam);
 		}
 		button(x + w - 144, y - 2, 70, "Fix-it", () -> client.setScreen(new FixItScreen(this)));
+		button(x + w - 218, y - 2, 70, "Team list", () -> client.setScreen(new TeamListScreen(this)));
 		y += 34;
 		button(x + w - 70, y - 2, 70, "Copy invite", () -> {
 			client.keyboard.setClipboard(TeamActions.invite(TeamActions.currentCode()));
 			ts.notice("Invite copied. Paste it anywhere (Discord, MC chat...). With Deflink they just click it.");
 		});
+		if (HostServer.isRunning()) {
+			// a link instead of the code: whoever opens it ASKS to join, the host decides (the code is never shown)
+			y += 24;
+			boolean has = !c.inviteLinkId.isEmpty();
+			linkRowY = y;
+			button(x + w - 70, y - 2, 70, "Copy link", () -> {
+				client.keyboard.setClipboard("Join my Deflink team: " + dev.luca.deflink.net.TeamDirectory.myLink());
+				ts.notice("Link copied. Whoever opens it asks to join; you get a popup.");
+				reopen();
+			});
+			if (has) {
+				button(x + w - 144, y - 2, 70, "New link", () -> { dev.luca.deflink.net.TeamDirectory.newLink(); ts.notice("New link made. The old one stopped working."); reopen(); });
+				button(x + w - 218, y - 2, 70, "Turn off", () -> { dev.luca.deflink.net.TeamDirectory.stopLink(); reopen(); });
+			}
+		}
 		if (ts.isAdmin() && TeamClient.get().isOnline()) {
-			button(x + w - 218, y - 2, 70, "New code", () -> client.setScreen(new net.minecraft.client.gui.screen.ConfirmScreen(yes -> {
+			button(x + w - 218, y - 2 - (HostServer.isRunning() ? 24 : 0), 70, "New code", () -> client.setScreen(new net.minecraft.client.gui.screen.ConfirmScreen(yes -> {
 				if (yes) ts.admin("newcode", null, null, null);
 				reopen();
 			}, Text.literal("Make a new team code?"),
 					Text.literal("Teammates online now are moved over automatically. Anyone offline (or removed) needs the new code."))));
 		}
 		y += 28;
+		if (!ts.isAdmin() && TeamClient.get().isOnline()) {
+			toggle(x, y - 1, 200, "Stand in for the host", () -> c.backupHost, v -> { c.backupHost = v; Config.save(); });
+			y += 26;
+		}
 		if (ts.isAdmin() && TeamClient.get().isOnline()) {
 			nameField = field(x, y, 140, ts.teamName, "Team name");
 			button(x + 144, y - 1, 56, "Rename", () -> ts.admin("rename", null, "name", nameField.getText()));
-			if (!ts.isHost()) toggle(x + 206, y - 1, w - 206, "Stand in when host is off", () -> c.backupHost, v -> {
+			if (ts.isHost() && hosting && !ts.hostIsBackup) {
+				toggle(x + 206, y - 1, 120, "List my team", () -> c.teamListed, v -> { c.teamListed = v; dev.luca.deflink.net.TeamDirectory.changed(); });
+				toggle(x + 330, y - 1, w - 330, "Show server", () -> c.listShowServer, v -> { c.listShowServer = v; dev.luca.deflink.net.TeamDirectory.changed(); });
+			}
+			if (!ts.isHost()) toggle(x + 206, y - 1, w - 206, "Stand in for the host", () -> c.backupHost, v -> {
 				c.backupHost = v;
 				Config.save();
 				if (!c.publicAddress.isBlank()) ts.admin("backup", null, "address", v ? c.publicAddress : "");
@@ -1350,9 +1385,21 @@ public class DeflinkScreen extends Screen {
 		}
 		hostMembersTop = y + 14;
 		int my = hostMembersTop;
+		// everyone: open a teammate (live inventory, armor, position, chat, call, watch...)
+		for (TeamStore.Member m : ts.byRank()) {
+			if (my > py + ph - 24) break;
+			if (!m.uuid.equals(ts.myUuid())) addDrawableChild(DButton.make(Text.literal("View"), b -> { selectedMate = m.uuid; tab = Tab.TEAM; reopen(); }).dimensions(x + 128, my, 36, 18).build());
+			my += 20;
+		}
+		my = hostMembersTop;
 		if (ts.isAdmin() && TeamClient.get().isOnline()) {
-			for (TeamStore.Member m : ts.members.values()) {
+			for (TeamStore.Member m : ts.byRank()) {
 				if (my > py + ph - 24) break;
+				// the host sets who stands in first (moves people up or down the order)
+				if (ts.isHost() && !ts.hostIsBackup && m.rank > 0) {
+					if (m.rank > 1) addDrawableChild(DButton.make(Text.literal("▲"), b -> ts.admin("order", m.uuid, "dir", "up")).dimensions(x + w - 214, my, 20, 18).build());
+					if (m.rank < ts.members.size() - 1) addDrawableChild(DButton.make(Text.literal("▼"), b -> ts.admin("order", m.uuid, "dir", "down")).dimensions(x + w - 192, my, 20, 18).build());
+				}
 				if (!m.role.equals("HOST") && !m.uuid.equals(ts.myUuid())) {
 					if (ts.isHost()) button(x + w - 170, my, 100, "Role: " + cap(m.role), () -> ts.admin("role", m.uuid, "role", m.role.equals("ADMIN") ? "MEMBER" : "ADMIN"));
 					if (ts.isHost() || m.role.equals("MEMBER")) button(x + w - 66, my, 66, "Remove", () -> ts.admin("remove", m.uuid, null, null));
@@ -1388,14 +1435,21 @@ public class DeflinkScreen extends Screen {
 		reopen();
 	}
 
+	private int linkRowY = -1;
+
 	private void stopHosting() {
 		client.setScreen(new net.minecraft.client.gui.screen.ConfirmScreen(yes -> {
 			if (yes) {
 				Config c = cfg();
-				HostServer.stop();
 				c.hostOnStart = false;
 				Config.save();
-				TeamClient.get().reconnect();
+				// closing sockets and saving can take a few seconds: never on the game thread
+				Thread t = new Thread(() -> {
+					try { HostServer.stop(); } catch (Throwable e) { dev.luca.deflink.DeflinkClient.LOGGER.warn("Stop hosting failed", e); }
+					net.minecraft.client.MinecraftClient.getInstance().execute(() -> TeamClient.get().reconnect());
+				}, "Deflink stop hosting");
+				t.setDaemon(true);
+				t.start();
 			}
 			reopen();
 		}, Text.literal("Stop hosting?"),
@@ -1468,6 +1522,11 @@ public class DeflinkScreen extends Screen {
 		String code = ts.code.isEmpty() ? c.inviteCode : ts.code;
 		ctx.drawText(textRenderer, "Team code", x, top + 34, MUT, false);
 		ctx.drawText(textRenderer, code.isEmpty() ? "-" : code, x + 60, top + 34, ACC, true);
+		if (hosting && linkRowY > 0) {
+			boolean has = !c.inviteLinkId.isEmpty();
+			ctx.drawText(textRenderer, "Invite link", x, linkRowY + 3, MUT, false);
+			ctx.drawText(textRenderer, has ? "on · people ask, you decide" : "off", x + 60, linkRowY + 3, has ? 0xFF7CF06A : DIM, false);
+		}
 
 		if (ts.isAdmin() && TeamClient.get().isOnline()) {
 			int py2 = pendingTop;
@@ -1479,11 +1538,14 @@ public class DeflinkScreen extends Screen {
 		if (!ts.members.isEmpty()) {
 			ctx.drawText(textRenderer, "Members", x, hostMembersTop - 11, TXT, true);
 			int my = hostMembersTop;
-			for (TeamStore.Member m : ts.members.values()) {
+			ctx.drawText(textRenderer, textRenderer.trimToWidth("Stand-in order: if the host is away, the highest one online keeps the team going", pw - 90), x + 60, hostMembersTop - 11, DIM, false);
+			for (TeamStore.Member m : ts.byRank()) {
 				if (my > py + ph - 24) break;
-				TeamHud.head(ctx, m.uuid, x, my + 2, 12);
-				ctx.drawText(textRenderer, m.name, x + 16, my + 4, m.online ? TXT : MUT, false);
-				ctx.fill(x + 100, my + 6, x + 104, my + 10, m.online ? 0xFF55FF55 : 0xFF5A5A60);
+				String rk = m.rank == 0 ? "★" : "#" + m.rank;
+				ctx.drawText(textRenderer, rk, x, my + 4, m.rank == 0 ? ACC : MUT, false);
+				TeamHud.head(ctx, m.uuid, x + 18, my + 2, 12);
+				ctx.drawText(textRenderer, m.name, x + 34, my + 4, m.online ? TXT : MUT, false);
+				ctx.fill(x + 118, my + 6, x + 122, my + 10, m.online ? 0xFF55FF55 : 0xFF5A5A60);
 				if (m.role.equals("HOST") || m.uuid.equals(ts.myUuid()) || !ts.isAdmin()) ctx.drawText(textRenderer, cap(m.role), px + pw - 80, my + 4, ACC, false);
 				my += 20;
 			}
@@ -1693,7 +1755,9 @@ public class DeflinkScreen extends Screen {
 		}
 		settingsIntroY = top + row * 21 + 6;
 		Config c = cfg();
-		int x = px + 112, w = pw - 120, h2 = (w - 4) / 2, x2 = x + h2 + 4, y = top;
+		if (scrollPage != page) { scrollPage = page; settingsScroll = 0; }
+		int firstKid = children().size();
+		int x = px + 112, w = pw - 120, h2 = (w - 4) / 2, x2 = x + h2 + 4, y = top - settingsScroll;
 		switch (page) {
 			case FRAMES -> {
 				toggle(x, y, h2, "Team frames", () -> c.framesEnabled, v -> c.framesEnabled = v);
@@ -1730,15 +1794,15 @@ public class DeflinkScreen extends Screen {
 				y += 22;
 				slider(x, y, lw, 0, 200, c.cardMaxDistance, v -> v < 1 ? "Show at any distance" : "Hide beyond " + Math.round(v) + "m", v -> c.cardMaxDistance = (int) Math.round(v));
 				y += 24;
-				String[] labels = {"Hearts", "Armor", "Durability %", "Effects", "Totems", "TNT carts", "Pearls", "Gapples", "Crystals", "Distance", "Hidden info"};
+				String[] labels = {"Hearts", "Armor", "Durability %", "Effects", "Totems", "TNT carts", "Pearls", "Gapples", "Crystals", "Distance", "Hidden info", "Held item", "Hotbar"};
 				BooleanSupplier[] gets = {() -> c.cardHearts, () -> c.cardArmor, () -> c.cardDurability, () -> c.cardEffects, () -> c.cardTotems, () -> c.cardCarts,
-						() -> c.cardPearls, () -> c.cardGapples, () -> c.cardCrystals, () -> c.cardDistance, () -> c.cardHidden};
+						() -> c.cardPearls, () -> c.cardGapples, () -> c.cardCrystals, () -> c.cardDistance, () -> c.cardHidden, () -> c.cardHand, () -> c.cardHotbar};
 				@SuppressWarnings("unchecked") Consumer<Boolean>[] sets = new Consumer[]{v -> c.cardHearts = (Boolean) v, v -> c.cardArmor = (Boolean) v,
 						v -> c.cardDurability = (Boolean) v, v -> c.cardEffects = (Boolean) v, v -> c.cardTotems = (Boolean) v, v -> c.cardCarts = (Boolean) v,
 						v -> c.cardPearls = (Boolean) v, v -> c.cardGapples = (Boolean) v, v -> c.cardCrystals = (Boolean) v, v -> c.cardDistance = (Boolean) v,
-						v -> c.cardHidden = (Boolean) v};
+						v -> c.cardHidden = (Boolean) v, v -> c.cardHand = (Boolean) v, v -> c.cardHotbar = (Boolean) v};
 				for (int i = 0; i < labels.length; i++) toggle(x + (i % 2) * (hw + 4), y + (i / 2) * 21, hw, labels[i], gets[i], sets[i]);
-				y += 6 * 21 + 2;
+				y += ((labels.length + 1) / 2) * 21 + 2;
 				toggle(x, y, hw, "Frames: armor %", () -> c.frameDurability, v -> c.frameDurability = v);
 				toggle(xx2, y, hw, "My armor HUD", () -> c.armorHud, v -> c.armorHud = v);
 			}
@@ -1875,6 +1939,7 @@ public class DeflinkScreen extends Screen {
 					toggle(x2, yy, h2, "Team can watch anytime", () -> c.shareScreenNoAsk, v -> c.shareScreenNoAsk = v);
 					toggle(x, yy + 21, h2, "Share Litematica", () -> c.shareLitematica, v -> c.shareLitematica = v);
 					toggle(x2, yy + 21, h2, "Control without asking", () -> c.controlNoAsk, v -> c.controlNoAsk = v);
+					toggle(x, yy + 42, h2, "10s wait between watch asks", () -> c.shareAskCooldown, v -> c.shareAskCooldown = v);
 				}
 			}
 			case KEYS -> {
@@ -1896,7 +1961,24 @@ public class DeflinkScreen extends Screen {
 				}
 			}
 		}
+		// small screens: what doesn't fit scrolls with the mouse wheel instead of spilling over other things
+		int limit = py + ph - 4, maxBottom = 0;
+		List<net.minecraft.client.gui.Element> kids = new ArrayList<>(children());
+		for (int i = firstKid; i < kids.size(); i++) {
+			if (!(kids.get(i) instanceof net.minecraft.client.gui.widget.ClickableWidget cw)) continue;
+			maxBottom = Math.max(maxBottom, cw.getY() + cw.getHeight() + settingsScroll);
+			if (cw.getY() < top || cw.getY() + cw.getHeight() > limit) { cw.visible = false; cw.active = false; }
+		}
+		settingsMaxScroll = Math.max(0, maxBottom - limit);
+		if (settingsScroll > settingsMaxScroll) { settingsScroll = settingsMaxScroll; reopenSoon = true; }
+		settingsArea = new int[]{x, top, w, limit - top};
 	}
+
+	private static int settingsScroll = 0;
+	private static Page scrollPage = null;
+	private int settingsMaxScroll = 0;
+	private int[] settingsArea;
+	private boolean reopenSoon;
 
 	private int shieldSwatchY;
 	private static net.minecraft.client.option.KeyBinding rebinding;
@@ -1944,6 +2026,15 @@ public class DeflinkScreen extends Screen {
 	private void renderSettings(DrawContext ctx) {
 		Config c = cfg();
 		int x = px + 112, top = py + 32;
+		if (reopenSoon) { reopenSoon = false; client.execute(this::reopen); }
+		if (settingsMaxScroll > 0 && settingsArea != null) {
+			// a thin scroll bar at the right edge of the settings
+			int bx = settingsArea[0] + settingsArea[2] + 2, by = settingsArea[1], bh = settingsArea[3];
+			int knob = Math.max(12, bh * bh / (bh + settingsMaxScroll));
+			int ky = by + (bh - knob) * settingsScroll / settingsMaxScroll;
+			ctx.fill(bx, by, bx + 2, by + bh, 0x30FFFFFF);
+			ctx.fill(bx, ky, bx + 2, ky + knob, 0xC0E89868);
+		}
 		{
 			// a short intro for the page, under the page list
 			int iy = settingsIntroY;
@@ -2045,6 +2136,12 @@ public class DeflinkScreen extends Screen {
 	}
 
 	private static boolean wardSets = false;
+	private final List<int[]> colorSpots = new ArrayList<>();
+
+	private static dev.luca.deflink.cosmetics.CosmeticModel modelOf(Catalog.Slot slot, String id) {
+		String n = dev.luca.deflink.cosmetics.CosmeticsFeature.model(slot, id);
+		return n == null ? null : dev.luca.deflink.cosmetics.CosmeticModel.get(n);
+	}
 	private static int wardScroll = 0;
 	private int[] wardRows;
 
@@ -2113,7 +2210,10 @@ public class DeflinkScreen extends Screen {
 		int cols = list.size() > 9 ? 3 : 2;
 		int bw = (w - 2 * (cols - 1)) / cols;
 		// a scrolling grid: only the rows that fit are made, the mouse wheel moves it
+		CosmeticModel tm = worn.isEmpty() ? null : modelOf(wardSlot, worn);
+		boolean tintable = tm != null && tm.tints != null;
 		int extra = (wardSlot == Catalog.Slot.CAPE || wardSlot == Catalog.Slot.KILL) ? 24 : 0;
+		if (tintable) extra += 24;
 		int maxY = py + ph - 44 - extra;
 		int rowsFit = Math.max(1, (maxY - y) / 21);
 		int total = list.size() + 1, rows = (total + cols - 1) / cols;
@@ -2129,16 +2229,33 @@ public class DeflinkScreen extends Screen {
 			}
 			Catalog.Entry e = list.get(idx - 1);
 			boolean on = e.id().equals(worn);
-			if (e.id().equals("custom")) {
-				button(bx, by, bw, "   " + e.name() + (on ? "  ✔" : ""), () -> {
-					if (Config.get().capeHash.isEmpty()) chooseCape(); else { Cosmetics.wear(Catalog.Slot.CAPE, "custom"); reopen(); }
-				});
-			} else {
-				button(bx, by, bw, "   " + e.name() + (on ? "  ✔" : ""), () -> { Cosmetics.wear(wardSlot, e.id()); reopen(); });
-			}
-			iconSpots.add(new Object[]{new ItemStack(e.icon()), bx + 3, by + 2, on});
+			Runnable act = e.id().equals("custom")
+					? () -> { if (Config.get().capeHash.isEmpty()) chooseCape(); else { Cosmetics.wear(Catalog.Slot.CAPE, "custom"); reopen(); } }
+					: () -> { Cosmetics.wear(wardSlot, e.id()); reopen(); };
+			addDrawableChild(DButton.make(Text.literal(e.name() + (on ? "  ✔" : "")), b -> act.run())
+					.icon(new ItemStack(e.icon())).dimensions(bx, by, bw, 20).build());
 		}
 		y += Math.min(rows, rowsFit) * 21 + 4;
+		colorSpots.clear();
+		if (tintable) {
+			// recolour what you're wearing: main and accent colour
+			int cw2 = (w - 4) / 3;
+			int[] cur = mine.colors(wardSlot);
+			for (int k = 0; k < 2; k++) {
+				final int which = k;
+				int col = cur != null && cur[k] >= 0 ? cur[k] : tm.tints[k];
+				int bx = x0 + k * (cw2 + 2);
+				button(bx, y, cw2, (k == 0 ? "Main" : "Accent") + " colour", () -> client.setScreen(new ColorPickerScreen(this,
+						(which == 0 ? "Main" : "Accent") + " colour", col, rgb -> Cosmetics.setColor(wardSlot, which, rgb))));
+				colorSpots.add(new int[]{bx + 4, y + 5, col});
+			}
+			button(x0 + 2 * (cw2 + 2), y, w - 2 * (cw2 + 2), "Original colours", () -> {
+				Cosmetics.setColor(wardSlot, 0, -1);
+				Cosmetics.setColor(wardSlot, 1, -1);
+				reopen();
+			});
+			y += 24;
+		}
 		bw = (w - 2) / 2;
 		if (wardSlot == Catalog.Slot.CAPE) {
 			button(x0, y, bw, "Choose picture...", this::chooseCape);
@@ -2276,7 +2393,18 @@ public class DeflinkScreen extends Screen {
 			ButtonWidget b = button(x0 + (i % 4) * (sw + 2), y + 12 + (i / 4) * 20, sw, (i + 1) + ". " + (e == null ? "-" : e.name()), () -> { wheelSlot = wheelSlot == idx ? -1 : idx; reopen(); });
 			b.active = wheelSlot != i;
 		}
+		// emotes for two
+		duoY = y + 56;
+		int dw = (w - 4) / 3;
+		for (int i = 0; i < dev.luca.deflink.team.DuoEmotes.ALL.length; i++) {
+			var d = dev.luca.deflink.team.DuoEmotes.ALL[i];
+			int by = duoY + 12 + (i / 3) * 19;
+			if (by > py + ph - 40) break;
+			ibutton(x0 + (i % 3) * (dw + 2), by, dw, 18, d.icon(), d.name(), () -> dev.luca.deflink.team.DuoEmotes.ask(d));
+		}
 	}
+
+	private int duoY;
 
 	private int emoteWheelY;
 
@@ -2287,6 +2415,7 @@ public class DeflinkScreen extends Screen {
 		ctx.drawText(textRenderer, "Emotes", x0, py + 33, ACC, true);
 		ctx.drawText(textRenderer, textRenderer.trimToWidth("Click to play. Moving stops looping ones. Everyone with Deflink sees them.", pw - 166 - 46), x0 + 44, py + 33, MUT, false);
 		ctx.drawText(textRenderer, wheelSlot >= 0 ? "Now click an emote for slot " + (wheelSlot + 1) : "Emote wheel (hold Y) - click a slot to change it:", x0, emoteWheelY, wheelSlot >= 0 ? ACC : MUT, false);
+		ctx.drawText(textRenderer, "With a teammate (stand next to them, they get a yes/no):", x0, duoY, MUT, false);
 		ctx.drawText(textRenderer, "Everyone with Deflink sees your emotes. Dances last until you move.", x0, py + ph - 18, DIM, false);
 	}
 
@@ -2376,7 +2505,7 @@ public class DeflinkScreen extends Screen {
 		ctx.createNewRootLayer();
 		int[] b = searchBox();
 		int x = Math.min(b[0], px + pw - b[2]), y = b[1], w = b[2];
-		int h = Math.max(1, hits.size()) * 20 + 4;
+		int h = Math.max(1, hits.size()) * 22 + 4;
 		for (int i = 1; i <= 4; i++) ctx.fill(x - i, y - i + 2, x + w + i, y + h + i + 2, (int) (50 * (1 - i / 5f)) << 24);
 		ctx.fill(x, y, x + w, y + h, 0xF4141417);
 		ctx.fill(x, y, x + w, y + 1, 0x60E89868);
@@ -2387,16 +2516,16 @@ public class DeflinkScreen extends Screen {
 		searchSel = Math.max(0, Math.min(searchSel, hits.size() - 1));
 		for (int i = 0; i < hits.size(); i++) {
 			Hit hh = hits.get(i);
-			int ry = y + 2 + i * 20;
-			boolean hov = mouseX >= x && mouseX < x + w && mouseY >= ry && mouseY < ry + 20;
+			int ry = y + 2 + i * 22;
+			boolean hov = mouseX >= x && mouseX < x + w && mouseY >= ry && mouseY < ry + 22;
 			if (hov) searchSel = i;
 			if (i == searchSel) {
-				ctx.fill(x + 2, ry, x + w - 2, ry + 20, 0x30E89868);
-				ctx.fill(x + 2, ry, x + 3, ry + 20, ACC);
+				ctx.fill(x + 2, ry, x + w - 2, ry + 22, 0x30E89868);
+				ctx.fill(x + 2, ry, x + 3, ry + 22, ACC);
 			}
-			ctx.drawItem(new ItemStack(hh.icon), x + 6, ry + 2);
+			ctx.drawItem(new ItemStack(hh.icon), x + 6, ry + 3);
 			ctx.drawText(textRenderer, textRenderer.trimToWidth(hh.label, w - 34), x + 26, ry + 2, TXT, false);
-			ctx.drawText(textRenderer, textRenderer.trimToWidth(hh.where, w - 34), x + 26, ry + 11, DIM, false);
+			ctx.drawText(textRenderer, textRenderer.trimToWidth(hh.where, w - 34), x + 26, ry + 12, DIM, false);
 		}
 	}
 
@@ -2406,10 +2535,10 @@ public class DeflinkScreen extends Screen {
 		int[] b = searchBox();
 		int x = Math.min(b[0], px + pw - b[2]), y = b[1], w = b[2];
 		for (int i = 0; i < hits.size(); i++) {
-			int ry = y + 2 + i * 20;
-			if (mx >= x && mx < x + w && my >= ry && my < ry + 20) { runHit(hits.get(i)); return true; }
+			int ry = y + 2 + i * 22;
+			if (mx >= x && mx < x + w && my >= ry && my < ry + 22) { runHit(hits.get(i)); return true; }
 		}
-		if (mx >= x && mx < x + w && my >= y && my < y + hits.size() * 20 + 4) return true;
+		if (mx >= x && mx < x + w && my >= y && my < y + hits.size() * 22 + 4) return true;
 		return false;
 	}
 
@@ -2501,6 +2630,10 @@ public class DeflinkScreen extends Screen {
 			}
 		}
 		super.render(ctx, mouseX, mouseY, delta);
+		if (tab == Tab.WARDROBE) for (int[] cs : colorSpots) {
+			ctx.fill(cs[0], cs[1], cs[0] + 10, cs[1] + 10, 0xFF000000);
+			ctx.fill(cs[0] + 1, cs[1] + 1, cs[0] + 9, cs[1] + 9, 0xFF000000 | cs[2]);
+		}
 		if (sp < 1) {
 			// the new tab fades in
 			ctx.createNewRootLayer();
@@ -2581,6 +2714,12 @@ public class DeflinkScreen extends Screen {
 			return true;
 		}
 		if (tab == Tab.BROWSER && browserScroll(mouseX, mouseY, v)) return true;
+		if ((tab == Tab.SETTINGS || tab == Tab.LOOKS) && settingsMaxScroll > 0 && settingsArea != null && mouseX >= settingsArea[0] - 4) {
+			int before = settingsScroll;
+			settingsScroll = Math.max(0, Math.min(settingsMaxScroll, settingsScroll - (int) (v * 21)));
+			if (settingsScroll != before) reopen();
+			return true;
+		}
 		if (tab == Tab.CHATS) {
 			int max = Math.max(0, chatContent - chatView);
 			chatScroll = Math.max(0, Math.min(max, chatScroll + (int) (v * 20)));

@@ -13,6 +13,7 @@ public final class Warnings {
 
 	private static float prevHp;
 	private static int prevTotems;
+	private static long prevPopAt;
 	private static int prevArmor;
 	private static boolean prevDead;
 	private static boolean known;
@@ -21,6 +22,7 @@ public final class Warnings {
 		known = ms.receivedAt > 0;
 		prevHp = ms.hp;
 		prevTotems = ms.totems;
+		prevPopAt = ms.popAt;
 		prevArmor = ms.lowestArmorPercent();
 		prevDead = ms.dead;
 	}
@@ -33,10 +35,12 @@ public final class Warnings {
 			return;
 		}
 		if (c.alertLowHp.on && ms.hp <= c.alertLowHp.threshold && prevHp > c.alertLowHp.threshold && !ms.dead) play(c.alertLowHp);
-		if (prevTotems > 0 && ms.totems >= 0 && ms.totems < prevTotems) {
-			if (ms.totems == 0) play(c.alertNoTotems);
-			else play(c.alertTotemPop);
-		}
+		// a pop is only a pop when their game says so (dropping or storing totems also lowers the count)
+		boolean popped = ms.popAt >= 0 ? ms.popAt > prevPopAt && prevPopAt >= 0
+				: prevTotems > 0 && ms.totems >= 0 && ms.totems < prevTotems; // older Deflink: best guess
+		boolean ranOut = prevTotems > 0 && ms.totems == 0;
+		if (ranOut) play(c.alertNoTotems);
+		else if (popped) play(c.alertTotemPop);
 		int armor = ms.lowestArmorPercent();
 		int thr = Math.round(c.alertArmor.threshold * 100);
 		if (armor <= thr && prevArmor > thr) play(c.alertArmor);
