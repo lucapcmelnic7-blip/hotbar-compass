@@ -77,6 +77,27 @@ public class CosmeticsTest implements FabricClientGameTest {
 				context.waitTicks(4);
 				context.takeScreenshot("cos_" + String.format("%02d", n) + "_front");
 			}
+			// recoloured: blue crown with green gems, purple angel wings
+			context.runOnClient(mc -> {
+				Config c = Config.get();
+				c.cosmetics.clear();
+				put(c, Catalog.Slot.HEAD, "crown");
+				put(c, Catalog.Slot.WINGS, "angel");
+				c.cosmeticColors.put("HEAD", new int[]{0x44AAFF, 0x30E060});
+				c.cosmeticColors.put("WINGS", new int[]{0xB070FF, -1});
+				Cosmetics.changed();
+				mc.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+			});
+			context.waitTicks(8);
+			context.takeScreenshot("cos_colours_back");
+			context.runOnClient(mc -> { mc.options.setPerspective(Perspective.THIRD_PERSON_FRONT); Config.get().cosmeticColors.clear(); });
+			context.waitTicks(4);
+			context.takeScreenshot("cos_colours_front");
+			// a duo emote (just me here)
+			context.runOnClient(mc -> { Config.get().cosmetics.clear(); Cosmetics.changed(); Cosmetics.playEmote("duo_highfive"); });
+			context.waitTicks(10);
+			context.takeScreenshot("cos_duo_highfive");
+			context.runOnClient(mc -> Cosmetics.playEmote(""));
 			// flying: wings spread
 			context.runOnClient(mc -> {
 				Config c = Config.get();

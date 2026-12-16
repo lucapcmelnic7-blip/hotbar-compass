@@ -251,6 +251,28 @@ public final class HostServer {
 		dirty = true;
 	}
 
+	/** One copy of the team per day (the last 7 days are kept), in case something goes really wrong. */
+	private void dailyBackup() {
+		try {
+			String day = java.time.LocalDate.now().toString();
+			Path root = dir.resolve("backups"), d = root.resolve(day);
+			if (Files.exists(d)) return;
+			Files.createDirectories(d);
+			Files.copy(dir.resolve("team.json"), d.resolve("team.json"));
+			Files.copy(dir.resolve("history.json"), d.resolve("history.json"));
+			try (var list = Files.list(root)) {
+				List<Path> days = new ArrayList<>(list.filter(Files::isDirectory).sorted().toList());
+				while (days.size() > 7) {
+					Path old = days.remove(0);
+					try (var fs = Files.list(old)) { for (Path f : fs.toList()) Files.deleteIfExists(f); }
+					Files.deleteIfExists(old);
+				}
+			}
+		} catch (Exception e) {
+			DeflinkClient.LOGGER.debug("Daily backup failed", e);
+		}
+	}
+
 	/** Keeps the stand-in order complete and sane: owner first, every member once, nobody who left. */
 	private void fixOrder() {
 		if (data.order == null) data.order = new ArrayList<>();
@@ -284,6 +306,7 @@ public final class HostServer {
 			JsonArray arr = new JsonArray();
 			for (JsonObject m : history) arr.add(m);
 			SafeFiles.writeString(dir.resolve("history.json"), arr.toString());
+			dailyBackup();
 		} catch (Exception e) {
 			dirty = true;
 			DeflinkClient.LOGGER.warn("Could not save team data", e);
