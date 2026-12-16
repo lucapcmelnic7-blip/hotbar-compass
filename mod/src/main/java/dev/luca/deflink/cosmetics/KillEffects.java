@@ -611,7 +611,7 @@ public final class KillEffects {
 				m.push();
 				m.translate(p.x, p.y, p.z);
 				m.multiply(new org.joml.Quaternionf().rotationY(-r.yaw + (float) Math.PI / 2 + shake));
-				m.scale(s * 1.4f / 16f, -s * 1.4f / 16f, s * 1.4f / 16f);
+				m.scale(s * 1.4f, -s * 1.4f, s * 1.4f);
 				MinecraftClient mc = MinecraftClient.getInstance();
 				int light = mc.world == null ? full : net.minecraft.client.render.WorldRenderer.getLightmapCoordinates(mc.world, net.minecraft.util.math.BlockPos.ofFloored(r.at.x, r.at.y + 0.5, r.at.z));
 				pot.renderDirect(m, vcp, light);
