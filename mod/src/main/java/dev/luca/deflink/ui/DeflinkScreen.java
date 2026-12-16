@@ -2129,14 +2129,11 @@ public class DeflinkScreen extends Screen {
 			}
 			Catalog.Entry e = list.get(idx - 1);
 			boolean on = e.id().equals(worn);
-			if (e.id().equals("custom")) {
-				button(bx, by, bw, "   " + e.name() + (on ? "  ✔" : ""), () -> {
-					if (Config.get().capeHash.isEmpty()) chooseCape(); else { Cosmetics.wear(Catalog.Slot.CAPE, "custom"); reopen(); }
-				});
-			} else {
-				button(bx, by, bw, "   " + e.name() + (on ? "  ✔" : ""), () -> { Cosmetics.wear(wardSlot, e.id()); reopen(); });
-			}
-			iconSpots.add(new Object[]{new ItemStack(e.icon()), bx + 3, by + 2, on});
+			Runnable act = e.id().equals("custom")
+					? () -> { if (Config.get().capeHash.isEmpty()) chooseCape(); else { Cosmetics.wear(Catalog.Slot.CAPE, "custom"); reopen(); } }
+					: () -> { Cosmetics.wear(wardSlot, e.id()); reopen(); };
+			addDrawableChild(DButton.make(Text.literal(e.name() + (on ? "  ✔" : "")), b -> act.run())
+					.icon(new ItemStack(e.icon())).dimensions(bx, by, bw, 20).build());
 		}
 		y += Math.min(rows, rowsFit) * 21 + 4;
 		bw = (w - 2) / 2;
@@ -2376,7 +2373,7 @@ public class DeflinkScreen extends Screen {
 		ctx.createNewRootLayer();
 		int[] b = searchBox();
 		int x = Math.min(b[0], px + pw - b[2]), y = b[1], w = b[2];
-		int h = Math.max(1, hits.size()) * 20 + 4;
+		int h = Math.max(1, hits.size()) * 22 + 4;
 		for (int i = 1; i <= 4; i++) ctx.fill(x - i, y - i + 2, x + w + i, y + h + i + 2, (int) (50 * (1 - i / 5f)) << 24);
 		ctx.fill(x, y, x + w, y + h, 0xF4141417);
 		ctx.fill(x, y, x + w, y + 1, 0x60E89868);
@@ -2387,16 +2384,16 @@ public class DeflinkScreen extends Screen {
 		searchSel = Math.max(0, Math.min(searchSel, hits.size() - 1));
 		for (int i = 0; i < hits.size(); i++) {
 			Hit hh = hits.get(i);
-			int ry = y + 2 + i * 20;
-			boolean hov = mouseX >= x && mouseX < x + w && mouseY >= ry && mouseY < ry + 20;
+			int ry = y + 2 + i * 22;
+			boolean hov = mouseX >= x && mouseX < x + w && mouseY >= ry && mouseY < ry + 22;
 			if (hov) searchSel = i;
 			if (i == searchSel) {
-				ctx.fill(x + 2, ry, x + w - 2, ry + 20, 0x30E89868);
-				ctx.fill(x + 2, ry, x + 3, ry + 20, ACC);
+				ctx.fill(x + 2, ry, x + w - 2, ry + 22, 0x30E89868);
+				ctx.fill(x + 2, ry, x + 3, ry + 22, ACC);
 			}
-			ctx.drawItem(new ItemStack(hh.icon), x + 6, ry + 2);
+			ctx.drawItem(new ItemStack(hh.icon), x + 6, ry + 3);
 			ctx.drawText(textRenderer, textRenderer.trimToWidth(hh.label, w - 34), x + 26, ry + 2, TXT, false);
-			ctx.drawText(textRenderer, textRenderer.trimToWidth(hh.where, w - 34), x + 26, ry + 11, DIM, false);
+			ctx.drawText(textRenderer, textRenderer.trimToWidth(hh.where, w - 34), x + 26, ry + 12, DIM, false);
 		}
 	}
 
@@ -2406,10 +2403,10 @@ public class DeflinkScreen extends Screen {
 		int[] b = searchBox();
 		int x = Math.min(b[0], px + pw - b[2]), y = b[1], w = b[2];
 		for (int i = 0; i < hits.size(); i++) {
-			int ry = y + 2 + i * 20;
-			if (mx >= x && mx < x + w && my >= ry && my < ry + 20) { runHit(hits.get(i)); return true; }
+			int ry = y + 2 + i * 22;
+			if (mx >= x && mx < x + w && my >= ry && my < ry + 22) { runHit(hits.get(i)); return true; }
 		}
-		if (mx >= x && mx < x + w && my >= y && my < y + hits.size() * 20 + 4) return true;
+		if (mx >= x && mx < x + w && my >= y && my < y + hits.size() * 22 + 4) return true;
 		return false;
 	}
 

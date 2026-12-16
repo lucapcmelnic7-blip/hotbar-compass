@@ -319,12 +319,11 @@ public final class KillEffects {
 				sound(mc, at, "block.note_block.chime", 0.8f, 1.6f);
 				// the arc faces whoever is watching
 				r.yaw = (float) Math.toRadians(mc.gameRenderer.getCamera().getYaw());
-				for (int i = 0; i < 2; i++) {
-					Vec3d end = rainbowEnd(r, i == 0 ? 0 : 1);
-					for (int k = 0; k < 6; k++)
-						SoftFx.add(SoftFx.SMOKE, end.x + (R.nextDouble() - 0.5) * 0.6, end.y + R.nextDouble() * 0.4, end.z + (R.nextDouble() - 0.5) * 0.6)
-								.vel(0, 0.005, 0).size(0.35f, 0.7f).life(2.2f).col(0xFFFFFF).lit().a(0.9f).spin(0.01f);
-				}
+				// a soft cloud where the rainbow lands (the pot of gold is at the other end)
+				Vec3d end = rainbowEnd(r, 1);
+				for (int k = 0; k < 6; k++)
+					SoftFx.add(SoftFx.SMOKE, end.x + (R.nextDouble() - 0.5) * 0.6, end.y + R.nextDouble() * 0.4, end.z + (R.nextDouble() - 0.5) * 0.6)
+							.vel(0, 0.005, 0).size(0.3f, 0.6f).life(2.2f).col(0xFFFFFF).lit().a(0.9f).spin(0.01f);
 			}
 			case "meteor" -> {
 				sound(mc, at.add(6, 14, 3), "entity.blaze.shoot", 1f, 0.4f);
@@ -504,7 +503,7 @@ public final class KillEffects {
 					for (int i = 0; i < 34; i++) {
 						double a = R.nextDouble() * Math.PI * 2, sp = 0.05 + R.nextDouble() * 0.12;
 						SoftFx.P c = SoftFx.add(SoftFx.COIN, pot.x, pot.y + 0.75, pot.z).vel(Math.cos(a) * sp, 0.25 + R.nextDouble() * 0.2, Math.sin(a) * sp)
-								.grav(0.03f).drag(0.985f).size(0.13f, 0.12f).life(2.2f + R.nextFloat()).lit().spin(0.35f + R.nextFloat() * 0.3f);
+								.grav(0.03f).drag(0.985f).size(0.13f, 0.12f).life(2.2f + R.nextFloat()).spin(0.35f + R.nextFloat() * 0.3f);
 						c.bounce = true;
 					}
 					for (int i = 0; i < 16; i++)

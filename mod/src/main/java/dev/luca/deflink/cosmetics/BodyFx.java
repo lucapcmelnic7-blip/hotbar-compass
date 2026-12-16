@@ -52,7 +52,7 @@ public final class BodyFx {
 		if (fx.isEmpty()) return;
 		switch (fx) {
 			case "footprints" -> {
-				if (!p.isOnGround() || p.isSneaking() && false) return;
+				if (!p.isOnGround() && !(Math.abs(p.getVelocity().y) < 0.01 && !mc.world.isAir(p.getBlockPos().down()) && p.getY() - Math.floor(p.getY()) < 0.05)) return;
 				double[] l = LAST_STEP.get(p.getUuid());
 				double dx = l == null ? 99 : p.getX() - l[0], dz = l == null ? 99 : p.getZ() - l[1];
 				if (dx * dx + dz * dz < 0.55 * 0.55) return;
@@ -154,6 +154,11 @@ public final class BodyFx {
 		SoftFx.vert(vc, e, x - cs - sn, y, z - sn + cs, u0, v1, argb, light);
 		SoftFx.vert(vc, e, x + cs - sn, y, z + sn + cs, u1, v1, argb, light);
 		SoftFx.vert(vc, e, x + cs + sn, y, z + sn - cs, u1, v0, argb, light);
+		// and the other side, so it shows from any angle
+		SoftFx.vert(vc, e, x + cs + sn, y, z + sn - cs, u1, v0, argb, light);
+		SoftFx.vert(vc, e, x + cs - sn, y, z + sn + cs, u1, v1, argb, light);
+		SoftFx.vert(vc, e, x - cs - sn, y, z - sn + cs, u0, v1, argb, light);
+		SoftFx.vert(vc, e, x - cs + sn, y, z - sn - cs, u0, v0, argb, light);
 	}
 
 	private static void drawPlayer(MatrixStack m, VertexConsumer vc, Ghost g, int col, int light) {

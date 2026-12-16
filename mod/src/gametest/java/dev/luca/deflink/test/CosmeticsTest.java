@@ -115,6 +115,12 @@ public class CosmeticsTest implements FabricClientGameTest {
 				}
 				context.takeScreenshot("cos_body_" + w[0]);
 			}
+			// the pause menu with the Deflink card
+			context.runOnClient(mc -> { mc.options.hudHidden = false; mc.setScreen(new net.minecraft.client.gui.screen.GameMenuScreen(true)); });
+			context.waitTicks(15);
+			context.takeScreenshot("cos_pause_menu");
+			context.runOnClient(mc -> { mc.setScreen(null); mc.options.hudHidden = true; });
+			context.waitTicks(5);
 			// rainbow kill
 			context.runOnClient(mc -> {
 				Config.get().cosmetics.clear();
