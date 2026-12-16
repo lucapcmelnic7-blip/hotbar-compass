@@ -147,8 +147,19 @@ public final class Catalog {
 	};
 
 
+	/** Emotes for two (started together with a teammate, see DuoEmotes). */
+	public static final Emote[] DUO = {
+			new Emote("duo_highfive", "High five", 1600, Items.SLIME_BALL),
+			new Emote("duo_hug", "Hug", 2400, Items.PINK_TULIP),
+			new Emote("duo_handshake", "Handshake", 1900, Items.LEAD),
+			new Emote("duo_fistbump", "Fist bump", 1400, Items.IRON_INGOT),
+			new Emote("duo_dance", "Dance together", 0, Items.MUSIC_DISC_CAT),
+			new Emote("duo_bow", "Bow to each other", 2200, Items.GOLDEN_HELMET),
+	};
+
 	public static Emote emote(String id) {
 		for (Emote e : EMOTES) if (e.id.equals(id)) return e;
+		for (Emote e : DUO) if (e.id.equals(id)) return e;
 		return null;
 	}
 }

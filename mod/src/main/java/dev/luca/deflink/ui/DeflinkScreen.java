@@ -2321,7 +2321,18 @@ public class DeflinkScreen extends Screen {
 			ButtonWidget b = button(x0 + (i % 4) * (sw + 2), y + 12 + (i / 4) * 20, sw, (i + 1) + ". " + (e == null ? "-" : e.name()), () -> { wheelSlot = wheelSlot == idx ? -1 : idx; reopen(); });
 			b.active = wheelSlot != i;
 		}
+		// emotes for two
+		duoY = y + 56;
+		int dw = (w - 4) / 3;
+		for (int i = 0; i < dev.luca.deflink.team.DuoEmotes.ALL.length; i++) {
+			var d = dev.luca.deflink.team.DuoEmotes.ALL[i];
+			int by = duoY + 12 + (i / 3) * 19;
+			if (by > py + ph - 40) break;
+			ibutton(x0 + (i % 3) * (dw + 2), by, dw, 18, d.icon(), d.name(), () -> dev.luca.deflink.team.DuoEmotes.ask(d));
+		}
 	}
+
+	private int duoY;
 
 	private int emoteWheelY;
 
@@ -2332,6 +2343,7 @@ public class DeflinkScreen extends Screen {
 		ctx.drawText(textRenderer, "Emotes", x0, py + 33, ACC, true);
 		ctx.drawText(textRenderer, textRenderer.trimToWidth("Click to play. Moving stops looping ones. Everyone with Deflink sees them.", pw - 166 - 46), x0 + 44, py + 33, MUT, false);
 		ctx.drawText(textRenderer, wheelSlot >= 0 ? "Now click an emote for slot " + (wheelSlot + 1) : "Emote wheel (hold Y) - click a slot to change it:", x0, emoteWheelY, wheelSlot >= 0 ? ACC : MUT, false);
+		ctx.drawText(textRenderer, "With a teammate (stand next to them, they get a yes/no):", x0, duoY, MUT, false);
 		ctx.drawText(textRenderer, "Everyone with Deflink sees your emotes. Dances last until you move.", x0, py + ph - 18, DIM, false);
 	}
 

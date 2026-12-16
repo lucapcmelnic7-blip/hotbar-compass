@@ -979,6 +979,11 @@ public final class HostServer {
 				dirty = true;
 			}
 			case "ping", "death", "pop", "onway", "kill" -> {}
+			case "duo", "duo_go" -> {
+				if (!Wire.str(m, "id", "").matches("duo_[a-z]{2,12}")) return false;
+				for (String k : new String[]{"to", "a", "b"}) if (m.has(k) && !Wire.str(m, k, "").matches("[0-9a-f]{32}")) return false;
+				if (m.toString().length() > 400) return false;
+			}
 			case "streak" -> {
 				String title = Wire.str(m, "title", "");
 				if (title.length() > 24 || !title.matches("[A-Z ]+")) return false;

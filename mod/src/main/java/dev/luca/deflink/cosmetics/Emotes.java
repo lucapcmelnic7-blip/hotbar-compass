@@ -98,6 +98,38 @@ public final class Emotes {
 				p(0, a(0, -30, 0), null, null, null, null, null), p(0.2f, a(0, 30, 0), null, null, null, null, null),
 				p(0.4f, a(0, -30, 0), null, null, null, null, null), p(0.6f, a(0, 30, 0), null, null, null, null, null),
 				p(0.8f, a(0, -30, 0), null, null, null, null, null), p(1, a(0, 0, 0), null, null, null, null, null)));
+		// ---- emotes for two
+		ANIMS.put("duo_highfive", new Anim(1600, false,
+				p(0, null, null, a(-60, 0, 0), null, null, null),
+				p(0.3f, a(-10, 0, 0), null, a(-170, 10, -10), null, null, null),
+				p(0.45f, a(-5, 0, 0), null, a(-145, 10, -5), null, null, null),
+				p(0.6f, a(-5, 0, 0), null, a(-160, 10, -10), null, null, null),
+				p(1, null, null, a(-40, 0, 0), null, null, null)));
+		ANIMS.put("duo_hug", new Anim(2400, false,
+				p(0, null, null, a(-70, -35, 0), a(-70, 35, 0), null, null),
+				p(0.3f, a(10, 0, 8), null, a(-85, 35, 0), a(-85, -35, 0), null, null),
+				p(0.5f, a(10, 0, -8), null, a(-85, 40, 0), a(-85, -40, 0), null, null),
+				p(0.75f, a(10, 0, 8), null, a(-85, 35, 0), a(-85, -35, 0), null, null),
+				p(1, null, null, a(-30, 0, 0), a(-30, 0, 0), null, null)));
+		ANIMS.put("duo_handshake", new Anim(1900, false,
+				p(0, null, null, a(-50, 15, 0), null, null, null),
+				p(0.25f, a(5, 0, 0), null, a(-70, 15, 0), null, null, null),
+				p(0.4f, null, null, a(-50, 15, 0), null, null, null),
+				p(0.55f, a(5, 0, 0), null, a(-70, 15, 0), null, null, null),
+				p(0.7f, null, null, a(-50, 15, 0), null, null, null),
+				p(1, null, null, a(-20, 0, 0), null, null, null)));
+		ANIMS.put("duo_fistbump", new Anim(1400, false,
+				p(0, null, null, a(-20, 0, 0), null, null, null),
+				p(0.3f, null, a(0, -10, 0), a(-40, 0, 0), null, null, null),
+				p(0.5f, a(-5, 0, 0), a(0, 5, 0), a(-90, 5, 0), null, null, null),
+				p(0.7f, null, null, a(-85, 5, 0), null, null, null),
+				p(1, null, null, a(-10, 0, 0), null, null, null)));
+		ANIMS.put("duo_dance", new Anim(1600, true,
+				p(0, a(0, 0, -8), null, a(-150, 0, 30), a(-150, 0, -30), a(-20, 0, 0), a(15, 0, 0)),
+				p(0.25f, a(-8, 0, 0), null, a(-120, 0, 10), a(-120, 0, -10), a(0, 0, 0), a(0, 0, 0)),
+				p(0.5f, a(0, 0, 8), null, a(-150, 0, 30), a(-150, 0, -30), a(15, 0, 0), a(-20, 0, 0)),
+				p(0.75f, a(-8, 0, 0), null, a(-120, 0, 10), a(-120, 0, -10), a(0, 0, 0), a(0, 0, 0)),
+				p(1, a(0, 0, -8), null, a(-150, 0, 30), a(-150, 0, -30), a(-20, 0, 0), a(15, 0, 0))));
 		ANIMS.put("headbang", new Anim(800, true,
 				p(0, a(-25, 0, 0), a(-5, 0, 0), a(-40, 0, 10), a(-40, 0, -10), null, null),
 				p(0.5f, a(40, 0, 0), a(10, 0, 0), a(-60, 0, 10), a(-60, 0, -10), null, null),
@@ -230,6 +262,9 @@ public final class Emotes {
 				p(0, a(-10, 20, 0), null, a(-170, 0, 25), a(20, 0, -8), a(0, 0, 5), a(0, 0, -5)),
 				p(0.5f, a(10, -20, 0), null, a(30, 0, 50), a(10, 0, -8), a(-25, 0, 5), a(10, 0, -5)),
 				p(1, a(-10, 20, 0), null, a(-170, 0, 25), a(20, 0, -8), a(0, 0, 5), a(0, 0, -5))));
+		ANIMS.put("duo_bow", ANIMS.get("bow"));
+		ROOT.put("duo_bow", ROOT.get("bow"));
+		ROOT.put("duo_dance", ROOT.get("dance"));
 		ANIMS.put("headbang", new Anim(800, true,
 				p(0, a(-25, 0, 0), null, a(-40, 0, 10), a(-40, 0, -10), null, null),
 				p(0.5f, a(40, 0, 0), null, a(-60, 0, 10), a(-60, 0, -10), null, null),
