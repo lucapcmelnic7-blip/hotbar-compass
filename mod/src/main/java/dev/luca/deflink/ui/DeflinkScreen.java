@@ -15,6 +15,7 @@ import dev.luca.deflink.team.Images;
 import dev.luca.deflink.team.MateState;
 import dev.luca.deflink.cosmetics.CapeTextures;
 import dev.luca.deflink.cosmetics.Catalog;
+import dev.luca.deflink.cosmetics.CosmeticModel;
 import dev.luca.deflink.cosmetics.Cosmetics;
 import dev.luca.deflink.cosmetics.Profile;
 import dev.luca.deflink.team.TeamActions;
@@ -2063,6 +2064,12 @@ public class DeflinkScreen extends Screen {
 	}
 
 	private static boolean wardSets = false;
+	private final List<int[]> colorSpots = new ArrayList<>();
+
+	private static dev.luca.deflink.cosmetics.CosmeticModel modelOf(Catalog.Slot slot, String id) {
+		String n = dev.luca.deflink.cosmetics.CosmeticsFeature.model(slot, id);
+		return n == null ? null : dev.luca.deflink.cosmetics.CosmeticModel.get(n);
+	}
 	private static int wardScroll = 0;
 	private int[] wardRows;
 
@@ -2131,7 +2138,10 @@ public class DeflinkScreen extends Screen {
 		int cols = list.size() > 9 ? 3 : 2;
 		int bw = (w - 2 * (cols - 1)) / cols;
 		// a scrolling grid: only the rows that fit are made, the mouse wheel moves it
+		CosmeticModel tm = worn.isEmpty() ? null : modelOf(wardSlot, worn);
+		boolean tintable = tm != null && tm.tints != null;
 		int extra = (wardSlot == Catalog.Slot.CAPE || wardSlot == Catalog.Slot.KILL) ? 24 : 0;
+		if (tintable) extra += 24;
 		int maxY = py + ph - 44 - extra;
 		int rowsFit = Math.max(1, (maxY - y) / 21);
 		int total = list.size() + 1, rows = (total + cols - 1) / cols;
@@ -2154,6 +2164,26 @@ public class DeflinkScreen extends Screen {
 					.icon(new ItemStack(e.icon())).dimensions(bx, by, bw, 20).build());
 		}
 		y += Math.min(rows, rowsFit) * 21 + 4;
+		colorSpots.clear();
+		if (tintable) {
+			// recolour what you're wearing: main and accent colour
+			int cw2 = (w - 4) / 3;
+			int[] cur = mine.colors(wardSlot);
+			for (int k = 0; k < 2; k++) {
+				final int which = k;
+				int col = cur != null && cur[k] >= 0 ? cur[k] : tm.tints[k];
+				int bx = x0 + k * (cw2 + 2);
+				button(bx, y, cw2, (k == 0 ? "Main" : "Accent") + " colour", () -> client.setScreen(new ColorPickerScreen(this,
+						(which == 0 ? "Main" : "Accent") + " colour", col, rgb -> Cosmetics.setColor(wardSlot, which, rgb))));
+				colorSpots.add(new int[]{bx + 4, y + 5, col});
+			}
+			button(x0 + 2 * (cw2 + 2), y, w - 2 * (cw2 + 2), "Original colours", () -> {
+				Cosmetics.setColor(wardSlot, 0, -1);
+				Cosmetics.setColor(wardSlot, 1, -1);
+				reopen();
+			});
+			y += 24;
+		}
 		bw = (w - 2) / 2;
 		if (wardSlot == Catalog.Slot.CAPE) {
 			button(x0, y, bw, "Choose picture...", this::chooseCape);
@@ -2516,6 +2546,10 @@ public class DeflinkScreen extends Screen {
 			}
 		}
 		super.render(ctx, mouseX, mouseY, delta);
+		if (tab == Tab.WARDROBE) for (int[] cs : colorSpots) {
+			ctx.fill(cs[0], cs[1], cs[0] + 10, cs[1] + 10, 0xFF000000);
+			ctx.fill(cs[0] + 1, cs[1] + 1, cs[0] + 9, cs[1] + 9, 0xFF000000 | cs[2]);
+		}
 		if (sp < 1) {
 			// the new tab fades in
 			ctx.createNewRootLayer();

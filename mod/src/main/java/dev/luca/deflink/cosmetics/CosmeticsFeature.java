@@ -16,7 +16,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
 		super(ctx);
 	}
 
-	private static String model(Catalog.Slot slot, String id) {
+	public static String model(Catalog.Slot slot, String id) {
 		return switch (slot) {
 			case WINGS -> id + "_wings";
 			case BACK, HEAD, FACE, TAIL -> id;
@@ -44,7 +44,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
 			body.body.applyTransform(matrices);
 			// wings sit on top of a backpack
 			if (s == Catalog.Slot.WINGS && !p.get(Catalog.Slot.BACK).isEmpty()) matrices.translate(0, 0, 3.2f / 16f);
-			m.render(matrices, queue, light, anim);
+			m.render(matrices, queue, light, anim, p.colors(s));
 			matrices.pop();
 		}
 		String hat = p.get(Catalog.Slot.HEAD);
@@ -58,14 +58,14 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, P
 			if (s == Catalog.Slot.HALO) {
 				// float above the hat (if any), bobbing gently
 				float lift = hat.isEmpty() ? 0 : switch (hat) {
-					case "top_hat" -> 6.5f; case "witch_hat" -> 8f; case "santa_hat" -> 5.5f; case "cowboy_hat" -> 4f; case "wizard_hat" -> 10f;
-					case "chef_hat" -> 7f; case "viking_helmet" -> 6f; case "pirate_hat" -> 5f; case "party_hat" -> 7f; case "beanie" -> 5f;
-					case "propeller_cap" -> 4.5f; case "fedora" -> 3.5f; case "grad_cap" -> 1.5f; case "frog_hat" -> 3.5f; case "mushroom_cap" -> 4f;
-					case "astronaut" -> 4.5f; case "bunny_ears" -> 6f; case "crown" -> 3.5f; default -> 2.5f;
+					case "top_hat" -> 5f; case "witch_hat" -> 8.5f; case "santa_hat" -> 5f; case "cowboy_hat" -> 2f; case "wizard_hat" -> 10f;
+					case "chef_hat" -> 4.5f; case "viking_helmet" -> 4f; case "pirate_hat" -> 2.5f; case "party_hat" -> 6f; case "beanie" -> 3.5f;
+					case "propeller_cap" -> 2.5f; case "fedora" -> 1.5f; case "grad_cap" -> 0.5f; case "frog_hat" -> 2.5f; case "mushroom_cap" -> 2f;
+					case "astronaut" -> 0f; case "bunny_ears" -> 5f; case "crown" -> 2.5f; case "cat_ears" -> 1.5f; default -> 1f;
 				};
 				matrices.translate(0, (-lift + (float) Math.sin(mo.age * 0.08) * 0.5f) / 16f, 0);
 			}
-			m.render(matrices, queue, light, anim);
+			m.render(matrices, queue, light, anim, p.colors(s));
 			matrices.pop();
 		}
 	}

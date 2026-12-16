@@ -48,14 +48,14 @@ def collect(model, anim=None, tex=None):
                 P = [tr(q) for q in pts]
                 u0, v0, u1, v1 = uv[0] / tw, uv[1] / th, uv[2] / tw, uv[3] / th
                 U = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
-                tris.append((P[0], P[1], P[2], U[0], U[1], U[2], b.get('glow', False)))
-                tris.append((P[0], P[2], P[3], U[0], U[2], U[3], b.get('glow', False)))
+                tris.append((P[0], P[1], P[2], U[0], U[1], U[2], b.get('glow', False), b.get('tint', 0)))
+                tris.append((P[0], P[2], P[3], U[0], U[2], U[3], b.get('glow', False), b.get('tint', 0)))
         for q in p['quads']:
             P = [tr(x) for x in q['p']]
             u0, v0, u1, v1 = q['uv'][0] / tw, q['uv'][1] / th, q['uv'][2] / tw, q['uv'][3] / th
             U = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
-            tris.append((P[0], P[1], P[2], U[0], U[1], U[2], q.get('glow', False)))
-            tris.append((P[0], P[2], P[3], U[0], U[2], U[3], q.get('glow', False)))
+            tris.append((P[0], P[1], P[2], U[0], U[1], U[2], q.get('glow', False), q.get('tint', 0)))
+            tris.append((P[0], P[2], P[3], U[0], U[2], U[3], q.get('glow', False), q.get('tint', 0)))
         for c in p['children']:
             walk(c, M2)
     for p in model['parts']:
@@ -127,7 +127,9 @@ def render(models, size=420, yaw=30, pitch=15, zoom=None, center=(0, 4, 0), anim
     for model, off, texfile in models:
         tex = np.asarray(Image.open(texfile).convert('RGBA'), np.float32) / 255
         th, tw = tex.shape[:2]
-        for a, b, c, ua, ub, uc, glow in collect(model, anim):
+        tints = [np.ones(3)] + [np.array([((t >> 16) & 255) / 255, ((t >> 8) & 255) / 255, (t & 255) / 255]) for t in model.get('tints', [])]
+        for a, b, c, ua, ub, uc, glow, tint in collect(model, anim):
+            tc = tints[tint] if tint < len(tints) else np.ones(3)
             a, b, c = a + off, b + off, c + off
             n = np.cross(b - a, c - a)
             ln = np.linalg.norm(n)
@@ -136,13 +138,13 @@ def render(models, size=420, yaw=30, pitch=15, zoom=None, center=(0, 4, 0), anim
             n /= ln
             nw = np.array([n[0], -n[1], n[2]])
             k = 1.0 if glow else 0.45 + 0.55 * abs(np.dot(nw, light))
-            def sh(w0, w1, w2, ua=ua, ub=ub, uc=uc, k=k):
+            def sh(w0, w1, w2, ua=ua, ub=ub, uc=uc, k=k, tc=tc):
                 u = w0 * ua[0] + w1 * ub[0] + w2 * uc[0]
                 v = w0 * ua[1] + w1 * ub[1] + w2 * uc[1]
                 ix = np.clip((u * tw).astype(int), 0, tw - 1)
                 iy = np.clip((v * th).astype(int), 0, th - 1)
                 t = tex[iy, ix]
-                return t[..., :3] * k, t[..., 3]
+                return t[..., :3] * k * tc, t[..., 3]
             raster(a, b, c, sh)
     return Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8))
 

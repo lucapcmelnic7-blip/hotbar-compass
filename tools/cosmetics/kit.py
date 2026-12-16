@@ -252,7 +252,7 @@ class Atlas:
         self.keys = {}
 
     def region(self, paint, w, h, key=None, seed=None):
-        w, h = max(2, int(round(w))), max(2, int(round(h)))
+        w, h = max(1, int(round(w))), max(1, int(round(h)))
         k = key if key is not None else (id(paint), w, h)
         if k in self.keys:
             return self.keys[k]
@@ -313,19 +313,19 @@ class Part:
         return p
 
     # a box: every face painted with the same paint (sized to the face)
-    def box(self, f, t, paint, glow=False, key=None, faces=None):
+    def box(self, f, t, paint, glow=False, key=None, faces=None, tint=0):
         f, t = list(map(float, f)), list(map(float, t))
         dx, dy, dz = t[0] - f[0], t[1] - f[1], t[2] - f[2]
         sizes = {'u': (dx, dz), 'd': (dx, dz), 'n': (dx, dy), 's': (dx, dy), 'w': (dz, dy), 'e': (dz, dy)}
         uv = {}
         for fc, (a, b) in sizes.items():
             pp = (faces or {}).get(fc, paint)
-            uv[fc] = self.m.atlas.region(pp, a * D, b * D, key=None if key is None else (key, fc))
-        self.boxes.append({'f': f, 't': t, 'uv': uv, 'glow': glow})
+            uv[fc] = self.m.atlas.region(pp, max(1, round(a * self.m.density)), max(1, round(b * self.m.density)), key=None if key is None else (key, fc))
+        self.boxes.append({'f': f, 't': t, 'uv': uv, 'glow': glow, 'tint': tint})
 
-    def quad(self, pts, region, normals=None, uv=(0, 0, 1, 1), glow=False):
+    def quad(self, pts, region, normals=None, uv=(0, 0, 1, 1), glow=False, tint=0):
         self.quads.append({'p': [list(map(float, p)) for p in pts], 'r': region, 'uvf': uv,
-                           'n': None if normals is None else [list(map(float, n)) for n in normals], 'glow': glow})
+                           'n': None if normals is None else [list(map(float, n)) for n in normals], 'glow': glow, 'tint': tint})
 
     def tri(self, a, b, c, region, normals=None, uv=(0, 0, 1, 1), glow=False):
         self.quad([a, b, c, c], region, None if normals is None else [normals[0], normals[1], normals[2], normals[2]], uv, glow)
@@ -443,7 +443,8 @@ class Part:
         return reg
 
     # a flat painted card (wing piece, feather...): origin + two edge vectors
-    def card(self, o, eu, ev, paint, glow=False, density=D, key=None, bend=0.0, normal=None):
+    def card(self, o, eu, ev, paint, glow=False, density=None, key=None, bend=0.0, normal=None, tint=0):
+        density = density or self.m.density
         o, eu, ev = v3(o), v3(eu), v3(ev)
         reg = self.m.atlas.region(paint, min(256, np.linalg.norm(eu) * density), min(256, np.linalg.norm(ev) * density), key=key)
         n = norm(np.cross(eu, ev)) if normal is None else v3(normal)
@@ -454,9 +455,9 @@ class Part:
                 t0, t1 = i / k, (i + 1) / k
                 off0, off1 = n * bend * math.sin(t0 * math.pi), n * bend * math.sin(t1 * math.pi)
                 pts = [o + eu * t0 + off0, o + eu * t1 + off1, o + eu * t1 + ev + off1, o + eu * t0 + ev + off0]
-                self.quad(pts, reg, [n] * 4, (t0, 0, t1, 1), glow)
+                self.quad(pts, reg, [n] * 4, (t0, 0, t1, 1), glow, tint)
         else:
-            self.quad([o, o + eu, o + eu + ev, o + ev], reg, [n] * 4, (0, 0, 1, 1), glow)
+            self.quad([o, o + eu, o + eu + ev, o + ev], reg, [n] * 4, (0, 0, 1, 1), glow, tint)
         return reg
 
     def sphere(self, c, r, paint, seg=12, rings=8, glow=False, key=None, squash=(1, 1, 1)):
@@ -482,6 +483,8 @@ class Part:
             o = {'f': b['f'], 't': b['t'], 'uv': uv}
             if b['glow']:
                 o['glow'] = True
+            if b.get('tint'):
+                o['tint'] = b['tint']
             out['boxes'].append(o)
         for q in self.quads:
             x0, y0, x1, y1 = q['r'][0]
@@ -494,14 +497,17 @@ class Part:
                 o['n'] = [[round(v, 3) for v in n] for n in q['n']]
             if q['glow']:
                 o['glow'] = True
+            if q.get('tint'):
+                o['tint'] = q['tint']
             out['quads'].append(o)
         out['children'] = [c.to_json(atlas) for c in self.children]
         return out
 
 
 class Model:
-    def __init__(self, name, attach='head', translucent_glow=True):
-        self.name, self.attach, self.tg = name, attach, translucent_glow
+    def __init__(self, name, attach='head', translucent_glow=True, density=4, tints=None):
+        self.name, self.attach, self.tg, self.density = name, attach, translucent_glow, density
+        self.tints = tints
         self.atlas = Atlas()
         self.parts = []
 
@@ -516,6 +522,8 @@ class Model:
         Image.fromarray(a, 'RGBA').save(os.path.join(tex_dir, self.name + '.png'))
         j = {'texture': 'deflink:textures/cosmetics/m/' + self.name + '.png', 'tw': self.atlas.size, 'th': self.atlas.size,
              'attach': self.attach, 'translucentGlow': self.tg, 'parts': [p.to_json(self.atlas) for p in self.parts]}
+        if self.tints:
+            j['tints'] = [int(c.lstrip('#'), 16) for c in self.tints]
         with open(os.path.join(models_dir, self.name + '.json'), 'w') as f:
             json.dump(j, f, separators=(',', ':'))
         nq = sum(1 for _ in self._walk())

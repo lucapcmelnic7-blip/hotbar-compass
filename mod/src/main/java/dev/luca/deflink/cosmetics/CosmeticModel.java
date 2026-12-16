@@ -33,8 +33,8 @@ public final class CosmeticModel {
 		float[] rot(String part, String anim);
 	}
 
-	private static final class Box { float[] f, t; float[][] uv = new float[6][]; boolean glow; }
-	private static final class Quad { float[][] p = new float[4][]; float[][] n; float[] uv; boolean glow; }
+	private static final class Box { float[] f, t; float[][] uv = new float[6][]; boolean glow; int tint; }
+	private static final class Quad { float[][] p = new float[4][]; float[][] n; float[] uv; boolean glow; int tint; }
 	private static final class Part {
 		String name, anim;
 		float[] pivot, rot;
@@ -50,6 +50,8 @@ public final class CosmeticModel {
 	final float tw, th;
 	final boolean translucentGlow, hasGlow;
 	final String attach;
+	/** Default main / accent colours (RGB) for the tinted parts; null when nothing can be recoloured. */
+	public final int[] tints;
 	private final List<Part> parts = new ArrayList<>();
 
 	public static CosmeticModel get(String name) {
@@ -70,6 +72,10 @@ public final class CosmeticModel {
 		th = j.get("th").getAsFloat();
 		translucentGlow = j.has("translucentGlow") && j.get("translucentGlow").getAsBoolean();
 		attach = j.has("attach") ? j.get("attach").getAsString() : "head";
+		if (j.has("tints")) {
+			JsonArray t = j.getAsJsonArray("tints");
+			tints = new int[]{t.get(0).getAsInt(), t.size() > 1 ? t.get(1).getAsInt() : t.get(0).getAsInt()};
+		} else tints = null;
 		boolean[] glow = {false};
 		for (JsonElement e : j.getAsJsonArray("parts")) parts.add(part(e.getAsJsonObject(), glow));
 		hasGlow = glow[0];
@@ -89,6 +95,7 @@ public final class CosmeticModel {
 			box.f = f3(b.getAsJsonArray("f"));
 			box.t = f3(b.getAsJsonArray("t"));
 			box.glow = b.has("glow");
+			box.tint = b.has("tint") ? b.get("tint").getAsInt() : 0;
 			JsonObject uv = b.getAsJsonObject("uv");
 			for (int i = 0; i < 6; i++) {
 				JsonArray a = uv.getAsJsonArray(FACES[i]);
@@ -105,6 +112,7 @@ public final class CosmeticModel {
 			JsonArray a = q.getAsJsonArray("uv");
 			quad.uv = new float[]{a.get(0).getAsFloat() / tw, a.get(1).getAsFloat() / th, a.get(2).getAsFloat() / tw, a.get(3).getAsFloat() / th};
 			quad.glow = q.has("glow");
+			quad.tint = q.has("tint") ? q.get("tint").getAsInt() : 0;
 			if (q.has("n")) {
 				JsonArray ns = q.getAsJsonArray("n");
 				quad.n = new float[4][];
@@ -118,27 +126,40 @@ public final class CosmeticModel {
 	}
 
 	/** Draws the model at the current matrix (head or body space). */
-	public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, Animator anim) {
-		queue.submitCustom(matrices, RenderLayers.entityCutoutNoCull(texture), (e, vc) -> emit(e, vc, light, false, anim));
+	public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, Animator anim) { render(matrices, queue, light, anim, null); }
+
+	/** colors: the wearer's main and accent colour (RGB), or null for the defaults. */
+	public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, Animator anim, int[] colors) {
+		int[] c = colorsFor(colors);
+		queue.submitCustom(matrices, RenderLayers.entityCutoutNoCull(texture), (e, vc) -> emit(e, vc, light, false, anim, c));
 		if (hasGlow) {
 			int full = LightmapTextureManager.MAX_LIGHT_COORDINATE;
-			queue.submitCustom(matrices, RenderLayers.entityTranslucentEmissive(texture), (e, vc) -> emit(e, vc, full, true, anim));
+			queue.submitCustom(matrices, RenderLayers.entityTranslucentEmissive(texture), (e, vc) -> emit(e, vc, full, true, anim, c));
 		}
+	}
+
+	/** ARGB per tint index: 0 = untinted, 1 = main, 2 = accent. */
+	private int[] colorsFor(int[] colors) {
+		int[] d = tints == null ? new int[]{0xFFFFFF, 0xFFFFFF} : tints;
+		int main = colors != null && colors.length > 0 && colors[0] >= 0 ? colors[0] : d[0];
+		int acc = colors != null && colors.length > 1 && colors[1] >= 0 ? colors[1] : d[1];
+		return new int[]{0xFFFFFFFF, 0xFF000000 | main, 0xFF000000 | acc};
 	}
 
 	/** Draws straight into a vertex consumer provider (world effects drawn outside entity rendering). */
 	public void renderDirect(MatrixStack matrices, net.minecraft.client.render.VertexConsumerProvider vcp, int light) {
 		MatrixStack.Entry e = matrices.peek();
-		emit(e, vcp.getBuffer(RenderLayers.entityCutoutNoCull(texture)), light, false, null);
-		if (hasGlow) emit(e, vcp.getBuffer(RenderLayers.entityTranslucentEmissive(texture)), LightmapTextureManager.MAX_LIGHT_COORDINATE, true, null);
+		int[] c = colorsFor(null);
+		emit(e, vcp.getBuffer(RenderLayers.entityCutoutNoCull(texture)), light, false, null, c);
+		if (hasGlow) emit(e, vcp.getBuffer(RenderLayers.entityTranslucentEmissive(texture)), LightmapTextureManager.MAX_LIGHT_COORDINATE, true, null, c);
 	}
 
-	private void emit(MatrixStack.Entry e, VertexConsumer vc, int light, boolean glowPass, Animator anim) {
+	private void emit(MatrixStack.Entry e, VertexConsumer vc, int light, boolean glowPass, Animator anim, int[] cols) {
 		Matrix4f m = new Matrix4f();
-		for (Part p : parts) emitPart(p, m, e, vc, light, glowPass, anim);
+		for (Part p : parts) emitPart(p, m, e, vc, light, glowPass, anim, cols);
 	}
 
-	private void emitPart(Part p, Matrix4f parent, MatrixStack.Entry e, VertexConsumer vc, int light, boolean glowPass, Animator anim) {
+	private void emitPart(Part p, Matrix4f parent, MatrixStack.Entry e, VertexConsumer vc, int light, boolean glowPass, Animator anim, int[] cols) {
 		float rx = p.rot[0], ry = p.rot[1], rz = p.rot[2];
 		if (p.anim != null && anim != null) {
 			float[] d = anim.rot(p.name, p.anim);
@@ -146,16 +167,18 @@ public final class CosmeticModel {
 		}
 		Matrix4f m = new Matrix4f(parent).translate(p.pivot[0] / 16f, p.pivot[1] / 16f, p.pivot[2] / 16f)
 				.rotateZYX((float) Math.toRadians(rz), (float) Math.toRadians(ry), (float) Math.toRadians(rx));
-		for (Box b : p.boxes) if (b.glow == glowPass) box(b, m, e, vc, light);
-		for (Quad q : p.quads) if (q.glow == glowPass) quad(q, m, e, vc, light);
-		for (Part c : p.children) emitPart(c, m, e, vc, light, glowPass, anim);
+		for (Box b : p.boxes) if (b.glow == glowPass) { COLOR = cols[Math.min(2, Math.max(0, b.tint))]; box(b, m, e, vc, light); }
+		for (Quad q : p.quads) if (q.glow == glowPass) { COLOR = cols[Math.min(2, Math.max(0, q.tint))]; quad(q, m, e, vc, light); }
+		for (Part c : p.children) emitPart(c, m, e, vc, light, glowPass, anim, cols);
 	}
 
 	private static final Vector3f TMP = new Vector3f(), NRM = new Vector3f();
+	/** Colour of the piece being drawn (render thread only). */
+	private static int COLOR = 0xFFFFFFFF;
 
 	private static void vert(VertexConsumer vc, MatrixStack.Entry e, Matrix4f m, float x, float y, float z, float u, float v, int light, Vector3f n) {
 		m.transformPosition(x / 16f, y / 16f, z / 16f, TMP);
-		vc.vertex(e, TMP.x, TMP.y, TMP.z).color(0xFFFFFFFF).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(e, n.x, n.y, n.z);
+		vc.vertex(e, TMP.x, TMP.y, TMP.z).color(COLOR).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(e, n.x, n.y, n.z);
 	}
 
 	private static void face(VertexConsumer vc, MatrixStack.Entry e, Matrix4f m, float[][] c, float[] uv, int light, float nx, float ny, float nz) {

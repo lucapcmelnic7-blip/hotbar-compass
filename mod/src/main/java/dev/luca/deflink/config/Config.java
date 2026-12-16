@@ -147,6 +147,8 @@ public class Config {
 	public Map<String, String> cosmetics = new java.util.LinkedHashMap<>();
 	/** My own cape picture (hash), frames and ms per frame (GIFs). */
 	public String capeHash = "";
+	/** Chosen cosmetic colours: slot -> [main, accent] RGB (-1 = default). */
+	public Map<String, int[]> cosmeticColors = new LinkedHashMap<>();
 
 	// ---- team list
 	/** Show my team in the public team list (host only). */
@@ -315,6 +317,8 @@ public class Config {
 		if (hideFrom == null) hideFrom = new LinkedHashMap<>();
 		if (wheel == null || wheel.size() != 8) wheel = d.wheel;
 		if (cosmetics == null) cosmetics = new LinkedHashMap<>();
+		if (cosmeticColors == null) cosmeticColors = new LinkedHashMap<>();
+		cosmeticColors.values().removeIf(v -> v == null || v.length != 2);
 		if (capeHash == null || !capeHash.matches("[0-9a-f]{24}|")) capeHash = "";
 		capeFrames = Math.max(1, Math.min(32, capeFrames));
 		capeMs = Math.max(30, Math.min(1000, capeMs));
