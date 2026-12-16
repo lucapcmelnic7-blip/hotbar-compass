@@ -125,6 +125,8 @@ public class Config {
 	public float cardBackground = 0.2f;
 	public boolean cardHearts = true, cardArmor = true, cardEffects = true, cardTotems = true, cardCarts = true,
 			cardPearls = true, cardGapples = false, cardCrystals = false, cardDistance = true, cardHidden = true;
+	/** Above heads: the item in their hand, and their whole hotbar. */
+	public boolean cardHand = true, cardHotbar = true;
 	/** Armor durability as a % under each piece (cards), and lowest armor % (frames). */
 	public boolean cardDurability = true, frameDurability = false;
 	/** Your own armor with durability, above the hotbar. */
@@ -153,6 +155,10 @@ public class Config {
 	// ---- team list
 	/** Show my team in the public team list (host only). */
 	public boolean teamListed = false;
+	/** Invite link id (empty = no link). Anyone with the link can ASK to join; the host still says yes or no. */
+	public String inviteLinkId = "";
+	/** Wait 10 seconds between asking to watch / take control of the same teammate. */
+	public boolean shareAskCooldown = true;
 	/** Show which server we play on in the list (otherwise only players on the same server can tell). */
 	public boolean listShowServer = true;
 	public String listDesc = "";
@@ -182,8 +188,8 @@ public class Config {
 	public boolean powderSnowOutline = true;
 	/** Screen share I ask for when watching: frames per second, lines (0 = full size), JPEG quality. */
 	public boolean openMic = false;
-	public int shareFps = 20, shareRes = 720;
-	public double shareQuality = 0.75;
+	public int shareFps = 30, shareRes = 720;
+	public double shareQuality = 0.82;
 	/** Hide all cosmetics for a few seconds after you hit or get hit. */
 	public boolean hideCosmeticsInFights = false;
 	/** Switch to third person while you do an emote. */
@@ -323,6 +329,7 @@ public class Config {
 		capeFrames = Math.max(1, Math.min(32, capeFrames));
 		capeMs = Math.max(30, Math.min(1000, capeMs));
 		if (hideCosmeticsOf == null) hideCosmeticsOf = new ArrayList<>();
+		if (inviteLinkId == null || !inviteLinkId.matches("[0-9a-f]{16}")) inviteLinkId = "";
 		if (listDesc == null) listDesc = "";
 		if (listDesc.length() > 80) listDesc = listDesc.substring(0, 80);
 		if (browserUrl == null || browserUrl.isBlank()) browserUrl = d.browserUrl;

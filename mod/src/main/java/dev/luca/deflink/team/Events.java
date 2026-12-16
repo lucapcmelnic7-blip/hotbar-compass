@@ -128,6 +128,7 @@ public final class Events {
 	// ------------------------------------------------------------------ deaths & stats
 
 	static void onOwnDeath(ClientPlayerEntity p, JsonObject drops) {
+		Streaks.died();
 		MinecraftClient mc = MinecraftClient.getInstance();
 		JsonObject d = new JsonObject();
 		d.addProperty("x", p.getX());

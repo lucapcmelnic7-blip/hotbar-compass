@@ -241,6 +241,9 @@ public final class TeamHud {
 		}
 		TeamStore ts = TeamStore.get();
 		if (who != null && who.equalsIgnoreCase(ts.myName())) return true;
+		// in my tab list = on my server for sure (LAN, Essential worlds and proxies all give different addresses)
+		if (who != null && mc.getNetworkHandler() != null && mc.getNetworkHandler().getPlayerListEntry(who) != null)
+			return dim == null || dim.isEmpty() || dim.equals(myDim);
 		return sameWorld(dim, srv, myDim, mySrv);
 	}
 
@@ -348,9 +351,12 @@ public final class TeamHud {
 			if (cfg.cardGapples && ms.gapples > 0) counters.add(new ItemStack(Items.GOLDEN_APPLE, Math.min(ms.gapples, 99)));
 			if (cfg.cardCrystals && ms.crystals > 0) counters.add(new ItemStack(Items.END_CRYSTAL, Math.min(ms.crystals, 99)));
 			int w = 118;
+			boolean showBar = cfg.cardHotbar && ms.hotbar != null;
+			boolean showHand = cfg.cardHand && !showBar && !ms.hand.isEmpty();
 			int rows = (cfg.cardHearts && !ms.hidden.contains("health") ? 11 : 0)
 					+ (cfg.cardArmor && !ms.hidden.contains("armor") ? (cfg.cardDurability ? 26 : 20) : 0)
-					+ (!counters.isEmpty() ? 18 : 0) + 6;
+					+ (showBar ? 15 : 0)
+					+ (!counters.isEmpty() || showHand ? 18 : 0) + 6;
 			int x0 = -w / 2, y0 = -rows - 2;
 			ctx.fill(x0 + 1, y0, x0 + w - 1, y0 + rows, bgA);
 			ctx.fill(x0, y0 + 1, x0 + 1, y0 + rows - 1, bgA);
@@ -381,7 +387,39 @@ public final class TeamHud {
 				}
 				y += cfg.cardDurability ? 26 : 20;
 			}
+			if (showBar) {
+				// their hotbar, small, with the held slot lit up
+				for (int i = 0; i < 9; i++) {
+					int sx = x0 + 4 + i * 12;
+					boolean sel = i == ms.selected;
+					ctx.fill(sx, y, sx + 11, y + 11, sel ? 0xC0E89868 : 0x60000000);
+					if (sel) ctx.fill(sx + 1, y + 1, sx + 10, y + 10, 0xA0141416);
+					ItemStack st = ms.hotbar.get(i);
+					if (st.isEmpty()) continue;
+					Matrix3x2fStack hm = ctx.getMatrices();
+					hm.pushMatrix();
+					hm.translate(sx + 1.5f, y + 1.5f);
+					hm.scale(0.5f, 0.5f);
+					ctx.drawItem(st, 0, 0);
+					hm.popMatrix();
+					if (st.getCount() > 1) {
+						hm.pushMatrix();
+						hm.translate(sx + 11, y + 6);
+						hm.scale(0.5f, 0.5f);
+						String n = String.valueOf(st.getCount());
+						ctx.drawText(tr, n, -tr.getWidth(n), 0, 0xFFFFFFFF, true);
+						hm.popMatrix();
+					}
+				}
+				y += 15;
+			}
 			int cx = x0 + 3;
+			if (showHand) {
+				ctx.fill(cx - 1, y - 1, cx + 17, y + 17, 0x60E89868);
+				ctx.drawItem(ms.hand, cx, y);
+				ctx.drawStackOverlay(tr, ms.hand, cx, y);
+				cx += 22;
+			}
 			for (ItemStack st : counters) {
 				ctx.drawItem(st, cx, y);
 				ctx.drawStackOverlay(tr, st, cx, y);

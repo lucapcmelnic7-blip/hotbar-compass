@@ -69,7 +69,24 @@ public final class ScreenShare {
 	public static volatile boolean remoteScreenOpen;
 
 	/** Ask a teammate to watch their screen. */
+	/** When I last asked each teammate (watch or control), for the 10 second cooldown. */
+	/** When each teammate last asked me (stops popup spam). */
+	static final java.util.Map<String, Long> ASKED_ME = new java.util.concurrent.ConcurrentHashMap<>();
+	static final java.util.Map<String, Long> LAST_ASK = new java.util.concurrent.ConcurrentHashMap<>();
+	public static final long ASK_COOLDOWN = 10_000;
+
+	/** Seconds left before I can ask this teammate again (0 = now). */
+	public static int askWait(String uuid, String what) {
+		if (!Config.get().shareAskCooldown) return 0;
+		Long t = LAST_ASK.get(what + uuid);
+		long left = t == null ? 0 : ASK_COOLDOWN - (System.currentTimeMillis() - t);
+		return left <= 0 ? 0 : (int) Math.ceil(left / 1000.0);
+	}
+
 	public static void requestWatch(String uuid) {
+		int wait = askWait(uuid, "w");
+		if (wait > 0) { lastFrameAt = 0; watchState = "You asked a moment ago. You can ask again in " + wait + "s"; return; }
+		LAST_ASK.put("w" + uuid, System.currentTimeMillis());
 		watching = uuid;
 		watchState = "Asking " + TeamStore.get().nameOf(uuid) + " to share...";
 		lastFrameAt = 0;
@@ -129,6 +146,8 @@ public final class ScreenShare {
 				if (watchers.containsKey(from)) { send(from, "ok"); return; }
 				if (open || Config.get().shareScreenNoAsk) { allow(from); return; }
 				if (!asked.add(from)) return; // one question at a time
+				Long prev = ASKED_ME.put("w" + from, System.currentTimeMillis());
+				if (prev != null && System.currentTimeMillis() - prev < ASK_COOLDOWN) { asked.remove(from); send(from, "no"); return; }
 				ts.ask(ts.nameOf(from) + " wants to watch", "They will see your screen until you stop it.", "minecraft:spyglass", "Let them watch", "No",
 						() -> { asked.remove(from); allow(from); },
 						() -> { asked.remove(from); send(from, "no"); });
@@ -189,7 +208,7 @@ public final class ScreenShare {
 		if (watchers.isEmpty() || encoding) return;
 		int fps = 1, res = 240, jq = 30;
 		for (String u : watchers.keySet()) {
-			int[] w = wishes.getOrDefault(u, new int[]{20, 720, 70});
+			int[] w = wishes.getOrDefault(u, new int[]{30, 720, 80});
 			fps = Math.max(fps, w[0]);
 			res = res == 0 || w[1] == 0 ? 0 : Math.max(res, w[1]);
 			jq = Math.max(jq, w[2]);
@@ -198,7 +217,7 @@ public final class ScreenShare {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.world == null || !TeamClient.get().isOnline()) return;
 		// the line can't keep up: skip this frame (never lowers the quality you picked)
-		if (TeamClient.get().queuedBytes() > 3_000_000) return;
+		if (TeamClient.get().queuedBytes() > 1_500_000) return;
 		lastFrame = now;
 		targetLines = res;
 		jpegQuality = jq / 100f;
@@ -206,39 +225,68 @@ public final class ScreenShare {
 		myScreenOpen = mc.currentScreen != null;
 		try {
 			ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(), image -> {
+				int w, h;
+				int[] src;
 				try (NativeImage full = image) {
-					int w = full.getWidth(), h = full.getHeight();
-					int oh = targetLines == 0 ? h : Math.min(h, targetLines), ow = Math.max(1, w * oh / Math.max(1, h));
-					int[] px = new int[ow * oh];
-					// nearest-neighbour shrink while copying (fast); JPEG smooths it anyway
-					for (int y = 0; y < oh; y++) {
-						int sy = y * h / oh;
-						for (int x = 0; x < ow; x++) px[y * ow + x] = full.getColorArgb(x * w / ow, sy);
-					}
-					WORKER.execute(() -> encodeAndSend(px, ow, oh));
+					w = full.getWidth();
+					h = full.getHeight();
+					src = full.copyPixelsArgb(); // one bulk copy; everything else happens off the game thread
 				} catch (Throwable t) {
 					encoding = false;
+					return;
 				}
+				int lines = targetLines;
+				WORKER.execute(() -> {
+					try {
+						int oh = lines == 0 ? h : Math.min(h, lines), ow = Math.max(1, w * oh / Math.max(1, h));
+						encodeAndSend(oh == h ? src : shrink(src, w, h, ow, oh), ow, oh);
+					} catch (Throwable t) {
+						encoding = false;
+					}
+				});
 			});
 		} catch (Throwable t) {
 			encoding = false;
 		}
 	}
 
+	/** Box-filter shrink: every output pixel is the average of the pixels it covers (sharp text, no shimmering). */
+	static int[] shrink(int[] src, int w, int h, int ow, int oh) {
+		int[] out = new int[ow * oh];
+		for (int y = 0; y < oh; y++) {
+			int y0 = y * h / oh, y1 = Math.max(y0 + 1, (y + 1) * h / oh);
+			for (int x = 0; x < ow; x++) {
+				int x0 = x * w / ow, x1 = Math.max(x0 + 1, (x + 1) * w / ow);
+				int r = 0, g = 0, b = 0, n = 0;
+				for (int yy = y0; yy < y1; yy++) {
+					int row = yy * w;
+					for (int xx = x0; xx < x1; xx++) {
+						int c = src[row + xx];
+						r += c >> 16 & 0xFF; g += c >> 8 & 0xFF; b += c & 0xFF; n++;
+					}
+				}
+				out[y * ow + x] = (r / n) << 16 | (g / n) << 8 | (b / n);
+			}
+		}
+		return out;
+	}
+
+	private static javax.imageio.ImageWriter writer;
+
 	private static void encodeAndSend(int[] px, int w, int h) {
 		try {
 			java.awt.image.BufferedImage bi = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
 			bi.setRGB(0, 0, w, h, px, 0, w);
-			java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(64 * 1024);
-			javax.imageio.ImageWriter wr = javax.imageio.ImageIO.getImageWritersByFormatName("jpg").next();
-			javax.imageio.ImageWriteParam p = wr.getDefaultWriteParam();
+			java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(96 * 1024);
+			if (writer == null) writer = javax.imageio.ImageIO.getImageWritersByFormatName("jpg").next();
+			javax.imageio.ImageWriteParam p = writer.getDefaultWriteParam();
 			p.setCompressionMode(javax.imageio.ImageWriteParam.MODE_EXPLICIT);
 			p.setCompressionQuality(jpegQuality);
 			try (javax.imageio.stream.ImageOutputStream ios = javax.imageio.ImageIO.createImageOutputStream(out)) {
-				wr.setOutput(ios);
-				wr.write(null, new javax.imageio.IIOImage(bi, null, null), p);
+				writer.setOutput(ios);
+				writer.write(null, new javax.imageio.IIOImage(bi, null, null), p);
 			} finally {
-				wr.dispose();
+				writer.reset();
 			}
 			String b64 = Base64.getEncoder().encodeToString(out.toByteArray());
 			frameNo++;
@@ -253,6 +301,7 @@ public final class ScreenShare {
 			}
 		} catch (Throwable t) {
 			DeflinkClient.LOGGER.debug("Screen share frame failed", t);
+			writer = null;
 		} finally {
 			encoding = false;
 		}
@@ -267,7 +316,7 @@ public final class ScreenShare {
 			int w = bi.getWidth(), h = bi.getHeight();
 			int[] px = bi.getRGB(0, 0, w, h, null, 0, w);
 			NativeImage img = new NativeImage(w, h, false);
-			for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) img.setColorArgb(x, y, px[y * w + x] | 0xFF000000);
+			for (int y = 0, i = 0; y < h; y++) for (int x = 0; x < w; x++, i++) img.setColorArgb(x, y, px[i] | 0xFF000000);
 			NativeImage old = pending;
 			pending = img;
 			if (old != null) old.close(); // render thread didn't take the last one yet: drop it

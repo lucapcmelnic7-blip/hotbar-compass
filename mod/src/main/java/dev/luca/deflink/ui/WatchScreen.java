@@ -109,13 +109,18 @@ public class WatchScreen extends Screen {
 		ctx.drawText(textRenderer, info, 14 + textRenderer.getWidth(name), 9, 0xFF8A8C92, false);
 		// the picture, as big as fits under the top bar, keeping its shape
 		int top = 26;
+		String cs = ctl ? (ScreenShare.remoteScreenOpen ? "Controlling · use their menu like your own · Shift+Esc = give back"
+				: "Controlling · every key works (E, Q, 1-9, F5...) · Esc = give back") : RemoteControl.controlState;
+		// the hint gets its own strip under the picture, so it never covers their hotbar or a menu
+		int bottom = cs.isEmpty() ? 4 : 16;
 		if (ScreenShare.hasFrame() && ScreenShare.frameW() > 0) {
 			double ar = ScreenShare.frameW() / (double) ScreenShare.frameH();
+			int availH = height - top - bottom;
 			fw = width - 8;
 			fh = (int) (fw / ar);
-			if (fh > height - top - 4) { fh = height - top - 4; fw = (int) (fh * ar); }
+			if (fh > availH) { fh = availH; fw = (int) (fh * ar); }
 			fx = (width - fw) / 2;
-			fy = top + (height - top - 4 - fh) / 2;
+			fy = top + (availH - fh) / 2;
 			ctx.fill(fx - 1, fy - 1, fx + fw + 1, fy + fh + 1, ctl ? 0xFFE89868 : 0xFF2A2A30);
 			var m = ctx.getMatrices();
 			m.pushMatrix();
@@ -131,8 +136,6 @@ public class WatchScreen extends Screen {
 			ctx.drawCenteredTextWithShadow(textRenderer, st, width / 2, height / 2 - 4, 0xFFB8BAC0);
 			ctx.drawCenteredTextWithShadow(textRenderer, name + " has to accept it in the popup.", width / 2, height / 2 + 8, 0xFF64666E);
 		}
-		String cs = ctl ? (ScreenShare.remoteScreenOpen ? "Controlling · use their menu like your own · Shift+Esc = give back"
-				: "Controlling · every key works (E, Q, 1-9, F5...) · Esc = give back") : RemoteControl.controlState;
 		if (!cs.isEmpty()) ctx.drawCenteredTextWithShadow(textRenderer, cs, width / 2, height - 12, ctl ? 0xFFE89868 : 0xFFB8BAC0);
 	}
 

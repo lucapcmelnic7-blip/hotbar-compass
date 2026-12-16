@@ -141,21 +141,32 @@ public final class TeamDirectory {
 	public static void tick() {
 		Config c = Config.get();
 		HostServer h = HostServer.running();
-		boolean shouldList = c.teamListed && h != null && !h.isBackupMode() && Link.isTeamCode(h.data().code);
+		boolean hosting = h != null && !h.isBackupMode() && Link.isTeamCode(h.data().code);
+		boolean shouldList = c.teamListed && hosting;
 		String id = shouldList ? teamId(h.data().code) : null;
+		String linkId = hosting && !c.inviteLinkId.isEmpty() ? c.inviteLinkId : null;
+		String reqId = hosting && (shouldList || linkId != null) ? teamId(h.data().code) : null;
 		long now = System.currentTimeMillis();
 		if (listedId != null && !listedId.equals(id)) {
 			// unlist (an empty kept message removes it from the brokers)
 			CosmeticNet.publish(CosmeticNet.P + "t/" + listedId, new byte[0], true);
-			CosmeticNet.listen(CosmeticNet.P + "r/" + listedId, false);
 			listedId = null;
 		}
-		if (id == null) return;
-		if (listedId == null) {
-			listedId = id;
-			lastPublish = 0;
-			CosmeticNet.listen(CosmeticNet.P + "r/" + id, true);
+		if (linkedId != null && !linkedId.equals(linkId)) {
+			CosmeticNet.publish(CosmeticNet.P + "l/" + linkedId, new byte[0], true);
+			linkedId = null;
 		}
+		if (requestsId != null && !requestsId.equals(reqId)) {
+			CosmeticNet.listen(CosmeticNet.P + "r/" + requestsId, false);
+			requestsId = null;
+		}
+		if (reqId == null) return;
+		if (requestsId == null) {
+			requestsId = reqId;
+			CosmeticNet.listen(CosmeticNet.P + "r/" + reqId, true);
+		}
+		if (id != null && listedId == null) { listedId = id; lastPublish = 0; }
+		if (linkId != null && linkedId == null) { linkedId = linkId; lastPublish = 0; }
 		if (now - lastPublish < (listingDirty ? 5_000 : 5 * 60_000L)) return;
 		lastPublish = now;
 		listingDirty = false;
@@ -170,8 +181,92 @@ public final class TeamDirectory {
 		o.addProperty("desc", c.listDesc);
 		o.addProperty("xpk", Ident.pub(hostKey));
 		o.addProperty("time", now);
-		CosmeticNet.publish(CosmeticNet.P + "t/" + id, Ident.seal(o.toString()), true);
+		if (listedId != null) CosmeticNet.publish(CosmeticNet.P + "t/" + listedId, Ident.seal(o.toString()), true);
+		if (linkedId != null) {
+			o.addProperty("team", reqId);
+			CosmeticNet.publish(CosmeticNet.P + "l/" + linkedId, Ident.seal(o.toString()), true);
+		}
 	}
+
+	private static String linkedId = null, requestsId = null;
+
+	// ------------------------------------------------------------------ invite links
+
+	public static final String LINK_PREFIX = "deflink://join/";
+	private static final java.util.regex.Pattern LINK = java.util.regex.Pattern.compile("deflink://join/([0-9a-f]{16})");
+	/** Links I opened and am waiting on: link id -> when. */
+	private static final Map<String, Long> OPENING = new ConcurrentHashMap<>();
+
+	/** My team's invite link (makes one the first time). */
+	public static String myLink() {
+		Config c = Config.get();
+		if (c.inviteLinkId.isEmpty()) newLink();
+		return LINK_PREFIX + c.inviteLinkId;
+	}
+
+	/** Make a new link; the old one stops working. */
+	public static void newLink() {
+		byte[] b = new byte[8];
+		new java.security.SecureRandom().nextBytes(b);
+		Config.get().inviteLinkId = HexFormat.of().formatHex(b);
+		Config.save();
+		listingDirty = true;
+	}
+
+	public static void stopLink() {
+		Config.get().inviteLinkId = "";
+		Config.save();
+	}
+
+	/** The link id in some text, or null. */
+	public static String linkIn(String text) {
+		if (text == null) return null;
+		java.util.regex.Matcher m = LINK.matcher(text.trim().toLowerCase(Locale.ROOT));
+		return m.find() ? m.group(1) : null;
+	}
+
+	/** Someone opened an invite link: look the team up, then ask its host. */
+	public static void openLink(String linkId) {
+		TeamStore ts = TeamStore.get();
+		if (linkId.equals(Config.get().inviteLinkId) && HostServer.isRunning()) { ts.notice("That's your own team's link."); return; }
+		OPENING.put(linkId, System.currentTimeMillis());
+		CosmeticNet.listen(CosmeticNet.P + "l/" + linkId, true);
+		ts.notice("Looking up the team...");
+		Thread t = new Thread(() -> {
+			try { Thread.sleep(12_000); } catch (InterruptedException ignored) {}
+			if (OPENING.remove(linkId) != null) MinecraftClient.getInstance().execute(() -> {
+				CosmeticNet.listen(CosmeticNet.P + "l/" + linkId, false);
+				ts.notice("That invite link isn't working (the host is offline or made a new link).");
+			});
+		}, "Deflink link lookup");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static void onLink(String linkId, byte[] payload) {
+		if (OPENING.remove(linkId) == null || payload.length == 0 || payload.length > 4096) return;
+		String d = Ident.open("l" + linkId, payload);
+		if (d == null) return;
+		JsonObject o = JsonParser.parseString(d).getAsJsonObject();
+		Listing l = new Listing();
+		l.id = Wire.str(o, "team", "");
+		if (!l.id.matches("[0-9a-f]{24}")) return;
+		l.name = clip(Wire.str(o, "name", "?"), 32);
+		l.host = clip(Wire.str(o, "host", "?"), 16);
+		l.xpk = clip(Wire.str(o, "xpk", ""), 120);
+		l.desc = "";
+		l.server = "";
+		l.serverHash = "";
+		l.time = System.currentTimeMillis();
+		LINKED.put(l.id, l);
+		MinecraftClient.getInstance().execute(() -> {
+			CosmeticNet.listen(CosmeticNet.P + "l/" + linkId, false);
+			request(l);
+		});
+	}
+
+	/** Teams found through a link (not shown in the list). */
+	private static final Map<String, Listing> LINKED = new ConcurrentHashMap<>();
 
 	private static volatile boolean listingDirty;
 
@@ -204,6 +299,7 @@ public final class TeamDirectory {
 					while (LISTINGS.size() > 2000) LISTINGS.remove(LISTINGS.keySet().iterator().next());
 				}
 				case "r/" -> onRequest(key, payload);
+				case "l/" -> { if (key.matches("[0-9a-f]{16}")) onLink(key, payload); }
 				case "a/" -> onAnswer(key, payload);
 				default -> {}
 			}
@@ -218,7 +314,7 @@ public final class TeamDirectory {
 	}
 
 	private static void onRequest(String teamId, byte[] payload) throws Exception {
-		if (!teamId.equals(listedId) || payload.length > 1024 || hostKey == null) return;
+		if (!teamId.equals(requestsId) || payload.length > 1024 || hostKey == null) return;
 		JsonObject r = JsonParser.parseString(new String(payload, StandardCharsets.UTF_8)).getAsJsonObject();
 		String name = Wire.str(r, "name", ""), uuid = Wire.str(r, "uuid", "").replace("-", "").toLowerCase(Locale.ROOT), epk = Wire.str(r, "epk", "");
 		if (!name.matches("[A-Za-z0-9_]{1,16}") || !uuid.matches("[0-9a-f]{32}") || epk.isEmpty() || epk.length() > 120) return;
@@ -234,7 +330,7 @@ public final class TeamDirectory {
 		Thread t = new Thread(() -> {
 			// prove it's really that account asking (same check as joining a server)
 			if (!Ident.hasJoined(name, uuid, Ident.proofId(teamId, epk))) return;
-			MinecraftClient.getInstance().execute(() -> TeamStore.get().ask(name + " wants to join your team", "They found it in the team list.",
+			MinecraftClient.getInstance().execute(() -> TeamStore.get().ask(name + " wants to join your team", "From your invite link or the team list. They only get in if you say yes.",
 					"minecraft:name_tag", "Let them in", "No", () -> answer(uuid, teamId, epk, true), () -> answer(uuid, teamId, epk, false)));
 		}, "Deflink request check");
 		t.setDaemon(true);
@@ -262,7 +358,7 @@ public final class TeamDirectory {
 		JsonObject a = JsonParser.parseString(new String(payload, StandardCharsets.UTF_8)).getAsJsonObject();
 		String team = Wire.str(a, "team", "");
 		KeyPair k = MY_REQUESTS.get(team);
-		Listing l = LISTINGS.get(team);
+		Listing l = LISTINGS.containsKey(team) ? LISTINGS.get(team) : LINKED.get(team);
 		if (k == null || l == null || !Wire.str(a, "xpk", "").equals(l.xpk)) return; // must come from that team's host
 		String msg = Ident.decryptFrom(k, l.xpk, Wire.str(a, "box", ""));
 		MY_REQUESTS.remove(team);

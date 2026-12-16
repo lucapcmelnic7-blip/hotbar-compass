@@ -66,6 +66,8 @@ final class Ribbons {
 				float ua = 0.5f + 0.25f * (i / (float) n), ub = 0.5f + 0.25f * ((i + 1) / (float) n);
 				float ax = (float) (a.pos.x - cam.x), ay = (float) (a.pos.y - cam.y) + ha, az = (float) (a.pos.z - cam.z);
 				float bx = (float) (b.pos.x - cam.x), by = (float) (b.pos.y - cam.y) + hb, bz = (float) (b.pos.z - cam.z);
+				// never through the camera (your own trail in first person, or someone running into you)
+				if (ax * ax + (ay - 0.1f) * (ay - 0.1f) + az * az < 1.6f || bx * bx + (by - 0.1f) * (by - 0.1f) + bz * bz < 1.6f) continue;
 				float[] sa = side[i], sb = side[i + 1];
 				float[][] qd = {{ax - sa[0] * wa, ay - sa[1] * wa, az - sa[2] * wa}, {bx - sb[0] * wb, by - sb[1] * wb, bz - sb[2] * wb},
 						{bx + sb[0] * wb, by + sb[1] * wb, bz + sb[2] * wb}, {ax + sa[0] * wa, ay + sa[1] * wa, az + sa[2] * wa}};

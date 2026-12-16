@@ -51,6 +51,9 @@ public final class RemoteControl {
 	private static boolean pauseWasOn = false;
 
 	public static void requestControl(String uuid) {
+		int wait = ScreenShare.askWait(uuid, "c");
+		if (wait > 0) { controlState = "You can ask again in " + wait + "s"; return; }
+		ScreenShare.LAST_ASK.put("c" + uuid, System.currentTimeMillis());
 		controlState = "Asking " + TeamStore.get().nameOf(uuid) + " for control...";
 		send(uuid, "req");
 	}
@@ -129,6 +132,8 @@ public final class RemoteControl {
 					ts.notice(ts.nameOf(from) + " is controlling your game. Press Esc to stop.");
 					return;
 				}
+				Long prev = ScreenShare.ASKED_ME.put("c" + from, System.currentTimeMillis());
+				if (prev != null && System.currentTimeMillis() - prev < ScreenShare.ASK_COOLDOWN) { send(from, "no"); return; }
 				ts.ask(ts.nameOf(from) + " wants to control you", "They can move, click and type in your game. Press Esc any time to take it back.", "minecraft:lead", "Give control", "No",
 						() -> {
 							controlledBy = from;

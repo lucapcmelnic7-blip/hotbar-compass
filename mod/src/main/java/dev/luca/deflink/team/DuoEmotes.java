@@ -34,8 +34,13 @@ public final class DuoEmotes {
 		return null;
 	}
 
+	/** How close you have to be: hands-touching ones need you right next to each other. */
+	public static double reach(Duo d) { return d.hitMs > 0 ? 3.0 : 6.0; }
+
 	/** The teammate you're looking at (or the closest one) within 5 blocks. */
-	public static PlayerEntity partner() {
+	public static PlayerEntity partner() { return partner(5); }
+
+	public static PlayerEntity partner(double max) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player == null || mc.world == null) return null;
 		TeamStore ts = TeamStore.get();
@@ -45,7 +50,7 @@ public final class DuoEmotes {
 		for (PlayerEntity p : mc.world.getPlayers()) {
 			if (p == mc.player || ts.mateByUuid(p.getUuidAsString().replace("-", "")) == null && ts.mateByUuid(p.getUuidAsString()) == null) continue;
 			double d = p.distanceTo(mc.player);
-			if (d > 5) continue;
+			if (d > max) continue;
 			Vec3d to = p.getEyePos().subtract(mc.player.getEyePos()).normalize();
 			double score = d - to.dotProduct(look) * 3;
 			if (score < bestScore) { bestScore = score; best = p; }
@@ -56,8 +61,8 @@ public final class DuoEmotes {
 	/** Ask the teammate next to you. */
 	public static void ask(Duo d) {
 		TeamStore ts = TeamStore.get();
-		PlayerEntity p = partner();
-		if (p == null) { ts.notice("Stand next to a teammate (within 5 blocks) for " + d.name.toLowerCase()); return; }
+		PlayerEntity p = partner(reach(d));
+		if (p == null) { ts.notice("Stand next to a teammate (within " + (int) reach(d) + " blocks) for " + d.name.toLowerCase()); return; }
 		JsonObject m = new JsonObject();
 		m.addProperty("id", d.id);
 		m.addProperty("to", p.getUuidAsString().replace("-", ""));
@@ -76,6 +81,9 @@ public final class DuoEmotes {
 		String me = ts.myUuid();
 		if (kind.equals("duo")) {
 			if (mine || !me.equals(Wire.str(m, "to", ""))) return;
+			// only when they're really standing next to me (not from across the map)
+			PlayerEntity asker = near(from, reach(d) + 1);
+			if (asker == null) return;
 			ts.ask(name + " wants to " + d.name.toLowerCase(), "You both do it at the same time.", "minecraft:player_head", "Let's go", "No", () -> {
 				JsonObject g = new JsonObject();
 				g.addProperty("id", d.id);
@@ -89,9 +97,8 @@ public final class DuoEmotes {
 			String other = me.equals(a) ? b : a;
 			MinecraftClient mc = MinecraftClient.getInstance();
 			if (mc.player == null || mc.world == null) return;
-			PlayerEntity op = null;
-			for (PlayerEntity p : mc.world.getPlayers()) if (p.getUuidAsString().replace("-", "").equals(other)) op = p;
-			if (op == null) return;
+			PlayerEntity op = near(other, reach(d) + 1.5);
+			if (op == null) { ts.notice("Too far apart for " + d.name.toLowerCase() + ". Stand next to each other."); return; }
 			// face each other, then go
 			Vec3d to = op.getEntityPos().subtract(mc.player.getEntityPos());
 			float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
@@ -104,6 +111,15 @@ public final class DuoEmotes {
 				SPARKS.add(new Object[]{System.currentTimeMillis() + d.hitMs, mid, d.id});
 			}
 		}
+	}
+
+	/** That teammate, if they're in my world and within this many blocks. */
+	private static PlayerEntity near(String uuid, double max) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.player == null || mc.world == null) return null;
+		for (PlayerEntity p : mc.world.getPlayers())
+			if (p != mc.player && p.getUuidAsString().replace("-", "").equals(uuid) && p.distanceTo(mc.player) <= max) return p;
+		return null;
 	}
 
 	/** The moment hands meet: a little burst (shown on both screens since both see it). */

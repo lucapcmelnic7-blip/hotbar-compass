@@ -43,6 +43,15 @@ public final class JoinLinks {
 					askJoin(StringArgumentType.getString(ctx, "code"));
 					return 1;
 				})))
+				.then(literal("link").executes(ctx -> {
+					if (!dev.luca.deflink.net.HostServer.isRunning()) {
+						ctx.getSource().sendError(Text.literal("Only the host can make an invite link."));
+						return 0;
+					}
+					MinecraftClient.getInstance().keyboard.setClipboard("Join my Deflink team: " + dev.luca.deflink.net.TeamDirectory.myLink());
+					ctx.getSource().sendFeedback(Text.literal("Invite link copied. People who open it ask to join; you decide.").formatted(Formatting.GOLD));
+					return 1;
+				}))
 				.then(literal("invite").executes(ctx -> {
 					String code = TeamActions.currentCode();
 					if (!Link.isTeamCode(code)) {
@@ -93,6 +102,17 @@ public final class JoinLinks {
 	}
 
 	public static void askJoin(String raw) {
+		String link = dev.luca.deflink.net.TeamDirectory.linkIn(raw);
+		if (link != null) {
+			MinecraftClient mc0 = MinecraftClient.getInstance();
+			DeflinkClient.openSoon(new ConfirmScreen(yes -> {
+				if (yes) dev.luca.deflink.net.TeamDirectory.openLink(link);
+				mc0.setScreen(yes ? new DeflinkScreen() : null);
+			}, Text.literal("Ask to join this Deflink team?"),
+					Text.literal("The host gets a popup and decides. If they say yes you're in"
+							+ (TeamActions.currentCode().isEmpty() ? "." : " (you'll leave your current team)."))));
+			return;
+		}
 		String code = Link.normalize(raw);
 		if (!Link.isTeamCode(code)) {
 			TeamStore.get().notice("That isn't a team code");
@@ -122,6 +142,13 @@ public final class JoinLinks {
 
 	/** Adds a clickable [Join team] after a team code. Returns the same text if there's none. */
 	public static Text decorate(Text message, String sender) {
+		String link = dev.luca.deflink.net.TeamDirectory.linkIn(message.getString());
+		if (link != null && !link.equals(dev.luca.deflink.config.Config.get().inviteLinkId)) {
+			return message.copy().append(Text.literal(" [Ask to join]").styled(s -> s
+					.withColor(Formatting.GOLD).withUnderline(true)
+					.withClickEvent(new ClickEvent.SuggestCommand("/deflink join " + dev.luca.deflink.net.TeamDirectory.LINK_PREFIX + link))
+					.withHoverEvent(new HoverEvent.ShowText(Text.literal("Deflink invite link\nClick, then press Enter. The host decides.")))));
+		}
 		String code = find(message.getString());
 		if (code == null || !Link.isTeamCode(code)) return message;
 		if (code.equals(TeamActions.currentCode())) return message;
@@ -138,6 +165,8 @@ public final class JoinLinks {
 	}
 
 	public static boolean hasCode(Text message) {
+		String link = dev.luca.deflink.net.TeamDirectory.linkIn(message.getString());
+		if (link != null && !link.equals(dev.luca.deflink.config.Config.get().inviteLinkId)) return true;
 		String code = find(message.getString());
 		return code != null && Link.isTeamCode(code) && !code.equals(TeamActions.currentCode());
 	}

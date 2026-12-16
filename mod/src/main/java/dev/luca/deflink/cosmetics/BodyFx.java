@@ -52,7 +52,7 @@ public final class BodyFx {
 		if (fx.isEmpty()) return;
 		switch (fx) {
 			case "footprints" -> {
-				if (!p.isOnGround() && !(Math.abs(p.getVelocity().y) < 0.01 && !mc.world.isAir(p.getBlockPos().down()) && p.getY() - Math.floor(p.getY()) < 0.05)) return;
+				if (!p.isOnGround() && !(Math.abs(CosmeticParticles.vel(p).y) < 0.01 && !mc.world.isAir(p.getBlockPos().down()) && p.getY() - Math.floor(p.getY()) < 0.05)) return;
 				double[] l = LAST_STEP.get(p.getUuid());
 				double dx = l == null ? 99 : p.getX() - l[0], dz = l == null ? 99 : p.getZ() - l[1];
 				if (dx * dx + dz * dz < 0.55 * 0.55) return;
@@ -88,7 +88,7 @@ public final class BodyFx {
 
 	// ------------------------------------------------------------------ afterimages
 
-	private record Ghost(Vec3d pos, float bodyYaw, float headYaw, float pitch, float limb, float amp, Identifier skin, long t, int color) {}
+	private record Ghost(boolean mine, Vec3d pos, float bodyYaw, float headYaw, float pitch, float limb, float amp, Identifier skin, long t, int color) {}
 
 	private static final List<Ghost> GHOSTS = new ArrayList<>();
 
@@ -97,7 +97,7 @@ public final class BodyFx {
 
 	private static void addGhost(AbstractClientPlayerEntity p) {
 		float hue = (System.currentTimeMillis() % 3000) / 3000f;
-		Ghost g = new Ghost(p.getEntityPos(), p.getBodyYaw(), p.getHeadYaw(), p.getPitch(), p.limbAnimator.getAnimationProgress(),
+		Ghost g = new Ghost(p == MinecraftClient.getInstance().player, p.getEntityPos(), p.getBodyYaw(), p.getHeadYaw(), p.getPitch(), p.limbAnimator.getAnimationProgress(),
 				p.limbAnimator.getAmplitude(1), p.getSkin().body().texturePath(), System.currentTimeMillis(), MathHelper.hsvToRgb(0.5f + hue * 0.25f, 0.5f, 1f));
 		synchronized (GHOSTS) {
 			if (GHOSTS.size() > 40) GHOSTS.remove(0);
@@ -131,7 +131,11 @@ public final class BodyFx {
 			GHOSTS.removeIf(gh -> now - gh.t > 450);
 			list = new ArrayList<>(GHOSTS);
 		}
+		boolean firstPerson = mc.options.getPerspective().isFirstPerson();
 		for (Ghost gh : list) {
+			// never in your own face: your afterimages only show in F5, and none right at the camera
+			if (gh.mine && firstPerson) continue;
+			if (gh.pos.add(0, 1, 0).squaredDistanceTo(cam) < 2.2 * 2.2) continue;
 			float a = 1 - (now - gh.t) / 450f;
 			int col = ((int) (a * a * 150) << 24) | (gh.color & 0xFFFFFF);
 			VertexConsumer vc = vcp.getBuffer(RenderLayers.entityTranslucentEmissive(gh.skin));

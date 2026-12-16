@@ -206,3 +206,133 @@ ALL = [
     lambda: feathered('shadow_wings', ['#2a2034', '#b060ff'], glow_tips=tips_only()),
     lambda: membrane_wing('ender_wings', ['#120c18', '#3a1a5a'], glow=False),
 ]
+
+
+# ---------------------------------------------------------------------------------------------
+# Essential-style feather wings: ONE hand-laid pixel sprite per wing (coverts, secondaries, primaries),
+# cut in two at the elbow so the wing can still bend and flap. Flat and crisp, like a Minecraft item.
+
+SW, SH = 28, 32   # sprite size: u = along the arm (0 = at the back), v = down
+CUT = 12          # inner part (shoulder) is columns 0..11, outer (forearm) 12..27
+ARCH = 20         # where the wing's top edge peaks
+
+
+def wing_top(x):
+    """Top edge: rises from the shoulder to a peak, then rolls down to the leading tip."""
+    if x <= ARCH:
+        return int(round(6 * (1 - x / ARCH) ** 1.6))
+    return int(round((x - ARCH) * 0.9))
+
+
+def wing_sprite(pal, glow=False):
+    """The left wing as RGBA (SH x SW). pal: outline, white, light, mid, dark. glow=True: only the glowing primary tips."""
+    O, Wt, Lt, Md, Dk = (np.array(rgb(pal[k]), np.float32) for k in ('O', 'W', 'L', 'M', 'D'))
+    col = np.zeros((SH, SW, 3), np.float32)
+    a = np.zeros((SH, SW), bool)
+    g = np.zeros((SH, SW), bool)
+
+    def put(x, y, c, glowy=False):
+        if 0 <= x < SW and 0 <= y < SH:
+            col[y, x] = c
+            a[y, x] = True
+            if glowy:
+                g[y, x] = True
+
+    def feather(x0, y0, length, face, edge, slant=0.0, tipglow=0):
+        """3 wide, pointed tip; slant = sideways shift per row (primaries sweep outward)."""
+        for y in range(length):
+            sx = x0 + int(y * slant)
+            for dx in range(3):
+                if y == length - 1 and dx != 1:
+                    continue
+                c = edge if dx == 2 or y >= length - 2 else face
+                put(sx + dx, y0 + y, c, y >= length - tipglow)
+
+    # back layer: flight feathers. Secondaries near the body, primaries longer and swept toward the tip.
+    for x0 in range(0, SW - 2, 3):
+        t = x0 / (SW - 3)
+        if x0 < CUT:
+            length, slant = int(round(10 + 5 * t)), 0.0
+        else:
+            length, slant = int(round(13 + 9 * t ** 1.3)), 0.0
+        feather(x0, wing_top(x0) + 3, length, Md, Dk, slant, tipglow=5)
+    # middle layer: greater coverts, offset so the rows interlock
+    for x0 in range(1, SW - 3, 3):
+        t = x0 / (SW - 3)
+        feather(x0, wing_top(x0) + 2, int(round(7 + 2 * t)), Lt, Md)
+    # front layer: small coverts along the arm, white
+    for x in range(SW):
+        ty = wing_top(x)
+        for y in range(4):
+            if y == 3 and x % 3 != 1:
+                continue
+            put(x, ty + y, Wt if y < 2 else Lt)
+    # the arm edge
+    for x in range(SW):
+        put(x, wing_top(x), Wt)
+    out = np.zeros((SH, SW, 4), np.float32)
+    if glow:
+        m = g & a
+        out[m, :3] = 1
+        out[m, 3] = 1
+        return out
+    # outline all round
+    e = np.zeros_like(a)
+    e[1:, :] |= a[:-1, :]
+    e[:-1, :] |= a[1:, :]
+    e[:, 1:] |= a[:, :-1]
+    e[:, :-1] |= a[:, 1:]
+    e &= ~a
+    out[a, :3] = col[a]
+    out[a, 3] = 1
+    out[e, :3] = O
+    out[e, 3] = 1
+    return out
+
+
+def crop_paint(sprite, x0, x1, flip):
+    part = sprite[:, x0:x1]
+    if flip:
+        part = part[:, ::-1]
+
+    def p(w, h, seed):
+        H, W = part.shape[:2]
+        ys = np.minimum(H - 1, (np.arange(h) * H) // h)
+        xs = np.minimum(W - 1, (np.arange(w) * W) // w)
+        return part[ys][:, xs].copy()
+    return p
+
+
+def sprite_wing(name, tints, pal, glow_tips=False, glow_all=False):
+    m = model(name, 'body', tints=tints)
+    spr = wing_sprite(pal)
+    tips = wing_sprite(pal, glow=True) if glow_tips else None
+    hu = SH / (CUT / ARM1)  # sprite height in model units (same pixel size as along the arm)
+    for side in (-1, 1):
+        sh, el, sa, ea = frames(m, side)
+        for part, ang, x0, x1, L in ((sh, sa, 0, CUT, ARM1), (el, ea, CUT, SW, ARM2)):
+            down = rz(-ang, np.array([0, 1.0, 0]))
+            along = np.array([side * 1.0, 0, 0])
+            o = np.array([0.0, -2 * hu / SH, 0.0])  # the arch sits a little above the joint line
+            o = rz(-ang, o)
+            if side < 0:
+                o = o + along * L
+                eu = -along * L
+            else:
+                eu = along * L
+            flip = side < 0
+            for z, nz in ((0.0, 1.0), (-0.01, -1.0)):
+                part.card(o + np.array([0, 0, z]), eu, down * hu, crop_paint(spr, x0, x1, flip), normal=(0, 0, nz), tint=1,
+                          key=('w', x0, flip, nz), density=(x1 - x0) / L, glow=glow_all)
+            if tips is not None:
+                part.card(o + np.array([0, 0, 0.03]), eu, down * hu, crop_paint(tips, x0, x1, flip), normal=(0, 0, 1), tint=2,
+                          key=('t', x0, flip), density=(x1 - x0) / L, glow=True)
+    return m
+
+
+ANGEL = {'O': '#4e5163', 'W': '#ffffff', 'L': '#e4e7ef', 'M': '#c2c6d4', 'D': '#8e93a8'}
+DARK = {'O': '#0c0a10', 'W': '#ffffff', 'L': '#d8d0e6', 'M': '#b0a4c4', 'D': '#7c7090'}
+
+ALL[0] = lambda: sprite_wing('angel_wings', ['#fbf8f0', '#ffe9a0'], ANGEL)
+ALL[4] = lambda: sprite_wing('phoenix_wings', ['#ff6a1a', '#ffe060'], ANGEL, glow_tips=True)
+ALL[8] = lambda: sprite_wing('shadow_wings', ['#3a2c48', '#b060ff'], DARK, glow_tips=True)

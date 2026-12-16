@@ -301,7 +301,7 @@ public final class Emotes {
 		return out;
 	}
 
-	private static final float BLEND_IN = 0.18f, BLEND_OUT = 0.25f;
+	private static final float BLEND_IN = 0.12f, BLEND_OUT = 0.2f;
 
 	public static void apply(BipedEntityModel<?> m, PlayerEntityRenderState s) {
 		Object[] em = Cosmetics.emoteOfEntity(s.id);
@@ -342,16 +342,22 @@ public final class Emotes {
 		if (pa == null && pb == null) return;
 		if (pa == null) pa = pb;
 		if (pb == null) pb = pa;
-		float[] p0 = k > 0 && part(ps[k - 1], i) != null ? part(ps[k - 1], i) : pa;
-		float[] p3 = k + 2 < ps.length && part(ps[k + 2], i) != null ? part(ps[k + 2], i) : pb;
 		float span = Math.max(1e-4f, b.t - a.t);
 		float u = Math.max(0, Math.min(1, (f - a.t) / span));
-		float pitch = (float) Math.toRadians(cr(p0[0], pa[0], pb[0], p3[0], u));
-		float yaw = (float) Math.toRadians(cr(p0[1], pa[1], pb[1], p3[1], u));
-		float roll = (float) Math.toRadians(cr(p0[2], pa[2], pb[2], p3[2], u));
+		// eased straight moves between key poses (crisp, like hand-made Minecraft animations; no floaty overshoot)
+		float e = ease(u, an.loop);
+		float pitch = (float) Math.toRadians(pa[0] + (pb[0] - pa[0]) * e);
+		float yaw = (float) Math.toRadians(pa[1] + (pb[1] - pa[1]) * e);
+		float roll = (float) Math.toRadians(pa[2] + (pb[2] - pa[2]) * e);
 		mp.pitch += (pitch - mp.pitch) * w;
 		mp.yaw += (yaw - mp.yaw) * w;
 		mp.roll += (roll - mp.roll) * w;
+	}
+
+	/** Ease in and out; loops use a gentler sine so dances keep a steady beat. */
+	private static float ease(float u, boolean loop) {
+		if (loop) return (float) (0.5 - 0.5 * Math.cos(Math.PI * u));
+		return u < 0.5f ? 4 * u * u * u : 1 - (float) Math.pow(-2 * u + 2, 3) / 2;
 	}
 
 	private static float cr(float p0, float p1, float p2, float p3, float t) {

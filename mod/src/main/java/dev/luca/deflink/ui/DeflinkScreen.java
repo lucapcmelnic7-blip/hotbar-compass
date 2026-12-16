@@ -142,6 +142,11 @@ public class DeflinkScreen extends Screen {
 
 	private void reopen() {
 		if (client == null) return;
+		// coming back from a yes/no or another screen: show the menu again (it rebuilds itself)
+		if (client.currentScreen != this) {
+			client.setScreen(this);
+			return;
+		}
 		String q = search == null ? "" : search.getText();
 		boolean focused = search != null && search.isFocused();
 		clearAndInit();
@@ -1326,8 +1331,23 @@ public class DeflinkScreen extends Screen {
 			client.keyboard.setClipboard(TeamActions.invite(TeamActions.currentCode()));
 			ts.notice("Invite copied. Paste it anywhere (Discord, MC chat...). With Deflink they just click it.");
 		});
+		if (HostServer.isRunning()) {
+			// a link instead of the code: whoever opens it ASKS to join, the host decides (the code is never shown)
+			y += 24;
+			boolean has = !c.inviteLinkId.isEmpty();
+			linkRowY = y;
+			button(x + w - 70, y - 2, 70, "Copy link", () -> {
+				client.keyboard.setClipboard("Join my Deflink team: " + dev.luca.deflink.net.TeamDirectory.myLink());
+				ts.notice("Link copied. Whoever opens it asks to join; you get a popup.");
+				reopen();
+			});
+			if (has) {
+				button(x + w - 144, y - 2, 70, "New link", () -> { dev.luca.deflink.net.TeamDirectory.newLink(); ts.notice("New link made. The old one stopped working."); reopen(); });
+				button(x + w - 218, y - 2, 70, "Turn off", () -> { dev.luca.deflink.net.TeamDirectory.stopLink(); reopen(); });
+			}
+		}
 		if (ts.isAdmin() && TeamClient.get().isOnline()) {
-			button(x + w - 218, y - 2, 70, "New code", () -> client.setScreen(new net.minecraft.client.gui.screen.ConfirmScreen(yes -> {
+			button(x + w - 218, y - 2 - (HostServer.isRunning() ? 24 : 0), 70, "New code", () -> client.setScreen(new net.minecraft.client.gui.screen.ConfirmScreen(yes -> {
 				if (yes) ts.admin("newcode", null, null, null);
 				reopen();
 			}, Text.literal("Make a new team code?"),
@@ -1361,6 +1381,13 @@ public class DeflinkScreen extends Screen {
 		}
 		hostMembersTop = y + 14;
 		int my = hostMembersTop;
+		// everyone: open a teammate (live inventory, armor, position, chat, call, watch...)
+		for (TeamStore.Member m : ts.byRank()) {
+			if (my > py + ph - 24) break;
+			if (!m.uuid.equals(ts.myUuid())) addDrawableChild(DButton.make(Text.literal("View"), b -> { selectedMate = m.uuid; tab = Tab.TEAM; reopen(); }).dimensions(x + 128, my, 36, 18).build());
+			my += 20;
+		}
+		my = hostMembersTop;
 		if (ts.isAdmin() && TeamClient.get().isOnline()) {
 			for (TeamStore.Member m : ts.byRank()) {
 				if (my > py + ph - 24) break;
@@ -1404,14 +1431,21 @@ public class DeflinkScreen extends Screen {
 		reopen();
 	}
 
+	private int linkRowY = -1;
+
 	private void stopHosting() {
 		client.setScreen(new net.minecraft.client.gui.screen.ConfirmScreen(yes -> {
 			if (yes) {
 				Config c = cfg();
-				HostServer.stop();
 				c.hostOnStart = false;
 				Config.save();
-				TeamClient.get().reconnect();
+				// closing sockets and saving can take a few seconds: never on the game thread
+				Thread t = new Thread(() -> {
+					try { HostServer.stop(); } catch (Throwable e) { dev.luca.deflink.DeflinkClient.LOGGER.warn("Stop hosting failed", e); }
+					net.minecraft.client.MinecraftClient.getInstance().execute(() -> TeamClient.get().reconnect());
+				}, "Deflink stop hosting");
+				t.setDaemon(true);
+				t.start();
 			}
 			reopen();
 		}, Text.literal("Stop hosting?"),
@@ -1484,6 +1518,11 @@ public class DeflinkScreen extends Screen {
 		String code = ts.code.isEmpty() ? c.inviteCode : ts.code;
 		ctx.drawText(textRenderer, "Team code", x, top + 34, MUT, false);
 		ctx.drawText(textRenderer, code.isEmpty() ? "-" : code, x + 60, top + 34, ACC, true);
+		if (hosting && linkRowY > 0) {
+			boolean has = !c.inviteLinkId.isEmpty();
+			ctx.drawText(textRenderer, "Invite link", x, linkRowY + 3, MUT, false);
+			ctx.drawText(textRenderer, has ? "on · people ask, you decide" : "off", x + 60, linkRowY + 3, has ? 0xFF7CF06A : DIM, false);
+		}
 
 		if (ts.isAdmin() && TeamClient.get().isOnline()) {
 			int py2 = pendingTop;
@@ -1749,15 +1788,15 @@ public class DeflinkScreen extends Screen {
 				y += 22;
 				slider(x, y, lw, 0, 200, c.cardMaxDistance, v -> v < 1 ? "Show at any distance" : "Hide beyond " + Math.round(v) + "m", v -> c.cardMaxDistance = (int) Math.round(v));
 				y += 24;
-				String[] labels = {"Hearts", "Armor", "Durability %", "Effects", "Totems", "TNT carts", "Pearls", "Gapples", "Crystals", "Distance", "Hidden info"};
+				String[] labels = {"Hearts", "Armor", "Durability %", "Effects", "Totems", "TNT carts", "Pearls", "Gapples", "Crystals", "Distance", "Hidden info", "Held item", "Hotbar"};
 				BooleanSupplier[] gets = {() -> c.cardHearts, () -> c.cardArmor, () -> c.cardDurability, () -> c.cardEffects, () -> c.cardTotems, () -> c.cardCarts,
-						() -> c.cardPearls, () -> c.cardGapples, () -> c.cardCrystals, () -> c.cardDistance, () -> c.cardHidden};
+						() -> c.cardPearls, () -> c.cardGapples, () -> c.cardCrystals, () -> c.cardDistance, () -> c.cardHidden, () -> c.cardHand, () -> c.cardHotbar};
 				@SuppressWarnings("unchecked") Consumer<Boolean>[] sets = new Consumer[]{v -> c.cardHearts = (Boolean) v, v -> c.cardArmor = (Boolean) v,
 						v -> c.cardDurability = (Boolean) v, v -> c.cardEffects = (Boolean) v, v -> c.cardTotems = (Boolean) v, v -> c.cardCarts = (Boolean) v,
 						v -> c.cardPearls = (Boolean) v, v -> c.cardGapples = (Boolean) v, v -> c.cardCrystals = (Boolean) v, v -> c.cardDistance = (Boolean) v,
-						v -> c.cardHidden = (Boolean) v};
+						v -> c.cardHidden = (Boolean) v, v -> c.cardHand = (Boolean) v, v -> c.cardHotbar = (Boolean) v};
 				for (int i = 0; i < labels.length; i++) toggle(x + (i % 2) * (hw + 4), y + (i / 2) * 21, hw, labels[i], gets[i], sets[i]);
-				y += 6 * 21 + 2;
+				y += ((labels.length + 1) / 2) * 21 + 2;
 				toggle(x, y, hw, "Frames: armor %", () -> c.frameDurability, v -> c.frameDurability = v);
 				toggle(xx2, y, hw, "My armor HUD", () -> c.armorHud, v -> c.armorHud = v);
 			}
@@ -1894,6 +1933,7 @@ public class DeflinkScreen extends Screen {
 					toggle(x2, yy, h2, "Team can watch anytime", () -> c.shareScreenNoAsk, v -> c.shareScreenNoAsk = v);
 					toggle(x, yy + 21, h2, "Share Litematica", () -> c.shareLitematica, v -> c.shareLitematica = v);
 					toggle(x2, yy + 21, h2, "Control without asking", () -> c.controlNoAsk, v -> c.controlNoAsk = v);
+					toggle(x, yy + 42, h2, "10s wait between watch asks", () -> c.shareAskCooldown, v -> c.shareAskCooldown = v);
 				}
 			}
 			case KEYS -> {

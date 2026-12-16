@@ -27,6 +27,7 @@ final class CosmeticParticles {
 			if (p.isInvisible() || p.squaredDistanceTo(mc.player) > 48 * 48) continue;
 			Profile pr = Cosmetics.of(p.getUuid());
 			if (pr == null || !pr.any()) continue;
+			trackVel(p);
 			// your own particles in first person would just block the view
 			boolean me = p == mc.player && mc.options.getPerspective() == Perspective.FIRST_PERSON;
 			if (!me) aura(mc, p, pr.get(Catalog.Slot.AURA));
@@ -61,7 +62,7 @@ final class CosmeticParticles {
 
 	private static void trail(MinecraftClient mc, PlayerEntity p, String t, boolean me) {
 		if (t.isEmpty() || t.equals("rainbow") && !moving(p)) return;
-		Vec3d v = p.getVelocity();
+		Vec3d v = vel(p);
 		if (!moving(p)) return;
 		if (me && !p.isGliding() && mc.options.getPerspective() == Perspective.FIRST_PERSON) return;
 		// behind you, at your feet (or your back when flying)
@@ -120,8 +121,23 @@ final class CosmeticParticles {
 		}
 	}
 
+	// other players' velocity is mostly 0 on the client, so measure how far each one moved since last tick
+	private static final java.util.Map<java.util.UUID, Vec3d> LAST_POS = new java.util.HashMap<>();
+	private static final java.util.Map<java.util.UUID, Vec3d> VEL = new java.util.HashMap<>();
+
+	private static void trackVel(PlayerEntity p) {
+		Vec3d now = p.getEntityPos();
+		Vec3d last = LAST_POS.put(p.getUuid(), now);
+		Vec3d v = last == null || last.squaredDistanceTo(now) > 16 ? Vec3d.ZERO : now.subtract(last);
+		if (p == MinecraftClient.getInstance().player) v = p.getVelocity().lengthSquared() > v.lengthSquared() ? p.getVelocity() : v;
+		VEL.put(p.getUuid(), v);
+		if (LAST_POS.size() > 200) { LAST_POS.clear(); VEL.clear(); }
+	}
+
+	static Vec3d vel(PlayerEntity p) { return VEL.getOrDefault(p.getUuid(), p.getVelocity()); }
+
 	private static boolean moving(PlayerEntity p) {
-		Vec3d v = p.getVelocity();
+		Vec3d v = vel(p);
 		return v.horizontalLengthSquared() > 0.004 || p.isGliding() || Math.abs(v.y) > 0.3;
 	}
 
@@ -135,7 +151,7 @@ final class CosmeticParticles {
 
 	private static void extras(MinecraftClient mc, PlayerEntity p, Profile pr) {
 		// jetpack: soft flames and smoke under the nozzles when going up or flying
-		if ("jetpack".equals(pr.get(Catalog.Slot.BACK)) && (p.getAbilities().flying || p.getVelocity().y > 0.05 || p.isGliding())) {
+		if ("jetpack".equals(pr.get(Catalog.Slot.BACK)) && (p.getAbilities().flying || vel(p).y > 0.05 || p.isGliding())) {
 			for (int s = -1; s <= 1; s += 2) {
 				Vec3d n = back(p, s * 0.13, 0.62, 0.33);
 				SoftFx.add(SoftFx.FLAME, n.x, n.y, n.z).vel(rnd(0.01), -0.09, rnd(0.01)).size(0.18f, 0.05f).life(0.35f).col(0xFFD070).fade(0xFF4010).spin(0.2f);

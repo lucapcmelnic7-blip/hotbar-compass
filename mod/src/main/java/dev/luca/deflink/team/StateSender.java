@@ -93,6 +93,15 @@ public final class StateSender {
 			a.add(MateState.json(p.getEquippedStack(EquipmentSlot.FEET)));
 			s.add("armor", a);
 			s.add("off", MateState.json(p.getOffHandStack()));
+			s.add("hand", MateState.json(p.getMainHandStack()));
+			// which hotbar slot is held, and the hotbar itself (small; the full inventory only goes out once a second)
+			PlayerInventory hb = p.getInventory();
+			JsonArray bar = new JsonArray();
+			for (int i = 0; i < 9; i++) {
+				if (hb.getStack(i) == p.getMainHandStack()) s.addProperty("sel", i);
+				bar.add(MateState.json(hb.getStack(i)));
+			}
+			if (inv) s.add("bar", bar);
 		} else hidden.add("armor");
 		if (fx) {
 			JsonArray arr = new JsonArray();

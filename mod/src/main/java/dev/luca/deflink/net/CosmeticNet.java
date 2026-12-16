@@ -114,7 +114,7 @@ public final class CosmeticNet {
 					String d = Ident.open(key, payload);
 					if (d != null) l.emote(key, JsonParser.parseString(d).getAsJsonObject());
 				}
-				case "t/", "r/", "a/" -> TeamDirectory.received(kind, key, payload);
+				case "t/", "r/", "a/", "l/" -> TeamDirectory.received(kind, key, payload);
 				default -> {}
 			}
 		} catch (Exception ignored) {
@@ -155,7 +155,7 @@ public final class CosmeticNet {
 			want.add(P + "p/" + i);
 			want.add(P + "e/" + i);
 		}
-		for (String t : topics) if (t.startsWith(P + "i/") || t.startsWith(P + "t/") || t.startsWith(P + "r/") || t.startsWith(P + "a/")) want.add(t);
+		for (String t : topics) if (t.startsWith(P + "i/") || t.startsWith(P + "t/") || t.startsWith(P + "r/") || t.startsWith(P + "a/") || t.startsWith(P + "l/")) want.add(t);
 		for (String t : want) if (topics.add(t)) sub(t, true);
 		for (String t : new java.util.ArrayList<>(topics)) if (!want.contains(t)) { topics.remove(t); sub(t, false); }
 	}

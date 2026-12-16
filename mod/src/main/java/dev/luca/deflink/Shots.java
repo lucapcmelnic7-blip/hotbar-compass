@@ -138,6 +138,21 @@ final class Shots {
 				MinecraftClient.getInstance().setScreen(new AskScreen(ts.toasts.get(ts.toasts.size() - 1)));
 			}));
 		}
+		// the smallest screen Minecraft makes on "Auto" (427x240): where buttons and text collide first
+		s.add(new Shot("scale_small", () -> {
+			MinecraftClient mc = MinecraftClient.getInstance();
+			mc.getWindow().setWindowedSize(1708, 960);
+			mc.options.getGuiScale().setValue(4);
+			mc.onResolutionChanged();
+		}));
+		for (DeflinkScreen.Tab tab : new DeflinkScreen.Tab[]{DeflinkScreen.Tab.CHATS, DeflinkScreen.Tab.TEAM, DeflinkScreen.Tab.HOST})
+			s.add(new Shot("team_" + tab.name().toLowerCase() + "_small", () -> MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, tab))));
+		s.add(new Shot("chess_lobby_small", () -> { Chess.game = null; Chess.invites.put(A, 5); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.CHESS)); }));
+		s.add(new Shot("chess_game_small", () -> { chessGame(false); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.CHESS)); }));
+		s.add(new Shot("chess_promote_small", () -> { chessGame(true); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.CHESS)); }));
+		s.add(new Shot("settings_above_small", () -> { DeflinkScreen.previewPage(DeflinkScreen.Page.ABOVE, false); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.SETTINGS)); }));
+		s.add(new Shot("settings_privacy_small", () -> { DeflinkScreen.previewPage(DeflinkScreen.Page.PRIVACY, false); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.SETTINGS)); }));
+		s.add(new Shot("visuals_emotes_small", () -> MinecraftClient.getInstance().setScreen(DeflinkScreen.open(true, DeflinkScreen.Tab.EMOTES))));
 		return s;
 	}
 
