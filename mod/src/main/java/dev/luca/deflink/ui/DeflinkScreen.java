@@ -2121,10 +2121,14 @@ public class DeflinkScreen extends Screen {
 					} catch (Throwable ignored) {}
 				}
 				if (!drewPlayer) { // no world yet: a simple Steve
-					int fx = bx + bw / 2, u = size / 8;
-					ctx.fill(fx - 4 * u, headTop, fx + 4 * u, headTop + 8 * u, 0xFFC8A07A);
-					ctx.fill(fx - 4 * u, headTop + 8 * u, fx + 4 * u, headTop + 20 * u, 0xFF3A8FB7);
-					ctx.fill(fx - 4 * u, headTop + 20 * u, fx + 4 * u, ground, 0xFF3A3A9A);
+					int fx = bx + bw / 2, u = Math.max(1, (ground - headTop) / 32), top0 = ground - 32 * u;
+					ctx.fill(fx - 4 * u, top0, fx + 4 * u, top0 + 8 * u, 0xFFC8A07A);          // head
+					ctx.fill(fx - 2 * u, top0 + 3 * u, fx - u, top0 + 4 * u, 0xFF3A2A60);       // eyes
+					ctx.fill(fx + u, top0 + 3 * u, fx + 2 * u, top0 + 4 * u, 0xFF3A2A60);
+					ctx.fill(fx - 8 * u, top0 + 8 * u, fx - 4 * u, top0 + 20 * u, 0xFFC8A07A); // arms
+					ctx.fill(fx + 4 * u, top0 + 8 * u, fx + 8 * u, top0 + 20 * u, 0xFFC8A07A);
+					ctx.fill(fx - 4 * u, top0 + 8 * u, fx + 4 * u, top0 + 20 * u, 0xFF3A8FB7);  // shirt
+					ctx.fill(fx - 4 * u, top0 + 20 * u, fx + 4 * u, ground, 0xFF3A3A9A);         // legs
 				}
 				if (c.cardStyle != Config.CardStyle.OFF) TeamHud.card(ctx, textRenderer, fake, new double[]{bx + bw / 2.0, headTop - 4, 6}, c);
 				else ctx.drawCenteredTextWithShadow(textRenderer, "Off", bx + bw / 2, by + bh / 2, MUT);
