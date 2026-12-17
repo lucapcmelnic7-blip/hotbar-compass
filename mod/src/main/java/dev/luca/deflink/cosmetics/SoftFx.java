@@ -54,6 +54,10 @@ public final class SoftFx {
 	}
 
 	private static final List<P> LIST = new ArrayList<>();
+	/** Particle budget: fewer when the game is struggling, so effects never cost frames. */
+	private static volatile int cap = 1200;
+
+	public static int count() { return LIST.size(); }
 	private static long last;
 
 	public static P add(int sprite, double x, double y, double z) {
@@ -61,7 +65,7 @@ public final class SoftFx {
 		p.sprite = sprite;
 		p.x = x; p.y = y; p.z = z;
 		synchronized (LIST) {
-			if (LIST.size() >= 1500) return p; // full: drop new ones (cheap) instead of shifting the whole list
+			if (LIST.size() >= cap) return p; // full: drop new ones (cheap) instead of shifting the whole list
 			LIST.add(p);
 		}
 		return p;
@@ -94,6 +98,8 @@ public final class SoftFx {
 		float dt = last == 0 ? 0 : Math.min(0.1f, (now - last) / 1e9f);
 		last = now;
 		if (mc.isPaused()) dt = 0;
+		int fps = mc.getCurrentFps();
+		cap = fps < 40 ? 250 : fps < 80 ? 600 : 1200;
 		if (mc.world == null) { synchronized (LIST) { LIST.clear(); } return; }
 		final float dtf = dt;
 		dev.luca.deflink.util.Safe.run("fx: ribbons", () -> Ribbons.render(m, vcp, cam, dtf));

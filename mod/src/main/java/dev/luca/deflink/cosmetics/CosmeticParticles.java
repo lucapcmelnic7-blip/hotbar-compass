@@ -28,6 +28,7 @@ final class CosmeticParticles {
 			Profile pr = Cosmetics.of(p.getUuid());
 			if (pr == null || !pr.any()) continue;
 			trackVel(p);
+			if (mc.player != null && p.squaredDistanceTo(mc.player) > 48 * 48) continue; // too far to see the sparkle
 			// your own particles in first person would just block the view
 			boolean me = p == mc.player && mc.options.getPerspective() == Perspective.FIRST_PERSON;
 			if (!me) aura(mc, p, pr.get(Catalog.Slot.AURA));

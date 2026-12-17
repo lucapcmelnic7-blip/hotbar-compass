@@ -161,6 +161,7 @@ public class CosmeticsTest implements FabricClientGameTest {
 			// performance: 12 s with everything on, then print where Deflink spent its time
 			context.waitTicks(240);
 			context.runOnClient(mc -> {
+				dev.luca.deflink.DeflinkClient.LOGGER.info("PERF particles={} fps={}", dev.luca.deflink.cosmetics.SoftFx.count(), mc.getCurrentFps());
 				for (String l : dev.luca.deflink.util.Safe.report()) dev.luca.deflink.DeflinkClient.LOGGER.info("PERF {}", l);
 			});
 		}
