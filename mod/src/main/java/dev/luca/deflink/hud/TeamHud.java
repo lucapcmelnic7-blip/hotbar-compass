@@ -361,6 +361,7 @@ public final class TeamHud {
 			ctx.fill(x0 + 1, y0, x0 + w - 1, y0 + rows, bgA);
 			ctx.fill(x0, y0 + 1, x0 + 1, y0 + rows - 1, bgA);
 			ctx.fill(x0 + w - 1, y0 + 1, x0 + w, y0 + rows - 1, bgA);
+			ctx.fill(x0 + 2, y0, x0 + w - 2, y0 + 1, 0xC0000000 | TeamStore.get().teamColor); // team colour strip
 			int y = y0 + 3;
 			if (cfg.cardHearts && !ms.hidden.contains("health")) {
 				hearts(ctx, x0 + 4, y, ms.hp, ms.maxHp, ms.absorption, 9);
@@ -483,14 +484,22 @@ public final class TeamHud {
 			String name = me ? "You" : ts.nameOf(u);
 			int tw = tr.getWidth(name);
 			ctx.fill(x - 2, y - 2, x + 22 + tw, y + 14, (Math.min(a, 0x90) << 24));
-			if (talking) {
+			head(ctx, u, x, y, 12);
+			if (talking) { // drawn over the head, so it's never hidden behind it
 				float pulse = (float) (Math.sin(now / 120.0) * 0.5 + 0.5);
 				Circles.ring(ctx, x + 6, y + 6, 8.5f + pulse, 1.6f, (a << 24) | 0x43B581);
 			}
-			head(ctx, u, x, y, 12);
 			ctx.drawText(tr, name, x + 18, y + 2, (a << 24) | (talking ? 0xFFFFFF : 0xB0B0B8), true);
 			y += 18;
 		}
+	}
+
+	/** Team colour made readable as text (never too dark). */
+	static int lighten(int rgb) {
+		int r = rgb >> 16 & 0xFF, g = rgb >> 8 & 0xFF, b = rgb & 0xFF;
+		int max = Math.max(r, Math.max(g, b));
+		if (max < 160) { float k = 160f / Math.max(1, max); r = Math.min(255, (int) (r * k + 30)); g = Math.min(255, (int) (g * k + 30)); b = Math.min(255, (int) (b * k + 30)); }
+		return r << 16 | g << 8 | b;
 	}
 
 	/** Kill feed on the right: teammates' kills in green, teammates dying in red. */
@@ -682,7 +691,7 @@ public final class TeamHud {
 			if (off) ctx.fill(x + 3, y + 3, x + 19, y + 19, 0xA0101014);
 			tx = x + 22;
 		}
-		if (cfg.frameName) ctx.drawText(tr, mem.name, tx, y + 2, off ? 0xFF888888 : 0xFFFFFFFF, true);
+		if (cfg.frameName) ctx.drawText(tr, TeamStore.get().tagPrefix() + mem.name, tx, y + 2, off ? 0xFF888888 : 0xFF000000 | lighten(TeamStore.get().teamColor), true);
 		if (off) {
 			// in Deflink but not sending game info (main menu, loading, or between servers) is not "offline"
 			if (mem.online) ctx.drawText(tr, "online · not in a world", tx, y + 12, 0xFF7CB07C, true);

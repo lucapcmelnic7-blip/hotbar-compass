@@ -263,6 +263,7 @@ public class DeflinkScreen extends Screen {
 			button(lx + 35, cb, 34, Voice.deafened ? "§cDeaf" : "Deaf", () -> { Voice.toggleDeafen(); reopen(); });
 			button(lx + 70, cb, 34, "§cLeave", () -> { Voice.leaveCall(); reopen(); });
 			button(lx, cb - 21, 104, cfg().openMic ? "Open mic: on" : "Push to talk", () -> { cfg().openMic = !cfg().openMic; Config.save(); reopen(); });
+			button(lx, cb - 42, 104, "♪ Soundboard", () -> client.setScreen(new SoundboardScreen(this)));
 		}
 		int mx = px + 120, mw = pw - 128;
 		input = new TextFieldWidget(textRenderer, mx, py + ph - 26, mw - 186, 18, Text.literal("Message"));
@@ -1374,7 +1375,7 @@ public class DeflinkScreen extends Screen {
 		}
 		if (ts.isAdmin() && TeamClient.get().isOnline()) {
 			nameField = field(x, y, 140, ts.teamName, "Team name");
-			button(x + 144, y - 1, 56, "Rename", () -> ts.admin("rename", null, "name", nameField.getText()));
+			button(x + 144, y - 1, 56, "Look…", () -> client.setScreen(new TeamStyleScreen(this)));
 			if (ts.isHost() && hosting && !ts.hostIsBackup) {
 				toggle(x + 206, y - 1, 120, "List my team", () -> c.teamListed, v -> { c.teamListed = v; dev.luca.deflink.net.TeamDirectory.changed(); });
 				toggle(x + 330, y - 1, w - 330, "Show server", () -> c.listShowServer, v -> { c.listShowServer = v; dev.luca.deflink.net.TeamDirectory.changed(); });
@@ -2648,7 +2649,22 @@ public class DeflinkScreen extends Screen {
 		if (search != null) {
 			int sx0 = search.getX() - 15, sx1 = search.getX() + search.getWidth() + 3;
 			int room = sx0 - 8 - (px + 178);
-			if (room > 30) ctx.drawText(textRenderer, textRenderer.trimToWidth(tn, room), px + 178, py + 10, MUT, false);
+			if (room > 30) {
+				// the team's icon and colour next to its name
+				boolean styled = !visuals && !ts().teamName.isEmpty();
+				int nx = px + 178;
+				if (styled) {
+					var mm = ctx.getMatrices();
+					mm.pushMatrix();
+					mm.translate(nx, py + 6);
+					mm.scale(0.9f, 0.9f);
+					ctx.drawItem(ts().teamIconStack(), 0, 0);
+					mm.popMatrix();
+					nx += 18;
+					room -= 18;
+				}
+				ctx.drawText(textRenderer, textRenderer.trimToWidth(tn, room), nx, py + 10, styled ? 0xFF000000 | ts().teamColor : MUT, false);
+			}
 			// the search field: a dark pill with a little magnifier
 			boolean sf = search.isFocused();
 			ctx.fill(sx0, py + 5, sx1, py + 22, sf ? 0xFF0C0C0E : 0xC0101012);

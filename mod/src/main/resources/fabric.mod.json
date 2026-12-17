@@ -13,6 +13,9 @@
 	"entrypoints": {
 		"client": [
 			"dev.luca.deflink.DeflinkClient"
+		],
+		"voicechat": [
+			"dev.luca.deflink.sound.SvcSoundboard"
 		]
 	},
 	"suggests": {

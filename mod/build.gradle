@@ -20,6 +20,11 @@ repositories {
 		forRepository { maven { url = 'https://maven.dimaskama.net/releases' } }
 		filter { includeGroup 'net.dimaskama' }
 	}
+	// Simple Voice Chat API (optional: the soundboard also plays into SVC when it's installed)
+	exclusiveContent {
+		forRepository { maven { url = 'https://maven.maxhenkel.de/repository/public' } }
+		filter { includeGroup 'de.maxhenkel.voicechat' }
+	}
 }
 
 dependencies {
@@ -29,6 +34,10 @@ dependencies {
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 	// only compiled against: Deflink works without it, the browser turns on when it's installed
 	modCompileOnly "net.dimaskama:mcef-modern:0.3.3+mc1.21.11.jcef146.0.10"
+	compileOnly "de.maxhenkel.voicechat:voicechat-api:2.5.0"
+	// MP3 decoding for the soundboard (packed inside the jar)
+	implementation "javazoom:jlayer:1.0.1"
+	include "javazoom:jlayer:1.0.1"
 	compileOnly "me.friwi:jcef-api:jcef-d3de827+cef-146.0.10+g8219561+chromium-146.0.7680.179"
 }
 

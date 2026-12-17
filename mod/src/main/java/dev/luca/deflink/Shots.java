@@ -138,6 +138,8 @@ final class Shots {
 				MinecraftClient.getInstance().setScreen(new AskScreen(ts.toasts.get(ts.toasts.size() - 1)));
 			}));
 		}
+		s.add(new Shot("soundboard", () -> MinecraftClient.getInstance().setScreen(new dev.luca.deflink.ui.SoundboardScreen(null))));
+		s.add(new Shot("team_style", () -> MinecraftClient.getInstance().setScreen(new dev.luca.deflink.ui.TeamStyleScreen(null))));
 		// the smallest screen Minecraft makes on "Auto" (427x240): where buttons and text collide first
 		s.add(new Shot("scale_small", () -> {
 			MinecraftClient mc = MinecraftClient.getInstance();

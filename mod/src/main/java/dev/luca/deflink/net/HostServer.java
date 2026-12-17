@@ -64,6 +64,9 @@ public final class HostServer {
 	/** Saved team data. Admins keep a copy of this so they can take over. */
 	public static final class TeamData {
 		public String name = "My Team";
+		/** Team look: an item id for the icon, a colour, and a short tag shown before names (empty = none). */
+		public String icon = "minecraft:white_banner", tag = "";
+		public int color = 0xE89868;
 		public String code = "";
 		public String owner = "";
 		public Map<String, Member> members = new LinkedHashMap<>();
@@ -753,6 +756,7 @@ public final class HostServer {
 	private JsonObject welcome(Member mem) {
 		JsonObject w = Wire.msg("welcome");
 		w.addProperty("team", data.name);
+		styleInto(w);
 		w.addProperty("role", mem.role.name());
 		w.addProperty("backup", backupMode);
 		w.addProperty("code", data.code);
@@ -915,6 +919,15 @@ public final class HostServer {
 				dirty = true;
 				membersChanged();
 			}
+			case "style" -> { // team icon / colour / tag (admins)
+				String icon = Wire.str(m, "icon", data.icon).trim();
+				if (icon.matches("[a-z0-9_.-]{1,32}:[a-z0-9_/.-]{1,64}")) data.icon = icon;
+				if (m.has("color")) data.color = Wire.num(m, "color", data.color) & 0xFFFFFF;
+				String tag = Wire.str(m, "tag", data.tag).trim();
+				if (tag.length() <= 5 && tag.matches("[\\p{L}\\p{N}]*")) data.tag = tag;
+				dirty = true;
+				membersChanged();
+			}
 			case "rename" -> {
 				String n = Wire.str(m, "name", "").trim();
 				if (!n.isEmpty() && n.length() <= 32) { data.name = n; dirty = true; membersChanged(); }
@@ -930,10 +943,17 @@ public final class HostServer {
 		}
 	}
 
+	private void styleInto(JsonObject o) {
+		o.addProperty("ticon", data.icon == null ? "" : data.icon);
+		o.addProperty("tcolor", data.color);
+		o.addProperty("ttag", data.tag == null ? "" : data.tag);
+	}
+
 	private void membersChanged() {
 		TeamDirectory.changed();
 		JsonObject u = Wire.msg("members");
 		u.addProperty("team", data.name);
+		styleInto(u);
 		u.add("members", membersJson());
 		JsonArray b = new JsonArray();
 		for (String a : data.backups.values()) b.add(a);

@@ -179,6 +179,8 @@ public class Config {
 	public String b3dim = "";
 	/** Let teammates see my pinned world screen; and whether I see theirs. */
 	public boolean b3share = false, showTeamScreens = true;
+	/** Soundboard: how loud for others, and how loud you hear it yourself (x that). */
+	public float soundboardVolume = 0.8f, soundboardSelf = 0.7f;
 	/** Use the world screen with your crosshair: look at it, click to click, wheel to scroll. */
 	public boolean b3crosshair = true;
 	public int capeFrames = 1, capeMs = 100;

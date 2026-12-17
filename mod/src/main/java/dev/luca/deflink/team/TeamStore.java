@@ -126,6 +126,30 @@ public final class TeamStore {
 	}
 
 	public String teamName = "";
+	/** Team look, set by admins: icon item id, colour, short tag before names. */
+	public String teamIcon = "", teamTag = "";
+	public int teamColor = 0xE89868;
+
+	private void readStyle(JsonObject m) {
+		if (m.has("ticon")) teamIcon = Wire.str(m, "ticon", teamIcon);
+		if (m.has("tcolor")) teamColor = Wire.num(m, "tcolor", teamColor) & 0xFFFFFF;
+		if (m.has("ttag")) teamTag = Wire.str(m, "ttag", teamTag);
+	}
+
+	/** "[TAG] " or "". */
+	public String tagPrefix() { return teamTag.isEmpty() ? "" : "[" + teamTag + "] "; }
+
+	/** The team icon as an item (a banner if none / unknown). */
+	public net.minecraft.item.ItemStack teamIconStack() {
+		try {
+			var id = net.minecraft.util.Identifier.tryParse(teamIcon);
+			if (id != null) {
+				var item = net.minecraft.registry.Registries.ITEM.get(id);
+				if (item != net.minecraft.item.Items.AIR) return new net.minecraft.item.ItemStack(item);
+			}
+		} catch (Exception ignored) {}
+		return new net.minecraft.item.ItemStack(net.minecraft.item.Items.WHITE_BANNER);
+	}
 	public String role = "";
 	public String code = "";
 	public boolean hostIsBackup;
@@ -298,6 +322,7 @@ public final class TeamStore {
 		switch (t) {
 			case "welcome" -> {
 				teamName = Wire.str(m, "team", "");
+				readStyle(m);
 				role = Wire.str(m, "role", "MEMBER");
 				code = Wire.str(m, "code", "");
 				hostIsBackup = m.has("backup") && m.get("backup").getAsBoolean();
@@ -328,6 +353,7 @@ public final class TeamStore {
 			}
 			case "members" -> {
 				teamName = Wire.str(m, "team", teamName);
+				readStyle(m);
 				role = Wire.str(m, "role", role);
 				code = Wire.str(m, "code", code);
 				readMembers(m);

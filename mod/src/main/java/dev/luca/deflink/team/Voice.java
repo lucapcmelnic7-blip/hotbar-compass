@@ -152,8 +152,9 @@ public final class Voice {
 		if (DeflinkClient.deafenKey != null) while (DeflinkClient.deafenKey.wasPressed()) toggleDeafen();
 		boolean openMic = inCall && Config.get().openMic;
 		boolean want = TeamClient.get().isOnline() && inCall && !muted
-				&& (openMic || DeflinkClient.held(DeflinkClient.talkKey))
-				&& (openMic || mc.currentScreen == null || mc.currentScreen instanceof dev.luca.deflink.ui.DeflinkScreen);
+				&& ((openMic || DeflinkClient.held(DeflinkClient.talkKey))
+				&& (openMic || mc.currentScreen == null || mc.currentScreen instanceof dev.luca.deflink.ui.DeflinkScreen)
+				|| BOARD.busy()); // a soundboard clip keeps the line open until it's done
 		if (want && !talking) startTalking();
 		else if (!want && talking) talking = false;
 		long now = System.currentTimeMillis();
@@ -195,6 +196,9 @@ public final class Voice {
 		}
 	}
 
+	/** The soundboard's share of my outgoing audio. */
+	private static final dev.luca.deflink.sound.Soundboard.Tap BOARD = new dev.luca.deflink.sound.Soundboard.Tap();
+
 	private static void capture(TargetDataLine line, int rate) {
 		int frame = rate / 50; // 20 ms
 		byte[] buf = new byte[frame * 2];
@@ -217,11 +221,15 @@ public final class Voice {
 				}
 				if (got < buf.length) break;
 				float gain = Config.get().micVolume;
+				// my voice only while I'm actually talking (push-to-talk held or open mic); the soundboard on top
+				boolean voice = Config.get().openMic || DeflinkClient.held(DeflinkClient.talkKey);
 				for (int i = 0; i < frame; i++) {
 					int s = (short) ((buf[i * 2] & 0xFF) | (buf[i * 2 + 1] << 8));
-					pcm[i] = (short) Math.max(-32768, Math.min(32767, Math.round(s * gain)));
+					pcm[i] = voice ? (short) Math.max(-32768, Math.min(32767, Math.round(s * gain))) : 0;
 				}
-				if (Config.get().openMic && !DeflinkClient.held(DeflinkClient.talkKey)) {
+				boolean board = BOARD.mix(pcm, frame, rate);
+				if (!voice && !board) continue;
+				if (!board && Config.get().openMic && !DeflinkClient.held(DeflinkClient.talkKey)) {
 					long sum = 0;
 					for (int i = 0; i < frame; i++) sum += (long) pcm[i] * pcm[i];
 					double rms = Math.sqrt(sum / (double) frame);
