@@ -95,7 +95,8 @@ public final class SoftFx {
 		last = now;
 		if (mc.isPaused()) dt = 0;
 		if (mc.world == null) { synchronized (LIST) { LIST.clear(); } return; }
-		Ribbons.render(m, vcp, cam, dt);
+		final float dtf = dt;
+		dev.luca.deflink.util.Safe.run("fx: ribbons", () -> Ribbons.render(m, vcp, cam, dtf));
 		List<P> list;
 		synchronized (LIST) {
 			list = new ArrayList<>(LIST);
