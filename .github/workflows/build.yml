@@ -13,8 +13,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - run: chmod +x ./gradlew && ./gradlew compileJava -q
       - run: |
-          curl -sL -o /tmp/sb.tgz https://github.com/spotbugs/spotbugs/releases/download/4.9.8/spotbugs-4.9.8.tgz
-          mkdir -p /tmp/sb && tar xzf /tmp/sb.tgz -C /tmp/sb --strip-components=1
+          J=$(find ~/.gradle -name 'mcef-modern*.jar' | grep -v sources | head -1); echo "JAR $J"
+          javap -cp "$J" net.dimaskama.mcef.api.MCEFBrowser
           CP="$(find ~/.gradle -name '*.jar' | tr '\n' ':')"
-          echo "<FindBugsFilter><Match><Package name=\"~dev.luca.deflink.opus.*\"/></Match></FindBugsFilter>" > /tmp/ex.xml
-          java -jar /tmp/sb/lib/spotbugs.jar -textui -effort:max -medium -auxclasspath "$CP" -onlyAnalyze 'dev.luca.deflink.-' -exclude /tmp/ex.xml build/classes/java/main 2>&1 | grep -v "^WARNING\|Unable to\|The following classes" | grep -v 'deflink.opus' | head -600
+          javap -cp "$CP" org.cef.browser.CefFrame 2>&1 | head -40
+          javap -cp "$CP" org.cef.browser.CefBrowser 2>&1 | grep -i "frame\|javascript\|key" | head
