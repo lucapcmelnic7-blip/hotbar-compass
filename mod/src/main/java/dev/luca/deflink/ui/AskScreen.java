@@ -21,21 +21,29 @@ public class AskScreen extends PanelScreen {
 	private final long shownAt = System.currentTimeMillis();
 	private boolean done;
 
-	public AskScreen(TeamStore.Toast ask) {
-		super(ask.request != null ? "Item request" : "Question", null, 290, 124);
+	public AskScreen(TeamStore.Toast ask) { this(ask, null); }
+
+	public AskScreen(TeamStore.Toast ask, net.minecraft.client.gui.screen.Screen over) {
+		super(ask.request != null ? "Item request" : "Question", over, 290, 124);
 		this.ask = ask;
 		ask.shown = true;
 	}
 
 	/** Opens the next waiting question, if any. Called every tick while no screen is open. */
 	public static void openNext(MinecraftClient mc) {
-		if (mc.currentScreen != null || mc.player == null || mc.getOverlay() != null) return;
+		if (mc.player == null || mc.getOverlay() != null) return;
+		var cur = mc.currentScreen;
+		// pops up over the game AND over menus (Deflink, inventories, pause); never while you're typing or dead
+		boolean over = cur == null || cur instanceof DeflinkScreen || cur instanceof WatchScreen
+				|| cur instanceof net.minecraft.client.gui.screen.ingame.HandledScreen<?>
+				|| cur instanceof net.minecraft.client.gui.screen.GameMenuScreen;
+		if (!over || cur instanceof AskScreen) return;
 		long now = System.currentTimeMillis();
 		for (TeamStore.Toast t : TeamStore.get().toasts) {
 			if (!t.isPopup() || t.answered || t.shown) continue;
 			if (t.request != null && t.request.dismissed) continue;
 			if (now - t.time > LIFE) continue;
-			mc.setScreen(new AskScreen(t));
+			mc.setScreen(new AskScreen(t, cur));
 			return;
 		}
 	}
@@ -57,7 +65,7 @@ public class AskScreen extends PanelScreen {
 		done = true;
 		ask.answered = true;
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if (mc.currentScreen == this) mc.setScreen(null); // close first: the answer may open another screen
+		if (mc.currentScreen == this) mc.setScreen(parent); // back to what was open; the answer may open another screen
 		if (ask.request != null) {
 			if (yes) Events.onMyWay(ask.request); else ask.request.dismissed = true;
 		} else if (yes) {

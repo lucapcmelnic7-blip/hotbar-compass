@@ -234,7 +234,7 @@ public final class TeamHud {
 	 * Same world as a teammate? If I can see them, yes (this covers LAN worlds, different spellings of the
 	 * same address, proxies...). Otherwise compare the server addresses loosely.
 	 */
-	static boolean sameWorldAs(String who, String dim, String srv, String myDim, String mySrv) {
+	public static boolean sameWorldAs(String who, String dim, String srv, String myDim, String mySrv) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.world != null && who != null) {
 			for (AbstractClientPlayerEntity p : mc.world.getPlayers()) if (p.getName().getString().equalsIgnoreCase(who)) return true;

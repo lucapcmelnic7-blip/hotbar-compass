@@ -28,6 +28,7 @@ public final class BrowserHud {
 	}
 
 	public static void tick(MinecraftClient mc) {
+		SharedScreens.tick(mc);
 		if (!Web.installed()) return;
 		Config c = Config.get();
 		if (inUse() && !Web.ready()) Web.start();
@@ -108,6 +109,7 @@ public final class BrowserHud {
 	}
 
 	public static void renderWorld(WorldRenderContext ctx) {
+		SharedScreens.render(ctx);
 		Config c = Config.get();
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (c.browser3d == 0 || c.panicHidden || mc.player == null || mc.world == null) return;

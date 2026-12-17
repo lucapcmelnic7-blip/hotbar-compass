@@ -1641,7 +1641,7 @@ public class DeflinkScreen extends Screen {
 			y += 19;
 		}
 		// the page, as big as fits (16:9)
-		int bottom = py + ph - 28;
+		int bottom = py + ph - 50;
 		int vh = bottom - y - 4, vw = vh * 16 / 9;
 		if (vw > w) { vw = w; vh = vw * 9 / 16; }
 		view = new int[]{x + (w - vw) / 2, y + 2, vw, vh};
@@ -1654,6 +1654,9 @@ public class DeflinkScreen extends Screen {
 		}, v -> v == 0 ? "off" : v == 1 ? "follows" : "pinned");
 		button(x + 3 * (cw + 2), bottom + 4, cw, "Pin here", dev.luca.deflink.browser.BrowserHud::pinHere);
 		toggle(x + 4 * (cw + 2), bottom + 4, w - 4 * (cw + 2), "Video only", () -> c.browserVideoOnly, v -> { c.browserVideoOnly = v; dev.luca.deflink.browser.Web.videoOnly(v); });
+		int hw2 = (w - 2) / 2;
+		toggle(x, bottom + 26, hw2, "Team sees my pinned screen", () -> c.b3share, v -> { c.b3share = v; dev.luca.deflink.browser.SharedScreens.changed(); });
+		toggle(x + hw2 + 2, bottom + 26, w - hw2 - 2, "Show teammates' screens", () -> c.showTeamScreens, v -> c.showTeamScreens = v);
 	}
 
 	private void browserGo() {

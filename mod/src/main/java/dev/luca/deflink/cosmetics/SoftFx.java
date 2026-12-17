@@ -31,6 +31,7 @@ public final class SoftFx {
 	static final Random R = new Random();
 
 	public static final class P {
+		boolean dead;
 		public double x, y, z, vx, vy, vz;
 		public float age, life = 1, size0 = 0.1f, size1 = 0.1f, gravity, drag = 0.98f, roll, spin, twinkle;
 		public int sprite = DOT, color = 0xFFFFFF, color1 = -1;
@@ -60,7 +61,7 @@ public final class SoftFx {
 		p.sprite = sprite;
 		p.x = x; p.y = y; p.z = z;
 		synchronized (LIST) {
-			if (LIST.size() > 2400) LIST.remove(0);
+			if (LIST.size() >= 1500) return p; // full: drop new ones (cheap) instead of shifting the whole list
 			LIST.add(p);
 		}
 		return p;
@@ -104,12 +105,13 @@ public final class SoftFx {
 		Quaternionf rot = camera.getRotation();
 		Vector3f right = new Vector3f(1, 0, 0).rotate(rot), up = new Vector3f(0, 1, 0).rotate(rot);
 		VertexConsumer glow = vcp.getBuffer(RenderLayers.eyes(TEX));
-		List<P> dead = new ArrayList<>();
+		boolean anyDead = false;
+		Vector3f fwd = new Vector3f(0, 0, -1).rotate(rot);
 		List<P> lit = new ArrayList<>();
 		float step = dt * 20; // in ticks
 		for (P p : list) {
 			p.age += dt;
-			if (p.age >= p.life) { dead.add(p); continue; }
+			if (p.age >= p.life) { p.dead = true; anyDead = true; continue; }
 			if (step > 0) {
 				p.vy -= p.gravity * step;
 				float d = (float) Math.pow(p.drag, step);
@@ -117,12 +119,13 @@ public final class SoftFx {
 				double ny = p.y + p.vy * step;
 				if ((p.bounce || p.splat || p.onLand != null) && p.vy < 0) {
 					BlockPos bp = BlockPos.ofFloored(p.x, ny, p.z);
-					if (!mc.world.getBlockState(bp).getCollisionShape(mc.world, bp).isEmpty()) {
-						double top = bp.getY() + mc.world.getBlockState(bp).getCollisionShape(mc.world, bp).getMax(net.minecraft.util.math.Direction.Axis.Y);
+					var shape = mc.world.getBlockState(bp).getCollisionShape(mc.world, bp);
+					if (!shape.isEmpty()) {
+						double top = bp.getY() + shape.getMax(net.minecraft.util.math.Direction.Axis.Y);
 						if (ny < top) {
 							ny = top + 0.01;
 							if (p.onLand != null) { Runnable r = p.onLand; p.onLand = null; r.run(); }
-							if (p.splat) { dead.add(p); continue; }
+							if (p.splat) { p.dead = true; anyDead = true; continue; }
 							p.vy = -p.vy * 0.35;
 							p.vx *= 0.6; p.vz *= 0.6;
 						}
@@ -131,6 +134,10 @@ public final class SoftFx {
 				p.x += p.vx * step; p.y = ny; p.z += p.vz * step;
 				p.roll += p.spin * step;
 			}
+			// not drawn when far away or behind the camera (still simulated)
+			double dx = p.x - cam.x, dy = p.y - cam.y, dz = p.z - cam.z;
+			double d2 = dx * dx + dy * dy + dz * dz;
+			if (d2 > 64 * 64 || (d2 > 4 && dx * fwd.x + dy * fwd.y + dz * fwd.z < 0)) continue;
 			if (!p.glow) { lit.add(p); continue; }
 			draw(m, glow, p, cam, right, up, true);
 		}
@@ -138,7 +145,7 @@ public final class SoftFx {
 			VertexConsumer vc = vcp.getBuffer(RenderLayers.entityTranslucent(TEX));
 			for (P p : lit) draw(m, vc, p, cam, right, up, false);
 		}
-		if (!dead.isEmpty()) synchronized (LIST) { LIST.removeAll(dead); }
+		if (anyDead) synchronized (LIST) { LIST.removeIf(q -> q.dead); }
 	}
 
 	private static void draw(MatrixStack m, VertexConsumer vc, P p, Vec3d cam, Vector3f right, Vector3f up, boolean glow) {

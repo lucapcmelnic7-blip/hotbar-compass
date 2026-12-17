@@ -1019,6 +1019,9 @@ public final class HostServer {
 				dirty = true;
 			}
 			case "ping", "death", "pop", "onway", "kill" -> {}
+			case "wscreen" -> { // a teammate's pinned browser screen (where it is and which page)
+				if (Wire.str(m, "url", "").length() > 600 || Wire.str(m, "dim", "").length() > 100 || Wire.str(m, "srv", "").length() > 100) return false;
+			}
 			case "duo", "duo_go" -> {
 				if (!Wire.str(m, "id", "").matches("duo_[a-z]{2,12}")) return false;
 				for (String k : new String[]{"to", "a", "b"}) if (m.has(k) && !Wire.str(m, k, "").matches("[0-9a-f]{32}")) return false;

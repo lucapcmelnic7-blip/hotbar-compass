@@ -177,6 +177,8 @@ public class Config {
 	public double b3x, b3y, b3z;
 	public float b3yaw, b3size = 3.2f;
 	public String b3dim = "";
+	/** Let teammates see my pinned world screen; and whether I see theirs. */
+	public boolean b3share = false, showTeamScreens = true;
 	public int capeFrames = 1, capeMs = 100;
 	public long cosmeticsTime = 0;
 	/** See other players' cosmetics; only teammates'; players whose cosmetics I hid. */
