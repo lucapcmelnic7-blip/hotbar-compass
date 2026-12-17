@@ -57,7 +57,6 @@ public final class SoftFx {
 	/** Particle budget: fewer when the game is struggling, so effects never cost frames. */
 	private static volatile int cap = 1200;
 
-	public static int count() { return LIST.size(); }
 	private static long last;
 
 	public static P add(int sprite, double x, double y, double z) {
