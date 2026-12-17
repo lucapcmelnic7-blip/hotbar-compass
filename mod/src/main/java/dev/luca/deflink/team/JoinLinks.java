@@ -56,7 +56,7 @@ public final class JoinLinks {
 						ctx.getSource().sendError(Text.literal("Only the host can make an invite link."));
 						return 0;
 					}
-					MinecraftClient.getInstance().keyboard.setClipboard("Join my Deflink team: " + dev.luca.deflink.net.TeamDirectory.myLink());
+					MinecraftClient.getInstance().keyboard.setClipboard(dev.luca.deflink.net.TeamDirectory.myLink());
 					ctx.getSource().sendFeedback(Text.literal("Invite link copied. People who open it ask to join; you decide.").formatted(Formatting.GOLD));
 					return 1;
 				}))

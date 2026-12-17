@@ -140,6 +140,7 @@ public class DeflinkClient implements ClientModInitializer {
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(DeflinkClient::tick);
+		ClientTickEvents.START_CLIENT_TICK.register(mc -> dev.luca.deflink.util.Safe.run("browser crosshair", () -> dev.luca.deflink.browser.BrowserHud.crosshairTick(mc)));
 		if (Boolean.getBoolean("deflink.shots")) ClientTickEvents.END_CLIENT_TICK.register(Shots::tick);
 	}
 

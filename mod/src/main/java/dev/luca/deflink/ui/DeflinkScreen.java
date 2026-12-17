@@ -1341,9 +1341,9 @@ public class DeflinkScreen extends Screen {
 		button(x + w - 144, y - 2, 70, "Fix-it", () -> client.setScreen(new FixItScreen(this)));
 		button(x + w - 218, y - 2, 70, "Team list", () -> client.setScreen(new TeamListScreen(this)));
 		y += 34;
-		button(x + w - 70, y - 2, 70, "Copy invite", () -> {
-			client.keyboard.setClipboard(TeamActions.invite(TeamActions.currentCode()));
-			ts.notice("Invite copied. Paste it anywhere (Discord, MC chat...). With Deflink they just click it.");
+		button(x + w - 70, y - 2, 70, "Copy code", () -> {
+			client.keyboard.setClipboard(TeamActions.currentCode()); // just the code, nothing else
+			ts.notice("Code copied. They paste it in Deflink › Join.");
 		});
 		if (HostServer.isRunning()) {
 			// a link instead of the code: whoever opens it ASKS to join, the host decides (the code is never shown)
@@ -1351,7 +1351,7 @@ public class DeflinkScreen extends Screen {
 			boolean has = !c.inviteLinkId.isEmpty();
 			linkRowY = y;
 			button(x + w - 70, y - 2, 70, "Copy link", () -> {
-				client.keyboard.setClipboard("Join my Deflink team: " + dev.luca.deflink.net.TeamDirectory.myLink());
+				client.keyboard.setClipboard(dev.luca.deflink.net.TeamDirectory.myLink());
 				ts.notice("Link copied. Whoever opens it asks to join; you get a popup.");
 				reopen();
 			});
@@ -1468,7 +1468,7 @@ public class DeflinkScreen extends Screen {
 
 	private void leaveTeam() {
 		Config c = cfg();
-		TeamClient.get().stop();
+		TeamClient.get().leave();
 		c.inviteCode = "";
 		c.teamAddress = "";
 		Config.save();
@@ -1496,8 +1496,14 @@ public class DeflinkScreen extends Screen {
 			if (st == TeamClient.Status.DENIED) ctx.drawText(textRenderer, TeamClient.get().detail(), x, top + 52, 0xFFFF5555, false);
 			ctx.fill(x, top + 70, x + w, top + 71, 0xFF303036);
 			ctx.drawText(textRenderer, "No team yet?", x, top + 78, TXT, true);
-			ctx.drawText(textRenderer, "Create one: this PC becomes the host and you get a code to share.", x + 146, top + 96, MUT, false);
-			ctx.drawText(textRenderer, "Nothing else to install or set up.", x + 146, top + 106, MUT, false);
+			// beside the two buttons, wrapped to the space that's left (never under a button)
+			int tx = x + 292, tw = Math.max(60, w - 292);
+			int ty = top + 92;
+			for (var line : textRenderer.wrapLines(Text.literal("Create: this PC becomes the host and you get a code to share. Find: ask to join a listed team."), tw)) {
+				if (ty > top + 120) break;
+				ctx.drawText(textRenderer, line, tx, ty, MUT, false);
+				ty += 10;
+			}
 			ctx.drawText(textRenderer, "The host's Minecraft has to be open for the team to talk (admins can stand in).", x, top + 130, DIM, false);
 			return;
 		}
@@ -1654,9 +1660,10 @@ public class DeflinkScreen extends Screen {
 		}, v -> v == 0 ? "off" : v == 1 ? "follows" : "pinned");
 		button(x + 3 * (cw + 2), bottom + 4, cw, "Pin here", dev.luca.deflink.browser.BrowserHud::pinHere);
 		toggle(x + 4 * (cw + 2), bottom + 4, w - 4 * (cw + 2), "Video only", () -> c.browserVideoOnly, v -> { c.browserVideoOnly = v; dev.luca.deflink.browser.Web.videoOnly(v); });
-		int hw2 = (w - 2) / 2;
-		toggle(x, bottom + 26, hw2, "Team sees my pinned screen", () -> c.b3share, v -> { c.b3share = v; dev.luca.deflink.browser.SharedScreens.changed(); });
-		toggle(x + hw2 + 2, bottom + 26, w - hw2 - 2, "Show teammates' screens", () -> c.showTeamScreens, v -> c.showTeamScreens = v);
+		int t3 = (w - 4) / 3;
+		toggle(x, bottom + 26, t3, "Team sees mine", () -> c.b3share, v -> { c.b3share = v; dev.luca.deflink.browser.SharedScreens.changed(); });
+		toggle(x + t3 + 2, bottom + 26, t3, "Teammates' screens", () -> c.showTeamScreens, v -> c.showTeamScreens = v);
+		toggle(x + 2 * (t3 + 2), bottom + 26, w - 2 * (t3 + 2), "Crosshair control", () -> c.b3crosshair, v -> c.b3crosshair = v);
 	}
 
 	private void browserGo() {

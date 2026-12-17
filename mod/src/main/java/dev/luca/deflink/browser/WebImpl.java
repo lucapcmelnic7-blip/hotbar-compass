@@ -101,6 +101,29 @@ final class WebImpl {
 	static void release(Click c) { if (browser != null) browser.onMouseReleased(c); }
 	static void move(int x, int y) { if (browser != null) browser.onMouseMoved(x, y); }
 	static void scroll(int x, int y, double a) { if (browser != null) browser.onMouseScrolled(x, y, a); }
-	static void key(KeyInput k, boolean down) { if (browser != null) { if (down) browser.onKeyPressed(k); else browser.onKeyReleased(k); } }
+	static void key(KeyInput k, boolean down) {
+		if (browser == null) return;
+		if (down && (k.modifiers() & (org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL | org.lwjgl.glfw.GLFW.GLFW_MOD_SUPER)) != 0) {
+			// edit shortcuts go straight to the page's edit commands (the OS clipboard is used for copy / paste)
+			org.cef.browser.CefFrame f = browser.getCefBrowser().getFocusedFrame();
+			if (f == null) f = browser.getCefBrowser().getMainFrame();
+			if (f != null) {
+				switch (k.key()) {
+					case org.lwjgl.glfw.GLFW.GLFW_KEY_C -> { f.copy(); return; }
+					case org.lwjgl.glfw.GLFW.GLFW_KEY_V -> { f.paste(); return; }
+					case org.lwjgl.glfw.GLFW.GLFW_KEY_X -> { f.cut(); return; }
+					case org.lwjgl.glfw.GLFW.GLFW_KEY_A -> { f.selectAll(); return; }
+					case org.lwjgl.glfw.GLFW.GLFW_KEY_Z -> { if ((k.modifiers() & org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT) != 0) f.redo(); else f.undo(); return; }
+					case org.lwjgl.glfw.GLFW.GLFW_KEY_Y -> { f.redo(); return; }
+					default -> {}
+				}
+			}
+		}
+		if (down) {
+			browser.onKeyPressed(k);
+			// Chromium deletes on the "character" of Backspace, which the key press alone doesn't send
+			if (k.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE) browser.onCharTyped(new CharInput(8, k.modifiers()));
+		} else browser.onKeyReleased(k);
+	}
 	static void chr(CharInput c) { if (browser != null) browser.onCharTyped(c); }
 }

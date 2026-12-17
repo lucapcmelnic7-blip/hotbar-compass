@@ -46,8 +46,8 @@ public final class TeamActions {
 		if (h != null && Link.isTeamCode(h.data().code)) c.inviteCode = h.data().code;
 		Config.save();
 		TeamClient.get().start();
-		MinecraftClient.getInstance().keyboard.setClipboard(invite(c.inviteCode));
-		ts.notice("Team created. An invite is copied: paste it to your teammates.");
+		MinecraftClient.getInstance().keyboard.setClipboard(c.inviteCode);
+		ts.notice("Team created. The code is copied: send it to your teammates.");
 		return null;
 	}
 

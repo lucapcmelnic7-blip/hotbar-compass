@@ -70,6 +70,18 @@ public final class TeamClient {
 		detail = "";
 	}
 
+	/** Leave the team for good: tell the host (so everyone's list drops me), then disconnect. */
+	public void leave() {
+		boolean wasOnline = status == Status.ONLINE;
+		if (wasOnline) send(Wire.msg("leave"));
+		Thread t = new Thread(() -> {
+			if (wasOnline) try { Thread.sleep(800); } catch (InterruptedException ignored) {}
+			stop();
+		}, "Deflink leave");
+		t.setDaemon(true);
+		t.start();
+	}
+
 	public void reconnect() {
 		closeSocket();
 		retryNow();

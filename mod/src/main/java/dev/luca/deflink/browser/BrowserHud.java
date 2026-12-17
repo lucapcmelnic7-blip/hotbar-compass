@@ -91,6 +91,64 @@ public final class BrowserHud {
 
 	// ------------------------------------------------------------------ in the world
 
+	private static volatile Vec3d drawnPos;
+	private static volatile float drawnYaw, drawnW, drawnH;
+	private static double aimX = -1, aimY = -1;
+
+	/** Browser pixel under the crosshair on the world screen, or null. */
+	static double[] aim(MinecraftClient mc) {
+		Config c = Config.get();
+		Vec3d p = drawnPos;
+		if (!c.b3crosshair || c.browser3d == 0 || p == null || mc.player == null || mc.currentScreen != null || !Web.hasFrame()) return null;
+		if (c.browser3d == 2 && (mc.world == null || !c.b3dim.equals(mc.world.getRegistryKey().getValue().toString()))) return null;
+		double th = Math.toRadians(-drawnYaw + 180);
+		Vec3d xAxis = new Vec3d(Math.cos(th), 0, -Math.sin(th)), n = new Vec3d(Math.sin(th), 0, Math.cos(th));
+		Vec3d eye = mc.player.getEyePos(), dir = mc.player.getRotationVec(1f);
+		double dn = dir.dotProduct(n);
+		if (Math.abs(dn) < 1e-4) return null;
+		double t = p.subtract(eye).dotProduct(n) / dn;
+		if (t <= 0 || t > 12) return null;
+		// something solid in front of the screen wins
+		if (mc.crosshairTarget != null && mc.crosshairTarget.getType() != net.minecraft.util.hit.HitResult.Type.MISS
+				&& mc.crosshairTarget.getPos().squaredDistanceTo(eye) < t * t - 0.01) return null;
+		Vec3d hit = eye.add(dir.multiply(t)).subtract(p);
+		double u = hit.dotProduct(xAxis), v = hit.y;
+		double bx = (u + drawnW / 2) / drawnW * Web.W, by = (drawnH / 2 - v) / drawnH * Web.H;
+		if (bx < 0 || by < 0 || bx >= Web.W || by >= Web.H) return null;
+		return new double[]{bx, by};
+	}
+
+	/** Every tick, before Minecraft handles clicks: aimed at the screen, a click goes to the page instead. */
+	public static void crosshairTick(MinecraftClient mc) {
+		double[] a = aim(mc);
+		if (a == null) { aimX = aimY = -1; return; }
+		if (Math.abs(a[0] - aimX) > 0.5 || Math.abs(a[1] - aimY) > 0.5) Web.move(a[0], a[1]);
+		aimX = a[0];
+		aimY = a[1];
+		while (mc.options.attackKey.wasPressed()) press(a, 0);
+		while (mc.options.useKey.wasPressed()) press(a, 1);
+	}
+
+	private static void press(double[] a, int button) {
+		var info = new net.minecraft.client.input.MouseInput(button, 0);
+		net.minecraft.client.gui.Click c = new net.minecraft.client.gui.Click(a[0], a[1], info);
+		Web.focus(true);
+		Web.click(c, a[0], a[1], false);
+		Web.release(c, a[0], a[1]);
+	}
+
+	/** Mouse wheel while aiming at the screen scrolls the page (true = handled, so the hotbar doesn't move). */
+	public static boolean aimScroll(double amount) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		double[] a = aim(mc);
+		if (a == null) return false;
+		mc.execute(() -> Web.scroll(a[0], a[1], amount));
+		return true;
+	}
+
+	/** Aiming at the screen right now (for the hint and to keep the hand still). */
+	public static boolean aiming() { return aimX >= 0; }
+
 	private static Vec3d followPos;
 	private static float followYaw;
 
@@ -138,6 +196,10 @@ public final class BrowserHud {
 			yaw = followYaw;
 		}
 		float w = c.b3size, h = w * Web.H / Web.W;
+		drawnPos = pos;
+		drawnYaw = yaw;
+		drawnW = w;
+		drawnH = h;
 		m.push();
 		m.translate(pos.x - cam.x, pos.y - cam.y, pos.z - cam.z);
 		// face back toward where the player looked from

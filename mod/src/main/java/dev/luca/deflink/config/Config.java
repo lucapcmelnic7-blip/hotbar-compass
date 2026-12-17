@@ -179,6 +179,8 @@ public class Config {
 	public String b3dim = "";
 	/** Let teammates see my pinned world screen; and whether I see theirs. */
 	public boolean b3share = false, showTeamScreens = true;
+	/** Use the world screen with your crosshair: look at it, click to click, wheel to scroll. */
+	public boolean b3crosshair = true;
 	public int capeFrames = 1, capeMs = 100;
 	public long cosmeticsTime = 0;
 	/** See other players' cosmetics; only teammates'; players whose cosmetics I hid. */

@@ -623,6 +623,21 @@ public final class HostServer {
 					dirty = true;
 				}
 			}
+			case "leave" -> {
+				// they left on purpose: take them off the list for everyone (the host can't leave its own team)
+				if (me.role == Role.HOST) return;
+				data.members.remove(me.uuid);
+				data.backups.remove(me.uuid);
+				fixOrder();
+				dirty = true;
+				online.remove(me.uuid);
+				JsonObject p = Wire.msg("presence");
+				p.addProperty("uuid", me.uuid);
+				p.addProperty("online", false);
+				broadcast(p, null);
+				membersChanged();
+				c.close();
+			}
 			case "admin" -> admin(c, me, m);
 			case "history" -> sendHistory(c, Wire.str(m, "ch", "team"), Wire.lng(m, "before", Long.MAX_VALUE));
 			default -> {}
