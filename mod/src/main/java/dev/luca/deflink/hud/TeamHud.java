@@ -125,6 +125,20 @@ public final class TeamHud {
 		});
 	}
 
+	/** A ping on a player follows that player (just above their head) while they're loaded; otherwise the spot. */
+	public static net.minecraft.util.math.Vec3d livePos(TeamStore.Ping p) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (p.target != null && !p.target.isEmpty() && mc.world != null) {
+			float td = mc.getRenderTickCounter().getTickProgress(true);
+			for (AbstractClientPlayerEntity o : mc.world.getPlayers())
+				if (o.getName().getString().equalsIgnoreCase(p.target)) {
+					p.pos = o.getLerpedPos(td).add(0, o.getHeight() + 0.5, 0); // keep the last spot when they leave
+					return p.pos;
+				}
+		}
+		return p.pos;
+	}
+
 	/**
 	 * A CS2-style ping: a round badge with an icon and a colored ring, a small pin pointing at the exact
 	 * spot, rings pulsing out of it, the type above and the distance below. Off screen it sits on the edge
@@ -135,7 +149,7 @@ public final class TeamHud {
 		long age = now - p.time;
 		long life = cfg.pingSeconds * 1000L;
 		if (age > life) return;
-		double[] s = Project.toScreenOrEdge(p.pos, w, h, 18);
+		double[] s = Project.toScreenOrEdge(livePos(p), w, h, 18);
 		int col = pingColor(p.kind) & 0xFFFFFF;
 		float fade = Math.min(1f, (life - age) / 1000f);
 		int a = (int) (255 * fade);
