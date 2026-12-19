@@ -43,14 +43,34 @@ public final class AshTerrain implements Terrain {
 				return;
 			}
 		}
-		// statues: a stone figure half sunk in the ash, one chance per 37x37 cell
+		// statues of the ones from earlier drafts, half sunk in the ash. One chance per 37x37 cell; they lean on each other in places.
 		int cx = Math.floorDiv(x, 37), cz = Math.floorDiv(z, 37);
-		if (Noise.hash(seed + 9, cx, cz) < 0.4) {
-			int sx = cx * 37 + 5 + (int) (Noise.hash(seed + 10, cx, cz) * 27), sz = cz * 37 + 5 + (int) (Noise.hash(seed + 11, cx, cz) * 27);
-			int sg = ground(seed, sx, sz);
-			int ox = x - sx, oz = z - sz;
-			if (ox == 0 && oz == 0) c.fill(sg - 1, sg + 3, STATUE);
-			else if (Math.abs(ox) == 1 && oz == 0) c.set(sg + 2, STATUE);
-		}
+		for (int ax = -1; ax <= 1; ax++) for (int az = -1; az <= 1; az++) statue(c, seed, x, z, cx + ax, cz + az);
+	}
+
+	private static final BlockState BRICK = Blocks.TUFF_BRICKS.getDefaultState(), CRACK = Blocks.CRACKED_STONE_BRICKS.getDefaultState(),
+			HEAD = Blocks.CHISELED_TUFF.getDefaultState(), ROBE = Blocks.POLISHED_TUFF.getDefaultState();
+
+	/** The statue: a robed figure 9 high on a plinth, facing one of four ways; some lost their heads or arms. */
+	private static void statue(Col c, long seed, int x, int z, int cx, int cz) {
+		if (Noise.hash(seed + 9, cx, cz) >= 0.45) return;
+		int sx = cx * 37 + 6 + (int) (Noise.hash(seed + 10, cx, cz) * 25), sz = cz * 37 + 6 + (int) (Noise.hash(seed + 11, cx, cz) * 25);
+		if (Terrain.dist(sx, sz, Exits.ARRIVE_X, Exits.ARRIVE_Z) < 6) return;
+		int ox = x - sx, oz = z - sz;
+		if (Math.abs(ox) > 2 || Math.abs(oz) > 2) return;
+		boolean alongX = Noise.hash(seed + 12, cx, cz) < 0.5;
+		int u = alongX ? ox : oz, v = alongX ? oz : ox; // u: across the shoulders, v: front-back
+		int sink = (int) (Noise.hash(seed + 13, cx, cz) * 4);
+		int b = ground(seed, sx, sz) - sink;
+		boolean noHead = Noise.hash(seed + 14, cx, cz) < 0.25, noArm = Noise.hash(seed + 15, cx, cz) < 0.3;
+		int au = Math.abs(u), av = Math.abs(v);
+		// plinth
+		if (au <= 1 && av <= 1) c.fill(b - 3, b + 1, BRICK);
+		if (av != 0) return;
+		if (u == -1 || u == 1) c.fill(b + 2, b + 4, ROBE);   // legs under the robe
+		if (u == 0) c.fill(b + 2, b + 4, ROBE);
+		if (au <= 1) c.fill(b + 5, b + 7, ROBE);              // body
+		if (au == 2 && !(noArm && u == 2)) c.fill(b + 5, b + 7, (u == 2) ? CRACK : ROBE); // arms hanging
+		if (u == 0 && !noHead) { c.set(b + 8, STATUE); c.set(b + 9, HEAD); }
 	}
 }

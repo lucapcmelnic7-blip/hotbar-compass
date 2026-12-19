@@ -1,1 +1,4 @@
-{"block.purgatory.rope": "Rope"}
+{
+ "block.purgatory.rope": "Rope",
+ "block.purgatory.cloud": "Cloud"
+}

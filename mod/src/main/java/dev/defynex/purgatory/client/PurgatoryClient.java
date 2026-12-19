@@ -23,6 +23,19 @@ public class PurgatoryClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(Net.Ask.ID, (p, ctx) -> ctx.client().execute(() ->
 				ctx.client().setScreen(new ChoiceScreen(p.id(), p.prompt(), p.options().split("\n")))));
 
+		ClientTickEvents.END_CLIENT_TICK.register(new ClientTickEvents.EndTick() {
+			boolean hooked;
+			@Override public void onEndTick(net.minecraft.client.MinecraftClient mc) {
+				if (hooked || mc.getSoundManager() == null) return;
+				hooked = true;
+				// every sound heard in the Hollow sends out an echo ring
+				mc.getSoundManager().registerListener((sound, set, range) -> {
+					if (mc.world == null || !mc.world.getRegistryKey().getValue().toString().equals("purgatory:hollow")) return;
+					if (sound.getCategory() == net.minecraft.sound.SoundCategory.AMBIENT || sound.getCategory() == net.minecraft.sound.SoundCategory.MUSIC) return;
+					Echo.ping(new net.minecraft.util.math.Vec3d(sound.getX(), sound.getY(), sound.getZ()), sound.getVolume() * 1.4f);
+				});
+			}
+		});
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			Music.tick(mc);
 			Fade.tick();

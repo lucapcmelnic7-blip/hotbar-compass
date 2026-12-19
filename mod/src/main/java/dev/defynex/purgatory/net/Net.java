@@ -66,9 +66,10 @@ public final class Net {
 	}
 
 	/** Snowstorm strength for the client's whiteout (0 = clear). */
-	public record Storm(float strength) implements CustomPayload {
+	public record Storm(float strength, float dx, float dz) implements CustomPayload {
 		public static final Id<Storm> ID = key("storm");
-		public static final PacketCodec<RegistryByteBuf, Storm> CODEC = PacketCodec.tuple(PacketCodecs.FLOAT, Storm::strength, Storm::new);
+		public static final PacketCodec<RegistryByteBuf, Storm> CODEC = PacketCodec.tuple(PacketCodecs.FLOAT, Storm::strength,
+				PacketCodecs.FLOAT, Storm::dx, PacketCodecs.FLOAT, Storm::dz, Storm::new);
 		@Override public Id<? extends CustomPayload> getId() { return ID; }
 	}
 

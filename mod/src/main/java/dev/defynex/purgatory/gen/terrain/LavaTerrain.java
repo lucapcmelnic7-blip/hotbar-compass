@@ -18,11 +18,20 @@ public final class LavaTerrain implements Terrain {
 	/** Pillar top in this 5x5 cell, or 0. */
 	public static int pillar(long seed, int x, int z) {
 		int cx = Math.floorDiv(x, 5), cz = Math.floorDiv(z, 5);
-		if (Noise.hash(seed + 1, cx, cz) > 0.62) return 0;
+		if (Noise.hash(seed + 1, cx, cz) > 0.5) return 0;
 		double px = cx * 5 + 1.5 + Noise.hash(seed + 2, cx, cz) * 2, pz = cz * 5 + 1.5 + Noise.hash(seed + 3, cx, cz) * 2;
 		double r = 0.8 + Noise.hash(seed + 4, cx, cz) * 0.9;
 		if (Terrain.dist(x + 0.5, z + 0.5, px, pz) > r) return 0;
 		return TOP - 3 + (int) (Noise.hash(seed + 5, cx, cz) * 7);
+	}
+
+	/** Every column of the pillar standing at (x, z), as {x, z}; empty if there is none. */
+	public static java.util.List<int[]> pillarColumns(long seed, int x, int z) {
+		java.util.List<int[]> out = new java.util.ArrayList<>();
+		if (pillar(seed, x, z) == 0) return out;
+		int cx = Math.floorDiv(x, 5) * 5, cz = Math.floorDiv(z, 5) * 5;
+		for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) if (pillar(seed, cx + i, cz + j) > 0) out.add(new int[]{cx + i, cz + j});
+		return out;
 	}
 
 	@Override public int top(long seed, int x, int z) { return ROOF; }

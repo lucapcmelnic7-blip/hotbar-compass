@@ -77,12 +77,13 @@ public class Purgatory implements ModInitializer {
 					try { t.run.run(); } catch (Exception e) { LOGGER.error("Task failed", e); }
 				}
 			}
-			ServerWorld forest = s.getWorld(Sector.FOREST.key);
-			if (forest != null) {
-				Storms.tick(forest);
+			for (Storms st : new Storms[]{Storms.FOREST, Storms.ASH}) {
+				ServerWorld w = s.getWorld(st == Storms.FOREST ? Sector.FOREST.key : Sector.ASH.key);
+				if (w == null) continue;
+				st.tick(w);
 				if (s.getTicks() % 10 == 0) {
-					Net.Storm msg = new Net.Storm(Storms.strength(forest));
-					for (ServerPlayerEntity p : forest.getPlayers()) Net.send(p, msg);
+					Net.Storm msg = new Net.Storm(st.strength(w), (float) st.dx, (float) st.dz);
+					for (ServerPlayerEntity p : w.getPlayers()) Net.send(p, msg);
 				}
 			}
 			try { Run.tick(s); } catch (Exception e) { LOGGER.error("Purgatory tick failed", e); }
@@ -105,8 +106,10 @@ public class Purgatory implements ModInitializer {
 		// the altar at the end of the Spread
 		UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
 			if (world.isClient() || !(player instanceof ServerPlayerEntity p)) return ActionResult.PASS;
-			if (Sector.of(world.getRegistryKey()) != Sector.LAVA) return ActionResult.PASS;
+			if (Sector.of(world.getRegistryKey()) == null) return ActionResult.PASS;
 			BlockPos pos = hit.getBlockPos();
+			if (world.getBlockState(pos).isOf(Blocks.LECTERN)) return Run.readNote(p, pos) ? ActionResult.SUCCESS : ActionResult.PASS;
+			if (Sector.of(world.getRegistryKey()) != Sector.LAVA) return ActionResult.PASS;
 			if (!world.getBlockState(pos).isOf(Blocks.CHISELED_POLISHED_BLACKSTONE)) return ActionResult.PASS;
 			double[] e = Exits.near(Run.seed((ServerWorld) world), pos.getX() + 0.5, pos.getZ() + 0.5);
 			if (e == null || Math.hypot(pos.getX() + 0.5 - e[0], pos.getZ() + 0.5 - e[1]) > 2) return ActionResult.PASS;
@@ -210,6 +213,21 @@ public class Purgatory implements ModInitializer {
 					double[] e = Exits.nearest(Run.seed(p.getEntityWorld()), p.getX(), p.getZ());
 					c.getSource().sendFeedback(() -> Text.literal("Nearest exit: " + (int) e[0] + " " + (int) e[1]
 							+ " (" + (int) Math.hypot(e[0] - p.getX(), e[1] - p.getZ()) + " blocks)"), false);
+					return 1;
+				}))
+				.then(CommandManager.literal("note").executes(c -> {
+					ServerPlayerEntity p = c.getSource().getPlayerOrThrow();
+					Sector s = Sector.of(p.getEntityWorld().getRegistryKey());
+					if (s == null) { c.getSource().sendError(Text.literal("Only inside Purgatory.")); return 0; }
+					int[] n = Notes.pos(s, Run.seed(p.getEntityWorld()));
+					c.getSource().sendFeedback(() -> Text.literal("This sector's note is at " + n[0] + " " + n[1]), false);
+					return 1;
+				}))
+				.then(CommandManager.literal("storm").executes(c -> {
+					ServerPlayerEntity p = c.getSource().getPlayerOrThrow();
+					Storms st = Storms.of(Sector.of(p.getEntityWorld().getRegistryKey()));
+					if (st == null) { c.getSource().sendError(Text.literal("No storms here.")); return 0; }
+					st.forceStart(p.getEntityWorld());
 					return 1;
 				}))
 				.then(CommandManager.literal("exit").executes(c -> {

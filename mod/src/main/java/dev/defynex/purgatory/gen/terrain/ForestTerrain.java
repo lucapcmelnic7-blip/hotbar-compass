@@ -59,35 +59,65 @@ public final class ForestTerrain implements Terrain {
 		if (de < 10) { mound(c, seed, x, z, e, de); return; }
 		if (Terrain.dist(x, z, Exits.ARRIVE_X, Exits.ARRIVE_Z) < 4) { c.set(g + 1, Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, layers)); return; }
 
-		int[] t = tree(seed, x, z);
-		if (t != null) {
+		boolean snowTop = !ice;
+		int cx = Math.floorDiv(x, CELL), cz = Math.floorDiv(z, CELL);
+		for (int ax = -1; ax <= 1; ax++) for (int az = -1; az <= 1; az++) {
+			int[] t = tree(seed, (cx + ax) * CELL, (cz + az) * CELL);
+			if (t == null) continue;
+			int tg = ground(seed, t[0], t[1]);
 			int ox = x - t[0], oz = z - t[1];
 			boolean big = t[3] == 1;
-			if (ox == 0 && oz == 0) {
-				// big trees stand on stilt roots: the trunk starts 3 up, so there's a hollow underneath
-				int start = big ? g + 4 : g + 1;
-				c.fill(start, g + t[2], LOG);
-				if (big) { for (int y = g + 1; y < start; y++) c.set(y, AIR); }
-				return;
+			{
+				if (ox == 0 && oz == 0) {
+					// big trees stand on stilt roots: the trunk starts 4 up, a hollow underneath to hide in
+					int start = big ? tg + 4 : tg + 1;
+					c.fill(start, tg + t[2], LOG);
+					if (big) for (int y = tg + 1; y < start; y++) c.set(y, AIR);
+					snowTop = false;
+				} else if (big && Math.abs(ox) <= 2 && Math.abs(oz) <= 2) {
+					// arched roots: corners reach the ground, sides arch, the middle is open
+					boolean corner = Math.abs(ox) == 2 && Math.abs(oz) == 2;
+					boolean edge = Math.abs(ox) == 2 || Math.abs(oz) == 2;
+					if (corner) c.fill(tg + 1, tg + 3, WOOD);
+					else if (edge) c.set(tg + 3, WOOD);
+					else c.set(tg + 4, WOOD);
+					if (corner) snowTop = false;
+				}
 			}
-			if (big && Math.abs(ox) <= 2 && Math.abs(oz) <= 2) {
-				// arched roots: corners go down to the ground, the middle stays open (shelter)
-				boolean corner = Math.abs(ox) == 2 && Math.abs(oz) == 2;
-				boolean edge = Math.abs(ox) == 2 || Math.abs(oz) == 2;
-				if (corner) c.fill(g + 1, g + 3, WOOD);
-				else if (edge) c.set(g + 3, WOOD);
-				else c.set(g + 4, WOOD);
-				return;
-			}
-			int bx = (int) (Noise.hash(seed + 12, t[0], t[1]) * 3) - 1, bz = (int) (Noise.hash(seed + 13, t[0], t[1]) * 3) - 1;
-			if ((bx != 0 || bz != 0) && ox == bx && oz == bz) {
-				c.set(g + t[2] - 2, WOOD);
-				c.set(g + t[2] - 3, MOSS);
-				c.set(g + 1, Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, layers));
-				return;
+			branches(c, seed, t, tg, ox, oz);
+		}
+		if (snowTop) c.set(g + 1, Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, layers));
+	}
+
+	private static final int[][] DIRS = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
+
+	/** Bare branches reaching out and up, crooked, with pale moss hanging off the ends. */
+	private static void branches(Col c, long seed, int[] t, int tg, int ox, int oz) {
+		if (Math.abs(ox) > 4 || Math.abs(oz) > 4) return;
+		boolean big = t[3] == 1;
+		int n = big ? 6 : 3 + (int) (Noise.hash(seed + 40, t[0], t[1]) * 2);
+		int bottom = big ? 9 : 4;
+		for (int i = 0; i < n; i++) {
+			double hi = Noise.hash(seed + 41 + i, t[0], t[1]);
+			int[] d = DIRS[(int) (Noise.hash(seed + 51 + i, t[0], t[1]) * 8)];
+			int len = (big ? 3 : 2) + (int) (Noise.hash(seed + 61 + i, t[0], t[1]) * (big ? 2 : 2));
+			int y0 = tg + bottom + (int) (hi * (t[2] - bottom - 1));
+			for (int k = 1; k <= len; k++) {
+				if (d[0] * k != ox || d[1] * k != oz) continue;
+				int y = y0 + k / 2;
+				c.set(y, WOOD);
+				if (k == len) {
+					c.set(y + 1, Blocks.PALE_OAK_FENCE.getDefaultState());
+					int moss = 1 + (int) (Noise.hash(seed + 71 + i, t[0], t[1]) * 3);
+					for (int m = 1; m <= moss; m++) c.set(y - m, MOSS);
+				}
 			}
 		}
-		if (!ice) c.set(g + 1, Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, layers));
+		// a forked crown
+		if (Math.abs(ox) == 1 && oz == 0) {
+			c.set(tg + t[2] + 1, WOOD);
+			c.set(tg + t[2] + 2, Blocks.PALE_OAK_FENCE.getDefaultState());
+		}
 	}
 
 	/** A low stone mound; its tunnel sinks into a pit at the centre. */

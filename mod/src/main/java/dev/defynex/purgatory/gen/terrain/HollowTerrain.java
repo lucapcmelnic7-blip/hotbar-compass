@@ -39,14 +39,22 @@ public final class HollowTerrain implements Terrain {
 			boolean air = open(seed, x, y, z);
 			// a clear chamber at the arrival and around each exit
 			if (y > FLOOR + 1 && y < FLOOR + 14 && (Terrain.dist(x, z, Exits.ARRIVE_X, Exits.ARRIVE_Z) < 7 || de < 9)) air = true;
+			// a solid floor in the chambers, glowing in a ring around the crack
+			if (y == FLOOR + 1 && (de < 9 || Terrain.dist(x, z, Exits.ARRIVE_X, Exits.ARRIVE_Z) < 7)) {
+				c.set(y, de < 3.8 ? MAGMA : STONE);
+				continue;
+			}
 			if (air) continue;
 			double n = Noise.hash3(seed + 3, x, y, z);
 			c.set(y, n < 0.12 ? TUFF : n < 0.16 ? DRIP : STONE);
 		}
 		// the crack: a slot through the floor, glowing from below
 		if (de < 2.2) {
-			for (int y = 1; y <= FLOOR + 1; y++) c.set(y, AIR);
+			for (int y = 2; y <= FLOOR + 1; y++) c.set(y, AIR);
 			c.set(1, MAGMA);
+		} else if (de < 3.2) {
+			// the crack's walls glow on the way down
+			for (int y = 2; y <= FLOOR; y += 3) c.set(y, MAGMA);
 		}
 	}
 }

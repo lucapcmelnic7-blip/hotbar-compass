@@ -38,6 +38,28 @@ public final class Blocks2 {
 		}
 	}
 
+	/**
+	 * Cloud: solid while you keep moving. Stand still for 1.5 seconds and it lets you through.
+	 * Both sides work it out from the same movement (see {@link Clouds}), so it doesn't rubber-band.
+	 */
+	public static final class CloudBlock extends Block {
+		public static final MapCodec<CloudBlock> CODEC = createCodec(CloudBlock::new);
+
+		public CloudBlock(AbstractBlock.Settings s) { super(s); }
+
+		@Override protected MapCodec<? extends Block> getCodec() { return CODEC; }
+
+		@Override
+		protected VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext ctx) {
+			if (ctx instanceof net.minecraft.block.EntityShapeContext ec && ec.getEntity() instanceof net.minecraft.entity.player.PlayerEntity p
+					&& Clouds.sinking(p)) return net.minecraft.util.shape.VoxelShapes.empty();
+			return net.minecraft.util.shape.VoxelShapes.fullCube();
+		}
+	}
+
+	public static final Block CLOUD = register("cloud", s -> new CloudBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL)
+			.pistonBehavior(PistonBehavior.BLOCK).dynamicBounds()));
+
 	public static final Block ROPE = register("rope", s -> new RopeBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL)
 			.nonOpaque().noCollision().pistonBehavior(PistonBehavior.BLOCK)));
 

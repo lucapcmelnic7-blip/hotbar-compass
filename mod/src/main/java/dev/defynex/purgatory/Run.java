@@ -55,6 +55,15 @@ public final class Run {
 		double windX, windZ;
 		int lastFrostSent = -1;
 		boolean warm;
+		/** Hollow: the thing that hears you. */
+		net.minecraft.entity.Entity listener;
+		double lx, ly, lz;
+		int heard;
+		/** Lava: the pillar under you and how long you've stood on it. */
+		long pillar = Long.MIN_VALUE;
+		int stood;
+		boolean fallingUp;
+		final Set<Sector> notes = new HashSet<>();
 	}
 
 	private static final Map<UUID, P> players = new HashMap<>();
@@ -111,6 +120,8 @@ public final class Run {
 		p.fallDistance = 0;
 		P st = of(p);
 		st.gust = st.warn = 0;
+		if (s != Sector.HOLLOW) removeListener(st);
+		st.pillar = Long.MIN_VALUE;
 		st.windIn = 200 + p.getRandom().nextInt(200);
 		title(p, Text.literal(s.numeral).formatted(Formatting.GRAY), Text.literal(s.title).formatted(Formatting.DARK_GRAY));
 		music(p, s.music);
@@ -163,7 +174,9 @@ public final class Run {
 		p.fallDistance = 0;
 		st.giveBack(p);
 		music(p, "");
-		players.remove(p.getUuid());
+		P gone = players.remove(p.getUuid());
+		if (gone != null) removeListener(gone);
+		Clouds.forget(p);
 		if (p.getUuidAsString().equals(st.winner) && !st.weaponGiven) {
 			ItemStack weapon = weapon(server);
 			if (!p.getInventory().insertStack(weapon)) p.dropItem(weapon, false);
@@ -229,10 +242,10 @@ public final class Run {
 				case LAKE -> lake(p, seed);
 				case MOUNTAIN -> mountain(p, ps, seed);
 				case FOREST -> forest(p, seed);
-				case HOLLOW -> hollow(p, seed);
+				case HOLLOW -> hollow(p, ps, seed);
 				case ASH -> ash(p, seed);
-				case SKY -> sky(p, seed);
-				case LAVA -> lava(p, seed);
+				case SKY -> sky(p, ps, seed);
+				case LAVA -> lava(p, ps, seed);
 			}
 			if (Sector.of(p.getEntityWorld().getRegistryKey()) == s && s.cold) frost(p, ps, s);
 		}
@@ -249,7 +262,11 @@ public final class Run {
 				for (int i = 0; i < 10; i++) {
 					double a = t + i * Math.PI / 5, r = 1.2 + (i % 5) * 1.6;
 					w.spawnParticles(ParticleTypes.SPLASH, e[0] + Math.cos(a) * r, LakeTerrain.WATER + 1.05, e[1] + Math.sin(a) * r, 2, 0.1, 0, 0.1, 0.0);
+					// pale soul-light turning with the water, so it can be seen in the dark
+					if (i % 2 == 0) w.spawnParticles(ParticleTypes.SOUL_FIRE_FLAME, e[0] + Math.cos(a + 0.4) * r * 1.3, LakeTerrain.WATER + 1.1,
+							e[1] + Math.sin(a + 0.4) * r * 1.3, 1, 0.05, 0.0, 0.05, 0.0);
 				}
+				if (p.age % 30 == 0) w.playSound(null, e[0], LakeTerrain.WATER + 1, e[1], SoundEvents.BLOCK_WATER_AMBIENT, SoundCategory.AMBIENT, 2.0f, 0.5f);
 			}
 			if (d < LakeTerrain.PULL + 1 && p.getY() < LakeTerrain.WATER - 10) { advance(p, Sector.LAKE); return; }
 		}
@@ -298,9 +315,11 @@ public final class Run {
 	}
 
 	/** Rock (or anything solid) between you and the wind, at body height. */
-	private static boolean sheltered(ServerPlayerEntity p, double wx, double wz) {
+	private static boolean sheltered(ServerPlayerEntity p, double wx, double wz) { return sheltered(p, wx, wz, 2); }
+
+	private static boolean sheltered(ServerPlayerEntity p, double wx, double wz, int reach) {
 		ServerWorld w = p.getEntityWorld();
-		for (int i = 1; i <= 2; i++) {
+		for (int i = 1; i <= reach; i++) {
 			BlockPos b = BlockPos.ofFloored(p.getX() - wx * i, p.getY() + 0.6, p.getZ() - wz * i);
 			if (w.getBlockState(b).isSolidBlock(w, b)) return true;
 		}
@@ -314,32 +333,216 @@ public final class Run {
 		if (Math.hypot(p.getX() - e[0], p.getZ() - e[1]) < 2.5 && p.getY() < g - 5) advance(p, Sector.FOREST);
 	}
 
-	private static void hollow(ServerPlayerEntity p, long seed) {
+	private static void hollow(ServerPlayerEntity p, P ps, long seed) {
+		ServerWorld w = p.getEntityWorld();
 		double[] e = Exits.near(seed, p.getX(), p.getZ());
-		if (e != null && Math.hypot(p.getX() - e[0], p.getZ() - e[1]) < 3 && p.getY() < HollowTerrain.FLOOR - 6) advance(p, Sector.HOLLOW);
+		if (e != null) {
+			double d = Math.hypot(p.getX() - e[0], p.getZ() - e[1]);
+			if (d < 40 && p.age % 3 == 0)
+				w.spawnParticles(ParticleTypes.LAVA, e[0], HollowTerrain.FLOOR + 1, e[1], 1, 0.8, 0, 0.8, 0.0);
+			if (d < 3 && p.getY() < HollowTerrain.FLOOR - 6) { removeListener(ps); advance(p, Sector.HOLLOW); return; }
+		}
+		listen(p, ps, w);
+	}
+
+	/**
+	 * The Listener: it only moves while you make noise. Walking moves it a little, sprinting and jumping a lot,
+	 * crouching not at all. It goes through stone. If it reaches you, you're out.
+	 */
+	private static void listen(ServerPlayerEntity p, P ps, ServerWorld w) {
+		double dx = p.getX() - ps.lx, dy = p.getY() - ps.ly, dz = p.getZ() - ps.lz;
+		ps.lx = p.getX(); ps.ly = p.getY(); ps.lz = p.getZ();
+		double moved = Math.hypot(dx, dz);
+		if (moved > 3) return; // teleported in
+		double noise = 0;
+		if (!p.isSneaking() && moved > 0.04) noise = p.isSprinting() ? 0.34 : 0.13;
+		if (dy > 0.25 && !p.isSneaking()) noise = Math.max(noise, 0.5);
+		if (p.handSwinging) noise = Math.max(noise, 0.2);
+		if (ps.listener == null || ps.listener.isRemoved() || ps.listener.getEntityWorld() != w) {
+			var l = EntityType.WARDEN.create(w, SpawnReason.EVENT);
+			if (l == null) return;
+			double a = p.getRandom().nextDouble() * Math.PI * 2;
+			l.refreshPositionAndAngles(p.getX() + Math.cos(a) * 38, p.getY(), p.getZ() + Math.sin(a) * 38, 0, 0);
+			l.setAiDisabled(true);
+			l.setSilent(true);
+			l.setInvulnerable(true);
+			l.setNoGravity(true);
+			l.noClip = true;
+			l.addCommandTag("purgatory_listener");
+			w.spawnEntity(l);
+			ps.listener = l;
+		}
+		var l = ps.listener;
+		double tx = p.getX() - l.getX(), ty = p.getY() - l.getY(), tz = p.getZ() - l.getZ();
+		double dist = Math.sqrt(tx * tx + ty * ty + tz * tz);
+		if (noise > 0 && dist > 0.1) {
+			double step = Math.min(dist, noise);
+			float yaw = (float) (Math.toDegrees(Math.atan2(tz, tx)) - 90);
+			l.refreshPositionAndAngles(l.getX() + tx / dist * step, l.getY() + ty / dist * step, l.getZ() + tz / dist * step, yaw, 0);
+			l.setHeadYaw(yaw);
+			l.setBodyYaw(yaw);
+			ps.heard++;
+		}
+		if (dist < 14 && p.age % Math.max(8, (int) dist * 3) == 0)
+			p.playSoundToPlayer(SoundEvents.ENTITY_WARDEN_HEARTBEAT, SoundCategory.HOSTILE, (float) (1.4 - dist / 14), 1f);
+		if (noise > 0 && p.age % 40 == 0 && dist < 30)
+			p.playSoundToPlayer(SoundEvents.ENTITY_WARDEN_LISTENING, SoundCategory.HOSTILE, 0.6f, 0.6f);
+		if (dist < 2.0) {
+			p.playSoundToPlayer(SoundEvents.ENTITY_WARDEN_ROAR, SoundCategory.HOSTILE, 1f, 0.8f);
+			removeListener(ps);
+			throwOut(p, "It heard you.");
+		}
+	}
+
+	private static void removeListener(P ps) {
+		if (ps.listener != null) ps.listener.discard();
+		ps.listener = null;
 	}
 
 	private static void ash(ServerPlayerEntity p, long seed) {
+		ServerWorld w = p.getEntityWorld();
+		// loneliness: in the Ash nobody can see anybody
+		if (p.age % 20 == 0) p.addStatusEffect(new StatusEffectInstance(StatusEffects.INVISIBILITY, 60, 0, false, false, false));
+		if (Storms.active(w) && p.age % 30 == 0) {
+			Storms st = Storms.ASH;
+			if (!sheltered(p, st.dx, st.dz, 3)) {
+				p.damage(w, w.getDamageSources().dryOut(), 1.5f);
+				p.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 40, 1, false, false));
+				p.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 30, 0, false, false));
+			}
+		}
 		// the door: walk through it once it's open
 		double[] e = Exits.near(seed, p.getX(), p.getZ());
 		if (e == null) return;
 		int ex = (int) Math.floor(e[0]), ez = (int) Math.floor(e[1]);
-		ServerWorld w = p.getEntityWorld();
 		BlockPos door = new BlockPos(ex, AshTerrain.ground(seed, ex, ez) + 1, ez);
 		BlockState d = w.getBlockState(door);
 		if (p.getBlockPos().equals(door) && d.contains(net.minecraft.block.DoorBlock.OPEN) && d.get(net.minecraft.block.DoorBlock.OPEN)) advance(p, Sector.ASH);
 	}
 
-	private static void sky(ServerPlayerEntity p, long seed) {
+	private static void sky(ServerPlayerEntity p, P ps, long seed) {
+		ServerWorld w = p.getEntityWorld();
+		int still = Clouds.track(p);
+		if (still >= Clouds.WARN_AT && still < Clouds.SINK_AT && p.isOnGround()) {
+			if (still == Clouds.WARN_AT) p.sendMessage(Text.literal("The cloud is giving way.").formatted(Formatting.GRAY, Formatting.ITALIC), true);
+			w.spawnParticles(ParticleTypes.CLOUD, p.getX(), p.getY(), p.getZ(), 2, 0.4, 0.05, 0.4, 0.01);
+		}
 		double[] e = Exits.near(seed, p.getX(), p.getZ());
-		if (e != null && Math.hypot(p.getX() - e[0], p.getZ() - e[1]) < 4 && p.getY() < SkyTerrain.CLOUD - 4) { advance(p, Sector.SKY); return; }
-		if (p.getY() < SkyTerrain.CLOUD - 30) throwOut(p, "You fell through the sky.");
+		if (e != null && !ps.fallingUp && Math.hypot(p.getX() - e[0], p.getZ() - e[1]) < 4.5 && p.getY() < SkyTerrain.CLOUD - 0.5) {
+			// you fall up
+			ps.fallingUp = true;
+			p.addStatusEffect(new StatusEffectInstance(StatusEffects.LEVITATION, 40, 40, false, false));
+			w.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ENTITY_PHANTOM_SWOOP, SoundCategory.PLAYERS, 1f, 0.6f);
+			Purgatory.later(26, () -> {
+				ps.fallingUp = false;
+				if (Sector.of(p.getEntityWorld().getRegistryKey()) == Sector.SKY) { p.removeStatusEffect(StatusEffects.LEVITATION); advance(p, Sector.SKY); }
+			});
+			return;
+		}
+		if (!ps.fallingUp && p.getY() < SkyTerrain.CLOUD - 30) throwOut(p, "You fell through the sky.");
 	}
 
-	private static void lava(ServerPlayerEntity p, long seed) {
+	/** Pillars that are sinking, and when somebody last stood on them: restored a while after everyone's gone. */
+	private static final Map<Long, Long> sunk = new HashMap<>();
+
+	private static void lava(ServerPlayerEntity p, P ps, long seed) {
 		ServerWorld w = p.getEntityWorld();
 		BlockPos bp = p.getBlockPos();
-		if (w.getBlockState(bp).isOf(Blocks.NETHER_PORTAL) || w.getBlockState(bp.up()).isOf(Blocks.NETHER_PORTAL)) throwOut(p, "The fire took you.");
+		if (w.getBlockState(bp).isOf(Blocks.NETHER_PORTAL) || w.getBlockState(bp.up()).isOf(Blocks.NETHER_PORTAL)) { throwOut(p, "The fire took you."); return; }
+		// standing on a pillar sinks it
+		BlockPos under = BlockPos.ofFloored(p.getX(), p.getY() - 0.2, p.getZ());
+		long key = Long.MIN_VALUE;
+		if (p.isOnGround() && LavaTerrain.pillar(seed, under.getX(), under.getZ()) > 0 && !w.getBlockState(under).isAir())
+			key = ((long) Math.floorDiv(under.getX(), 5) << 32) ^ (Math.floorDiv(under.getZ(), 5) & 0xffffffffL);
+		if (key != ps.pillar) { ps.pillar = key; ps.stood = 0; }
+		if (key != Long.MIN_VALUE) {
+			ps.stood++;
+			sunk.put(key, w.getTime());
+			if (ps.stood > 25 && ps.stood % 4 == 0) w.spawnParticles(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY(), p.getZ(), 3, 0.6, 0.1, 0.6, 0.01);
+			if (ps.stood == 26) w.playSound(null, under, SoundEvents.BLOCK_BASALT_BREAK, SoundCategory.BLOCKS, 1f, 0.5f);
+			if (ps.stood >= 40 && ps.stood % 7 == 0) {
+				for (int[] col : LavaTerrain.pillarColumns(seed, under.getX(), under.getZ())) {
+					int top = LavaTerrain.TOP + 6;
+					while (top > LavaTerrain.LAVA - 3 && w.getBlockState(new BlockPos(col[0], top, col[1])).isAir()) top--;
+					if (top <= LavaTerrain.LAVA - 2) continue;
+					w.setBlockState(new BlockPos(col[0], top, col[1]), Blocks.AIR.getDefaultState(), 2);
+					w.setBlockState(new BlockPos(col[0], top - 1, col[1]), Blocks.BASALT.getDefaultState(), 2);
+				}
+				w.playSound(null, under, SoundEvents.BLOCK_LAVA_POP, SoundCategory.BLOCKS, 1f, 0.6f);
+			}
+		}
+		if (p.age % 40 == 0) restorePillars(w, seed);
+		// the altar: a ray of light, and the weapon floating over it until someone takes it
+		double[] e = Exits.near(seed, p.getX(), p.getZ());
+		if (e == null) return;
+		double d = Math.hypot(p.getX() - e[0], p.getZ() - e[1]);
+		if (d < 110 && p.age % 2 == 0) {
+			for (int i = 0; i < 4; i++) {
+				double y = LavaTerrain.TOP + 4 + p.getRandom().nextDouble() * (LavaTerrain.ROOF - LavaTerrain.TOP - 40);
+				w.spawnParticles(ParticleTypes.END_ROD, true, true, e[0] + (p.getRandom().nextDouble() - 0.5) * 1.2, y,
+						e[1] + (p.getRandom().nextDouble() - 0.5) * 1.2, 1, 0, -0.08, 0, 0.02);
+			}
+		}
+		if (d < 64 && p.age % 20 == 0) floatingWeapon(w, e);
+	}
+
+	private static void floatingWeapon(ServerWorld w, double[] e) {
+		double y = LavaTerrain.TOP + 5.2;
+		net.minecraft.util.math.Box box = new net.minecraft.util.math.Box(e[0] - 2, y - 3, e[1] - 2, e[0] + 2, y + 3, e[1] + 2);
+		var found = w.getEntitiesByType(EntityType.ITEM, box, it -> it.getCommandTags().contains("purgatory_weapon"));
+		boolean taken = !State.get().winner.isEmpty();
+		if (taken) { found.forEach(net.minecraft.entity.Entity::discard); return; }
+		if (!found.isEmpty()) return;
+		net.minecraft.entity.ItemEntity it = new net.minecraft.entity.ItemEntity(w, e[0], y, e[1], weapon(w.getServer()), 0, 0, 0);
+		it.setNoGravity(true);
+		it.setPickupDelayInfinite();
+		it.setNeverDespawn();
+		it.setInvulnerable(true);
+		it.setGlowing(true);
+		it.addCommandTag("purgatory_weapon");
+		w.spawnEntity(it);
+	}
+
+	private static void restorePillars(ServerWorld w, long seed) {
+		long now = w.getTime();
+		sunk.entrySet().removeIf(en -> {
+			if (now - en.getValue() < 20 * 40) return false;
+			int cx = (int) (en.getKey() >> 32) * 5, cz = (int) (long) en.getKey() * 5;
+			for (int[] col : scan(seed, cx, cz)) {
+				int top = LavaTerrain.pillar(seed, col[0], col[1]);
+				for (int y = LavaTerrain.LAVA - 3; y < top; y++) w.setBlockState(new BlockPos(col[0], y, col[1]), Blocks.BLACKSTONE.getDefaultState(), 2);
+				w.setBlockState(new BlockPos(col[0], top, col[1]), Blocks.BASALT.getDefaultState(), 2);
+			}
+			return true;
+		});
+	}
+
+	private static java.util.List<int[]> scan(long seed, int cx, int cz) {
+		for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) if (LavaTerrain.pillar(seed, cx + i, cz + j) > 0) return LavaTerrain.pillarColumns(seed, cx + i, cz + j);
+		return java.util.List.of();
+	}
+
+	// ------------------------------------------------------------------ the Author's notes
+
+	public static boolean readNote(ServerPlayerEntity p, BlockPos pos) {
+		Sector s = Sector.of(p.getEntityWorld().getRegistryKey());
+		if (s == null) return false;
+		int[] n = Notes.pos(s, seed(p.getEntityWorld()));
+		if (pos.getX() != n[0] || pos.getZ() != n[1]) return false;
+		P ps = of(p);
+		if (!ps.notes.add(s)) {
+			p.sendMessage(Text.literal("Nothing more is written here.").formatted(Formatting.DARK_GRAY, Formatting.ITALIC), true);
+			return true;
+		}
+		java.util.List<net.minecraft.text.RawFilteredPair<Text>> pages = new java.util.ArrayList<>();
+		for (String page : Notes.pages(s)) pages.add(net.minecraft.text.RawFilteredPair.of(Text.literal(page)));
+		ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
+		book.set(DataComponentTypes.WRITTEN_BOOK_CONTENT, new net.minecraft.component.type.WrittenBookContentComponent(
+				net.minecraft.text.RawFilteredPair.of("Draft " + s.numeral), Notes.AUTHOR, 3, pages, true));
+		if (!p.getInventory().insertStack(book)) p.dropItem(book, false);
+		p.getEntityWorld().playSound(null, pos, SoundEvents.ITEM_BOOK_PAGE_TURN, SoundCategory.BLOCKS, 1f, 0.7f);
+		p.sendMessage(Text.literal("Someone left a note.").formatted(Formatting.GRAY, Formatting.ITALIC), true);
+		return true;
 	}
 
 	// ------------------------------------------------------------------ the cold
