@@ -58,22 +58,25 @@ public final class Builds {
 	}
 
 	private static final Map<Sector, List<Layer>> LAYERS = Map.of(
-			Sector.LAKE, List.of(new Layer(120, 0.55, Seat.WATER, p("lake/wreck_0", 2, 4), p("lake/wreck_1", 3, 5), p("lake/wreck_2", 3, 6))),
-			Sector.MOUNTAIN, List.of(new Layer(170, 0.5, Seat.GROUND, p("ridge/outpost", 2, 12), p("ridge/outpost_ruin", 3, 12))),
+			Sector.LAKE, List.of(new Layer(120, 0.55, Seat.WATER, p("lake/wreck_0", 2, 4), p("lake/wreck_1", 3, 5), p("lake/wreck_2", 3, 6)),
+					new Layer(260, 0.75, Seat.WATER, p("lake/ferryman", 1, 7))),
+			Sector.MOUNTAIN, List.of(new Layer(170, 0.5, Seat.GROUND, p("ridge/outpost", 2, 12), p("ridge/outpost_ruin", 3, 12), p("ridge/monastery", 4, 10))),
 			Sector.FOREST, List.of(
 					new Layer(110, 0.6, Seat.GROUND, p("forest/frozen_fountain", 2, 1), p("forest/frozen_fountain_ruin", 2, 1),
 							p("forest/ice_portal", 2, 1), p("forest/dark_house", 3, 1), p("forest/dark_house_ruin", 3, 1),
 							p("forest/grimspire_gate", 2, 1)),
-					new Layer(330, 0.55, Seat.GROUND, p("forest/iceologer_spire", 2, 2), p("forest/magic_towers", 1, 16))),
-			Sector.HOLLOW, List.of(new Layer(90, 0.5, Seat.CAVE, p("hollow/rib_gate", 2, 2), p("hollow/giant_hand", 3, 2))),
+					new Layer(330, 0.7, Seat.GROUND, p("forest/iceologer_spire", 2, 2), p("forest/magic_towers", 1, 16),
+							p("forest/cathedral", 3, 1), p("forest/chapel", 2, 1))),
+			Sector.HOLLOW, List.of(new Layer(90, 0.5, Seat.CAVE, p("hollow/rib_gate", 2, 2), p("hollow/giant_hand", 3, 2), p("hollow/chained_head", 2, 4))),
 			Sector.ASH, List.of(
 					new Layer(52, 0.32, Seat.GROUND, figures()),
 					new Layer(130, 0.6, Seat.GROUND, List.of(p("ash/archway_large", 2, 2), p("ash/archway_large_ruin", 2, 2),
 							p("ash/archway_medium", 2, 2), p("ash/archway_medium_ruin", 2, 2), p("ash/archway_small", 2, 2),
-							p("ash/archway_small_ruin", 2, 2), p("ash/buried_skull", 3, 3), p("ash/giant_hand", 3, 2), p("ash/rib_gate", 3, 2))),
-					new Layer(380, 0.7, Seat.GROUND, p("ash/dragon_skeleton", 2, 4), p("ash/bone_colossus", 2, 5), p("ash/veiled_watcher", 2, 1))),
-			Sector.SKY, List.of(new Layer(120, 0.5, Seat.HANG, p("sky/house_hanging", 3, 1), p("sky/gate_hanging", 2, 1))),
-			Sector.LAVA, List.of(new Layer(150, 0.45, Seat.LAVA, p("lava/bone_dragon", 2, 6), p("lava/rib_gate", 3, 8)))
+							p("ash/archway_small_ruin", 2, 2), p("ash/buried_skull", 3, 3), p("ash/giant_hand", 3, 2), p("ash/rib_gate", 3, 2),
+							p("ash/obelisk", 4, 1), p("ash/obelisk_broken", 3, 1))),
+					new Layer(380, 0.7, Seat.GROUND, p("ash/dragon_skeleton", 2, 4), p("ash/bone_colossus", 2, 5), p("ash/veiled_watcher", 2, 1), p("ash/ziggurat", 2, 7))),
+			Sector.SKY, List.of(new Layer(120, 0.5, Seat.HANG, p("sky/house_hanging", 3, 1), p("sky/gate_hanging", 2, 1), p("sky/chapel_hanging", 3, 1))),
+			Sector.LAVA, List.of(new Layer(150, 0.45, Seat.LAVA, p("lava/bone_dragon", 2, 6), p("lava/rib_gate", 3, 8), p("lava/great_gate", 4, 6)))
 	);
 
 	/** The biggest build is about 260 long: sites this far from a chunk can still reach into it. */
@@ -318,7 +321,7 @@ public final class Builds {
 		var lists = LAYERS.get(gen.sector);
 		if (lists != null) for (int li = 0; li < lists.size(); li++) {
 			Layer layer = lists.get(li);
-			int r = 900 / layer.cell + 1;
+			int r = 1400 / layer.cell + 1;
 			int ac = Math.floorDiv(Exits.ARRIVE_X, layer.cell);
 			for (int cx = ac - r; cx <= ac + r; cx++) for (int cz = ac - r; cz <= ac + r; cz++) {
 				Site s = site(m, gen, layer, li, cx, cz);
@@ -328,7 +331,10 @@ public final class Builds {
 		all.sort(java.util.Comparator.comparingDouble(s -> Terrain.dist(s.box.getCenter().getX(), s.box.getCenter().getZ(), Exits.ARRIVE_X, Exits.ARRIVE_Z)));
 		// one of each build first, so the shots show different things
 		List<Site> pick = new ArrayList<>();
-		for (Site s : all) if (pick.size() < n && pick.stream().noneMatch(q -> q.id.equals(s.id))) pick.add(s);
+		for (Site s : all) if (pick.stream().noneMatch(q -> q.id.equals(s.id))) pick.add(s);
+		// the biggest builds first: those are the ones worth a look
+		pick.sort(java.util.Comparator.comparingLong((Site s) -> -(long) s.box.getBlockCountX() * s.box.getBlockCountY() * s.box.getBlockCountZ()));
+		if (pick.size() > n) pick = new ArrayList<>(pick.subList(0, n));
 		if (gen.sector == Sector.LAVA) {
 			double[] e = Exits.nearest(gen.seed, Exits.ARRIVE_X, Exits.ARRIVE_Z);
 			Site t = temple(m, gen, Math.floorDiv((int) e[0], Exits.CELL), Math.floorDiv((int) e[1], Exits.CELL));

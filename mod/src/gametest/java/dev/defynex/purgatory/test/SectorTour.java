@@ -84,7 +84,9 @@ public class SectorTour implements FabricClientGameTest {
 			context.takeScreenshot("pg_" + s.ordinal() + s.id + "_6show");
 		}
 		// the hand-made builds nearest the arrival
-		var cams = sp.getServer().computeOnServer(server -> dev.defynex.purgatory.gen.Builds.cameras(server.getWorld(s.key), 3));
+		var cams = sp.getServer().computeOnServer(server -> dev.defynex.purgatory.gen.Builds.cameras(server.getWorld(s.key), 5));
+		// the dark sectors get night vision for these shots only, so the builds can be judged
+		if (s == Sector.LAKE || s == Sector.HOLLOW) sp.getServer().runCommand("effect give @p night_vision 600 0 true");
 		for (int i = 0; i < cams.size(); i++) {
 			double[] cam = cams.get(i);
 			sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "execute in %s run tp @p %.1f %.1f %.1f %.0f %.0f",
@@ -94,6 +96,7 @@ public class SectorTour implements FabricClientGameTest {
 			context.waitTicks(30);
 			context.takeScreenshot("pg_" + s.ordinal() + s.id + "_7build" + (char) ('a' + i));
 		}
+		sp.getServer().runCommand("effect clear @p night_vision");
 		// the Author's note
 		int[] n = sp.getServer().computeOnServer(server -> dev.defynex.purgatory.Notes.pos(s, Run.seed(server.getWorld(s.key))));
 		double ny = sp.getServer().computeOnServer(server -> {
