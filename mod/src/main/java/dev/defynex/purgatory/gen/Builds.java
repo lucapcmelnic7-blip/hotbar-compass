@@ -321,9 +321,9 @@ public final class Builds {
 	private static final Map<Sector, Object[]> LANDMARK = Map.of(
 			Sector.LAKE, new Object[]{"lake/ferryman", 7, 40},
 			Sector.MOUNTAIN, new Object[]{"ridge/monastery", 10, 75},
-			Sector.FOREST, new Object[]{"forest/cathedral", 1, 72},
+			Sector.FOREST, new Object[]{"forest/cathedral", 1, 48},
 			Sector.HOLLOW, new Object[]{"hollow/chained_head", 4, 34},
-			Sector.ASH, new Object[]{"ash/veiled_watcher", 1, 105},
+			Sector.ASH, new Object[]{"ash/veiled_watcher", 1, 80},
 			Sector.SKY, new Object[]{"sky/chapel_hanging", 1, 42},
 			Sector.LAVA, new Object[]{"lava/great_gate", 6, 46});
 
