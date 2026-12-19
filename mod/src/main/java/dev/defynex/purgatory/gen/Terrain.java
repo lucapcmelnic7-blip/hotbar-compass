@@ -27,9 +27,9 @@ public interface Terrain {
 		private final BlockState[] sample;
 		int lx, lz;
 
-		Col(Chunk chunk) { this.chunk = chunk; this.sample = null; }
+		public Col(Chunk chunk) { this.chunk = chunk; this.sample = null; }
 
-		Col(BlockState[] sample) { this.chunk = null; this.sample = sample; }
+		public Col(BlockState[] sample) { this.chunk = null; this.sample = sample; }
 
 		public void set(int y, BlockState s) {
 			if (y < 0 || y > 255) return;

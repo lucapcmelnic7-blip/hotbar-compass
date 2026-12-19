@@ -64,12 +64,22 @@ public final class Blocks2 {
 	public static final Block ROPE = register("rope", s -> new RopeBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL)
 			.nonOpaque().noCollision().pistonBehavior(PistonBehavior.BLOCK)));
 
-	/** Ash in layers, like snow: lets the dunes slope smoothly instead of in steps. Never melts. */
-	public static final class AshLayerBlock extends net.minecraft.block.SnowBlock {
+	/** Ash in layers, like snow: lets the dunes slope smoothly instead of in steps. Never melts or spreads. */
+	public static final class AshLayerBlock extends Block {
 		public static final MapCodec<AshLayerBlock> CODEC = createCodec(AshLayerBlock::new);
-		public AshLayerBlock(AbstractBlock.Settings s) { super(s); }
-		@Override public MapCodec<? extends net.minecraft.block.SnowBlock> getCodec() { return CODEC; }
-		@Override protected void randomTick(BlockState state, net.minecraft.server.world.ServerWorld world, BlockPos pos, net.minecraft.util.math.random.Random random) {}
+		public static final net.minecraft.state.property.IntProperty LAYERS = net.minecraft.state.property.Properties.LAYERS;
+		private static final VoxelShape[] SHAPES = new VoxelShape[9];
+		static { for (int i = 0; i <= 8; i++) SHAPES[i] = Block.createCuboidShape(0, 0, 0, 16, i * 2, 16); }
+
+		public AshLayerBlock(AbstractBlock.Settings s) {
+			super(s);
+			setDefaultState(getStateManager().getDefaultState().with(LAYERS, 1));
+		}
+		@Override protected MapCodec<? extends Block> getCodec() { return CODEC; }
+		@Override protected void appendProperties(net.minecraft.state.StateManager.Builder<Block, BlockState> b) { b.add(LAYERS); }
+		@Override protected VoxelShape getOutlineShape(BlockState st, BlockView w, BlockPos pos, ShapeContext ctx) { return SHAPES[st.get(LAYERS)]; }
+		@Override protected VoxelShape getCollisionShape(BlockState st, BlockView w, BlockPos pos, ShapeContext ctx) { return SHAPES[st.get(LAYERS) - 1]; }
+		@Override protected boolean hasSidedTransparency(BlockState st) { return true; }
 	}
 
 	/** A statue's head: a blank face on the front. */
