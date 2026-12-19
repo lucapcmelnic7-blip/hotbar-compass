@@ -114,6 +114,10 @@ public final class Builds {
 				if (s.isPresent() && s.get().box.intersects(cbox)) here.add(s.get());
 			}
 		}
+		{
+			Optional<Site> lm = SITES.computeIfAbsent((9L << 60) | gen.sector.ordinal(), k -> Optional.ofNullable(landmark(m, gen)));
+			if (lm.isPresent() && lm.get().box.intersects(cbox)) here.add(lm.get());
+		}
 		if (gen.sector == Sector.LAVA) {
 			for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
 				int cx = Math.floorDiv(cp.getStartX(), Exits.CELL) + dx, cz = Math.floorDiv(cp.getStartZ(), Exits.CELL) + dz;
@@ -306,9 +310,76 @@ public final class Builds {
 						.with(net.minecraft.block.CandleBlock.CANDLES, 1 + Math.floorMod(x * 7 + z * 3, 3)).with(net.minecraft.block.CandleBlock.LIT, true), 2);
 			}
 			// the oculus: open the roof above the altar
-			if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1)
+			if (Math.abs(dx) + Math.abs(dz) <= 3)
 				for (int y = ay + 9; y <= s.box.getMaxY(); y++) w.setBlockState(p.set(x, y, z), Blocks.AIR.getDefaultState(), 2);
 		}
+	}
+
+	// ------------------------------------------------------------------ the first thing you see
+
+	/** One great build within sight of each sector's arrival, its face turned toward you: {build, sink, distance}. */
+	private static final Map<Sector, Object[]> LANDMARK = Map.of(
+			Sector.LAKE, new Object[]{"lake/ferryman", 7, 40},
+			Sector.MOUNTAIN, new Object[]{"ridge/monastery", 10, 75},
+			Sector.FOREST, new Object[]{"forest/cathedral", 1, 72},
+			Sector.HOLLOW, new Object[]{"hollow/chained_head", 4, 34},
+			Sector.ASH, new Object[]{"ash/veiled_watcher", 1, 105},
+			Sector.SKY, new Object[]{"sky/chapel_hanging", 1, 42},
+			Sector.LAVA, new Object[]{"lava/great_gate", 6, 46});
+
+	private static final Map<Sector, Seat> SEAT = Map.of(Sector.LAKE, Seat.WATER, Sector.MOUNTAIN, Seat.GROUND, Sector.FOREST, Seat.GROUND,
+			Sector.HOLLOW, Seat.CAVE, Sector.ASH, Seat.GROUND, Sector.SKY, Seat.HANG, Sector.LAVA, Seat.LAVA);
+
+	private static Site landmark(StructureTemplateManager m, SectorGenerator gen) {
+		Object[] spec = LANDMARK.get(gen.sector);
+		if (spec == null) return null;
+		Identifier id = Identifier.of(Purgatory.MOD_ID, (String) spec[0]);
+		Optional<StructureTemplate> t = template(m, id);
+		if (t.isEmpty()) return null;
+		Vec3i size = t.get().getSize();
+		Piece piece = new Piece((String) spec[0], 1, (Integer) spec[1]);
+		double radius = Math.hypot(size.getX(), size.getZ()) / 2;
+		int dist = (Integer) spec[2];
+		double start = Math.floorMod(gen.seed, 360) * Math.PI / 180;
+		for (int tries = 0; tries < 24; tries++) {
+			double a = start + tries * Math.PI / 6;
+			double d = dist + (tries / 12) * 20;
+			int x = (int) Math.round(Exits.ARRIVE_X + 0.5 + Math.cos(a) * d), z = (int) Math.round(Exits.ARRIVE_Z + 0.5 + Math.sin(a) * d);
+			double[] e = Exits.nearest(gen.seed, x, z);
+			if (e != null && Terrain.dist(x, z, e[0], e[1]) < radius + 40) continue;
+			int[] n = Notes.pos(gen.sector, gen.seed);
+			if (Terrain.dist(x, z, n[0], n[1]) < radius + 10) continue;
+			Seat seat = SEAT.get(gen.sector);
+			Integer base = base(gen, seat, piece, x, z, size, radius);
+			if (base == null) continue;
+			int y = seat == Seat.HANG ? base - size.getY() + 1 : base;
+			if (y < 2 || y + size.getY() > 254) continue;
+			// the build's front is its -z side: turn it to face the arrival
+			double fx = Exits.ARRIVE_X - x, fz = Exits.ARRIVE_Z - z;
+			BlockRotation rot = Math.abs(fx) > Math.abs(fz) ? (fx > 0 ? BlockRotation.CLOCKWISE_90 : BlockRotation.COUNTERCLOCKWISE_90)
+					: (fz > 0 ? BlockRotation.CLOCKWISE_180 : BlockRotation.NONE);
+			BlockPos pivot = new BlockPos(size.getX() / 2, 0, size.getZ() / 2);
+			BlockPos pos = new BlockPos(x - pivot.getX(), y, z - pivot.getZ());
+			StructurePlacementData pd = new StructurePlacementData().setRotation(rot).setPosition(pivot);
+			BlockBox box = t.get().calculateBoundingBox(pd, pos);
+			if (seat == Seat.LAVA && rockIn(gen.seed, box)) continue;
+			if (Terrain.dist(Exits.ARRIVE_X, Exits.ARRIVE_Z, box.getCenter().getX(), box.getCenter().getZ()) < radius + 8) continue;
+			return new Site(id, pos, pivot, rot, BlockMirror.NONE, box, y, false);
+		}
+		return null;
+	}
+
+	/** For the tour: a camera at the arrival looking at the landmark. */
+	public static double[] landmarkCamera(net.minecraft.server.world.ServerWorld w) {
+		if (!(w.getChunkManager().getChunkGenerator() instanceof SectorGenerator gen)) return null;
+		Site s = landmark(w.getStructureTemplateManager(), gen);
+		if (s == null) return null;
+		BlockPos c = s.box.getCenter();
+		double y = w.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, Exits.ARRIVE_X, Exits.ARRIVE_Z) + 2.6;
+		if (gen.sector == Sector.HOLLOW) y = gen.caveFloor(Exits.ARRIVE_X, Exits.ARRIVE_Z) + 1.6;
+		if (gen.sector == Sector.SKY) y = SkyTerrain.CLOUD + 2.6;
+		if (gen.sector == Sector.LAKE) y = LakeTerrain.WATER + 2.2;
+		return look(Exits.ARRIVE_X + 0.5, y, Exits.ARRIVE_Z + 0.5, c.getX(), s.box.getMinY() + s.box.getBlockCountY() * 0.55, c.getZ());
 	}
 
 	// ------------------------------------------------------------------ for the screenshot tour

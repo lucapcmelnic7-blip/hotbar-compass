@@ -108,6 +108,16 @@ public class SectorTour implements FabricClientGameTest {
 			if (s == Sector.HOLLOW) context.runOnClient(mc -> dev.defynex.purgatory.client.Echo.ping(mc.player.getEntityPos(), 1.6f));
 			context.takeScreenshot("pg_" + s.ordinal() + s.id + "_6show");
 		}
+		// the landmark, as you see it when you arrive
+		double[] lm = sp.getServer().computeOnServer(server -> dev.defynex.purgatory.gen.Builds.landmarkCamera(server.getWorld(s.key)));
+		if (lm != null) {
+			sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "execute in %s run tp @p %.1f %.1f %.1f %.0f %.0f",
+					s.key.getValue(), lm[0], lm[1], lm[2], lm[3], lm[4]));
+			context.waitTicks(40);
+			waitChunks(context, sp);
+			context.waitTicks(30);
+			context.takeScreenshot("pg_" + s.ordinal() + s.id + "_0landmark");
+		}
 		// the hand-made builds nearest the arrival
 		var cams = sp.getServer().computeOnServer(server -> dev.defynex.purgatory.gen.Builds.cameras(server.getWorld(s.key), 5));
 		// the dark sectors get night vision for these shots only, so the builds can be judged
