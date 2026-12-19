@@ -83,7 +83,7 @@ public final class Builds {
 	private static final int REACH = 270;
 
 	/** One build in the world. */
-	record Site(Identifier id, BlockPos pos, BlockPos pivot, BlockRotation rot, BlockMirror mirror, BlockBox box, int base, boolean temple) {}
+	record Site(Identifier id, BlockPos pos, BlockPos pivot, BlockRotation rot, BlockMirror mirror, BlockBox box, int base, boolean temple, boolean landmark) {}
 
 	private static final Map<Long, Optional<Site>> SITES = new ConcurrentHashMap<>();
 	private static final Map<Identifier, Optional<StructureTemplate>> TEMPLATES = new ConcurrentHashMap<>();
@@ -173,7 +173,7 @@ public final class Builds {
 		StructurePlacementData d = new StructurePlacementData().setRotation(rot).setMirror(mir).setPosition(pivot);
 		BlockBox box = t.get().calculateBoundingBox(d, pos);
 		if (layer.seat == Seat.LAVA && rockIn(gen.seed, box)) return null;
-		return new Site(id, pos, pivot, rot, mir, box, y, false);
+		return new Site(id, pos, pivot, rot, mir, box, y, false, false);
 	}
 
 	/** Builds keep away from the way in, every way out and the Author's note. */
@@ -250,7 +250,7 @@ public final class Builds {
 		BlockPos pivot = new BlockPos(TEMPLE_ALTAR.getX(), 0, TEMPLE_ALTAR.getZ());
 		BlockPos pos = new BlockPos(ex - pivot.getX(), LavaTerrain.ALTAR_Y - TEMPLE_ALTAR.getY(), ez - pivot.getZ());
 		StructurePlacementData d = new StructurePlacementData().setRotation(rot).setPosition(pivot);
-		return new Site(id, pos, pivot, rot, BlockMirror.NONE, t.get().calculateBoundingBox(d, pos), pos.getY(), true);
+		return new Site(id, pos, pivot, rot, BlockMirror.NONE, t.get().calculateBoundingBox(d, pos), pos.getY(), true, false);
 	}
 
 	// ------------------------------------------------------------------ after a build is placed
@@ -273,6 +273,26 @@ public final class Builds {
 			}
 		}
 		if (s.temple) templeAltar(w, gen, s, cbox);
+		if (s.landmark && gen.sector == Sector.FOREST) clearing(w, s, cbox);
+	}
+
+	/** The trees round the Wood's landmark are cleared, so it stands in the open and can be seen from the arrival. */
+	private static void clearing(StructureWorldAccess w, Site s, BlockBox cbox) {
+		BlockBox inner = s.box.expand(-16);
+		BlockPos.Mutable p = new BlockPos.Mutable();
+		for (int x = Math.max(s.box.getMinX(), cbox.getMinX()); x <= Math.min(s.box.getMaxX(), cbox.getMaxX()); x++)
+			for (int z = Math.max(s.box.getMinZ(), cbox.getMinZ()); z <= Math.min(s.box.getMaxZ(), cbox.getMaxZ()); z++) {
+				// a soft edge: the clearing's rim is ragged
+				int dx = Math.max(0, Math.max(inner.getMinX() - x, x - inner.getMaxX())), dz = Math.max(0, Math.max(inner.getMinZ() - z, z - inner.getMaxZ()));
+				double d = Math.hypot(dx, dz);
+				if (d > 9 + Math.floorMod(x * 31 + z * 17, 7)) continue;
+				for (int y = 255; y > 40; y--) {
+					BlockState st = w.getBlockState(p.set(x, y, z));
+					if (st.isIn(net.minecraft.registry.tag.BlockTags.LOGS) || st.isIn(net.minecraft.registry.tag.BlockTags.LEAVES)
+							|| (st.isOf(Blocks.SNOW) && (w.getBlockState(p.down()).isIn(net.minecraft.registry.tag.BlockTags.LEAVES) || w.getBlockState(p.down()).isIn(net.minecraft.registry.tag.BlockTags.LOGS))))
+						if (!(inner.contains(p) && st.isIn(net.minecraft.registry.tag.BlockTags.LOGS) && false)) w.setBlockState(p, Blocks.AIR.getDefaultState(), 2);
+				}
+			}
 	}
 
 	private static void foundation(StructureWorldAccess w, SectorGenerator gen, Site s, int x, int z, BlockPos.Mutable p) {
@@ -364,7 +384,8 @@ public final class Builds {
 			BlockBox box = t.get().calculateBoundingBox(pd, pos);
 			if (seat == Seat.LAVA && rockIn(gen.seed, box)) continue;
 			if (Terrain.dist(Exits.ARRIVE_X, Exits.ARRIVE_Z, box.getCenter().getX(), box.getCenter().getZ()) < radius + 8) continue;
-			return new Site(id, pos, pivot, rot, BlockMirror.NONE, box, y, false);
+			if (gen.sector == Sector.FOREST) box = box.expand(16);
+			return new Site(id, pos, pivot, rot, BlockMirror.NONE, box, y, false, true);
 		}
 		return null;
 	}
