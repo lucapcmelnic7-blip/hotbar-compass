@@ -341,9 +341,9 @@ public final class Builds {
 		double radius = Math.hypot(size.getX(), size.getZ()) / 2;
 		int dist = (Integer) spec[2];
 		double start = Math.floorMod(gen.seed, 360) * Math.PI / 180;
-		for (int tries = 0; tries < 24; tries++) {
-			double a = start + tries * Math.PI / 6;
-			double d = dist + (tries / 12) * 20;
+		for (int tries = 0; tries < 72; tries++) {
+			double a = start + tries * Math.PI / 6 + (tries / 12) * 0.26;
+			double d = dist + (tries / 12) * 14;
 			int x = (int) Math.round(Exits.ARRIVE_X + 0.5 + Math.cos(a) * d), z = (int) Math.round(Exits.ARRIVE_Z + 0.5 + Math.sin(a) * d);
 			double[] e = Exits.nearest(gen.seed, x, z);
 			if (e != null && Terrain.dist(x, z, e[0], e[1]) < radius + 40) continue;
