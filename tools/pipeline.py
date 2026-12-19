@@ -83,7 +83,11 @@ def ashen(s):
             'lime_wool': 'light_gray_wool', 'moss_block': 'light_gray_concrete_powder', 'verdant_froglight': None, 'ochre_froglight': None,
             'pearlescent_froglight': None, 'azalea_leaves': None, 'flowering_azalea_leaves': None,
             # autumn canopies on the archways: there is nothing living in the Ash
-            'hay_block': None, 'raw_gold_block': None, 'honeycomb_block': None, 'yellow_terracotta': None}
+            'hay_block': None, 'raw_gold_block': None, 'honeycomb_block': None, 'yellow_terracotta': None,
+            'smooth_red_sandstone': None, 'dead_brain_coral_block': None, 'white_wool': None, 'cyan_wool': None,
+            'amethyst_block': 'tuff', 'emerald_block': 'polished_tuff', 'dark_prismarine': 'deepslate_tiles', 'warped_wart_block': None,
+            'warped_planks': 'tuff_bricks', 'stripped_warped_hyphae': 'polished_tuff', 'lectern': None, 'barrel': None, 'dark_oak_wall_sign': None,
+            'mushroom_stem': 'smooth_stone'}
     if n in PLANTS or 'leaves' in n or n.endswith('_sapling'):
         return None
     if n in swap:
