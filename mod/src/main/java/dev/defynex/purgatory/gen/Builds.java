@@ -191,6 +191,11 @@ public final class Builds {
 					if (g <= 1) return null; // the Ridge's abyss
 					lo = Math.min(lo, g); hi = Math.max(hi, g);
 				}
+				if (gen.sector == Sector.MOUNTAIN) {
+					// the Ridge is all crests: the outpost brings its own crag, set on the middle and carried down to the slopes
+					if (hi - lo > 34) return null;
+					return gen.ground(x, z) - piece.sink;
+				}
 				if (hi - lo > Math.max(7, radius * 0.22) + piece.sink) return null;
 				return lo - piece.sink;
 			}
@@ -273,7 +278,7 @@ public final class Builds {
 		}
 		if (bottom == null) return;
 		if (bottom.hasBlockEntity()) return;
-		for (int y = yb - 1; y > g && y > yb - 24; y--) {
+		for (int y = yb - 1; y > g && y > yb - (gen.sector == Sector.MOUNTAIN ? 40 : 24); y--) {
 			BlockState st = w.getBlockState(p.set(x, y, z));
 			if (!st.isAir() && !st.isReplaceable() && st.getFluidState().isEmpty()) break;
 			w.setBlockState(p, bottom, 2);
@@ -330,6 +335,15 @@ public final class Builds {
 			if (t != null) pick.add(0, t);
 		}
 		List<double[]> out = new ArrayList<>();
+		for (Site s : pick) if (s.temple) {
+			// from the doorway toward the altar, and from outside above the lava
+			BlockPos a = s.pos.add(s.pivot.getX(), 0, s.pivot.getZ());
+			BlockPos door = StructureTemplate.transformAround(new BlockPos(16, 0, 21), BlockMirror.NONE, s.rot, s.pivot).add(s.pos.getX(), 0, s.pos.getZ());
+			double dx = door.getX() - a.getX(), dz = door.getZ() - a.getZ(), l = Math.hypot(dx, dz);
+			out.add(look(door.getX() + 0.5, LavaTerrain.ALTAR_Y + 2.5, door.getZ() + 0.5, a.getX() + 0.5, LavaTerrain.ALTAR_Y + 1, a.getZ() + 0.5));
+			out.add(look(a.getX() + dx / l * 46, LavaTerrain.ALTAR_Y + 16, a.getZ() + dz / l * 46, a.getX(), LavaTerrain.ALTAR_Y + 4, a.getZ()));
+		}
+		pick.removeIf(Site::temple);
 		for (Site s : pick) {
 			BlockPos c = s.box.getCenter();
 			double span = Math.max(s.box.getBlockCountX(), s.box.getBlockCountZ());
@@ -343,5 +357,11 @@ public final class Builds {
 			out.add(new double[]{x, y, z, yaw, pitch});
 		}
 		return out;
+	}
+
+	private static double[] look(double x, double y, double z, double tx, double ty, double tz) {
+		double yaw = Math.toDegrees(Math.atan2(-(tx - x), tz - z));
+		double pitch = -Math.toDegrees(Math.atan2(ty - y, Math.hypot(tx - x, tz - z)));
+		return new double[]{x, y, z, yaw, pitch};
 	}
 }
