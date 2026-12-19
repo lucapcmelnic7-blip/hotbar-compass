@@ -384,14 +384,20 @@ public final class Run {
 			ps.heard++;
 		}
 		if (dist < 14 && p.age % Math.max(8, (int) dist * 3) == 0)
-			p.playSoundToPlayer(SoundEvents.ENTITY_WARDEN_HEARTBEAT, SoundCategory.HOSTILE, (float) (1.4 - dist / 14), 1f);
+			hear(p, SoundEvents.ENTITY_WARDEN_HEARTBEAT, SoundCategory.HOSTILE, (float) (1.4 - dist / 14), 1f);
 		if (noise > 0 && p.age % 40 == 0 && dist < 30)
-			p.playSoundToPlayer(SoundEvents.ENTITY_WARDEN_LISTENING, SoundCategory.HOSTILE, 0.6f, 0.6f);
+			hear(p, SoundEvents.ENTITY_WARDEN_LISTENING, SoundCategory.HOSTILE, 0.6f, 0.6f);
 		if (dist < 2.0) {
-			p.playSoundToPlayer(SoundEvents.ENTITY_WARDEN_ROAR, SoundCategory.HOSTILE, 1f, 0.8f);
+			hear(p, SoundEvents.ENTITY_WARDEN_ROAR, SoundCategory.HOSTILE, 1f, 0.8f);
 			removeListener(ps);
 			throwOut(p, "It heard you.");
 		}
+	}
+
+	/** A sound only this player hears. */
+	private static void hear(ServerPlayerEntity p, net.minecraft.sound.SoundEvent sound, SoundCategory cat, float vol, float pitch) {
+		p.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket(
+				net.minecraft.registry.Registries.SOUND_EVENT.getEntry(sound), cat, p.getX(), p.getY(), p.getZ(), vol, pitch, p.getRandom().nextLong()));
 	}
 
 	private static void removeListener(P ps) {
