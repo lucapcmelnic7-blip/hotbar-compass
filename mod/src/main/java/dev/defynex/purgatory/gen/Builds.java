@@ -365,6 +365,9 @@ public final class Builds {
 			double a = start + tries * Math.PI / 6 + (tries / 12) * 0.26;
 			double d = dist + (tries / 12) * 14;
 			int x = (int) Math.round(Exits.ARRIVE_X + 0.5 + Math.cos(a) * d), z = (int) Math.round(Exits.ARRIVE_Z + 0.5 + Math.sin(a) * d);
+			if (gen.sector == Sector.LAVA) { x = LavaTerrain.GATE_X; z = LavaTerrain.GATE_Z; }
+			// on the Ridge only a high spot can be seen from the arrival's shoulder
+			if (gen.sector == Sector.MOUNTAIN && gen.ground(x, z) < 186) continue;
 			double[] e = Exits.nearest(gen.seed, x, z);
 			if (e != null && Terrain.dist(x, z, e[0], e[1]) < radius + 40) continue;
 			int[] n = Notes.pos(gen.sector, gen.seed);
@@ -378,11 +381,11 @@ public final class Builds {
 			double fx = Exits.ARRIVE_X - x, fz = Exits.ARRIVE_Z - z;
 			BlockRotation rot = Math.abs(fx) > Math.abs(fz) ? (fx > 0 ? BlockRotation.CLOCKWISE_90 : BlockRotation.COUNTERCLOCKWISE_90)
 					: (fz > 0 ? BlockRotation.CLOCKWISE_180 : BlockRotation.NONE);
+			if (gen.sector == Sector.ASH) rot = rot.rotate(BlockRotation.CLOCKWISE_180); // the watcher's face is on its +z side
 			BlockPos pivot = new BlockPos(size.getX() / 2, 0, size.getZ() / 2);
 			BlockPos pos = new BlockPos(x - pivot.getX(), y, z - pivot.getZ());
 			StructurePlacementData pd = new StructurePlacementData().setRotation(rot).setPosition(pivot);
 			BlockBox box = t.get().calculateBoundingBox(pd, pos);
-			if (seat == Seat.LAVA && rockIn(gen.seed, box)) continue;
 			if (Terrain.dist(Exits.ARRIVE_X, Exits.ARRIVE_Z, box.getCenter().getX(), box.getCenter().getZ()) < radius + 8) continue;
 			if (gen.sector == Sector.FOREST) box = box.expand(16);
 			return new Site(id, pos, pivot, rot, BlockMirror.NONE, box, y, false, true);

@@ -141,8 +141,12 @@ public final class LavaTerrain implements Terrain {
 		return e != null && Terrain.dist(x + 0.5, z + 0.5, e[0], e[1]) < SHRINE + 3;
 	}
 
+	/** The great gate stands in open lava in sight of the landing: no rocks there. */
+	public static final int GATE_X = Exits.ARRIVE_X, GATE_Z = Exits.ARRIVE_Z - 54;
+
 	private static boolean platform(long seed, int x, int z) {
 		if (Terrain.dist(x + 0.5, z + 0.5, Exits.ARRIVE_X, Exits.ARRIVE_Z) < LANDING + 0.5) return true;
+		if (Math.abs(x - GATE_X) < 26 && Math.abs(z - GATE_Z) < 11) return true;
 		double[] e = Exits.near(seed, x, z);
 		return e != null && Terrain.dist(x + 0.5, z + 0.5, e[0], e[1]) < SHRINE;
 	}
