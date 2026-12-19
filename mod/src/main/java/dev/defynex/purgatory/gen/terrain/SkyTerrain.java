@@ -59,6 +59,16 @@ public final class SkyTerrain implements Terrain {
 		for (int ax = -1; ax <= 1; ax++) for (int az = -1; az <= 1; az++) tree(c, seed, x, z, cx + ax, cz + az);
 	}
 
+	@Override
+	public double[] showcase(long seed) {
+		for (int gx = 2; gx < 8; gx++) for (int gz = 2; gz < 8; gz++) {
+			if (Noise.hash(seed + 40, gx, gz) > 0.4) continue;
+			int ox = gx * 70 + 15 + (int) (Noise.hash(seed + 41, gx, gz) * 40), oz = gz * 70 + 15 + (int) (Noise.hash(seed + 42, gx, gz) * 40);
+			return new double[]{ox + 3.5, CLOUD + 3, oz + 16, 180, -35};
+		}
+		return null;
+	}
+
 	/** Great heaps of cloud rising out of the floor: landmarks, and something to walk around. */
 	private static void tower(Col c, long seed, int x, int z) {
 		int gx = Math.floorDiv(x, 30), gz = Math.floorDiv(z, 30);

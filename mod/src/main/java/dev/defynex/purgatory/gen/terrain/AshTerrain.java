@@ -58,6 +58,18 @@ public final class AshTerrain implements Terrain {
 		colonnade(c, seed, x, z);
 	}
 
+	@Override
+	public double[] showcase(long seed) {
+		for (int cx = 5; cx < 12; cx++) for (int cz = 5; cz < 12; cz++) {
+			if (Noise.hash(seed + 9, cx, cz) >= 0.5) continue;
+			int sx = cx * 37 + 6 + (int) (Noise.hash(seed + 10, cx, cz) * 25), sz = cz * 37 + 6 + (int) (Noise.hash(seed + 11, cx, cz) * 25);
+			Direction face = Direction.fromHorizontalQuarterTurns((int) (Noise.hash(seed + 12, cx, cz) * 4));
+			double camX = sx + 0.5 + face.getOffsetX() * 8, camZ = sz + 0.5 + face.getOffsetZ() * 8;
+			return new double[]{camX, ground(seed, sx, sz) + 6, camZ, face.getOpposite().getPositiveHorizontalDegrees(), 5};
+		}
+		return null;
+	}
+
 	// ------------------------------------------------------------------ statues
 
 	private static BlockState stair(Direction facing, boolean top) {

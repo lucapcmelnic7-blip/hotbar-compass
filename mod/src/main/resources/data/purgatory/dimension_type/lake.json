@@ -1,10 +1,10 @@
 {
-  "ambient_light": 0.0,
+  "ambient_light": 0.04,
   "attributes": {
     "minecraft:visual/fog_color": "#050507",
     "minecraft:visual/sky_color": "#030304",
     "minecraft:visual/fog_start_distance": 0.0,
-    "minecraft:visual/fog_end_distance": 22.0,
+    "minecraft:visual/fog_end_distance": 30.0,
     "minecraft:gameplay/bed_rule": {
       "can_set_spawn": "never",
       "can_sleep": "never",

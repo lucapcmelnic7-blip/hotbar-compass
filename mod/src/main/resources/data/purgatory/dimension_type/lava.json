@@ -1,5 +1,5 @@
 {
-  "ambient_light": 0.15,
+  "ambient_light": 0.28,
   "attributes": {
     "minecraft:visual/fog_color": "#2a0a04",
     "minecraft:visual/sky_color": "#120402",

@@ -119,14 +119,12 @@ def ash():
         for x in range(N):
             a[y, x] = ramp(n[y, x], [(0, '#6e6a66'), (0.4, '#86817b'), (0.7, '#98928b'), (1, '#aba49c')])
             r = rng.random()
-            if r < 0.06:
-                a[y, x] = hexc('#5a5653')            # cinder
+            if r < 0.05:
+                a[y, x] = a[y, x] * 0.86             # cinder
+            elif r < 0.09:
+                a[y, x] = a[y, x] * 1.06 + 3         # pale flake
             elif r < 0.10:
-                a[y, x] = a[y, x] * 1.08 + 4         # pale flake
-            elif r < 0.115:
-                a[y, x] = hexc('#3b3735')            # charcoal grain
-    a[11, 4] = hexc('#8f4a2c')                       # one dying ember
-    a[11, 5] = hexc('#6d4a3a')
+                a[y, x] = a[y, x] * 0.7              # charcoal grain
     save("ash", a)
 
 

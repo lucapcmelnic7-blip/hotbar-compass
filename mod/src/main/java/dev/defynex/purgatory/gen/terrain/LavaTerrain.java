@@ -129,6 +129,11 @@ public final class LavaTerrain implements Terrain {
 		return out;
 	}
 
+	public double[] showcase(long seed) {
+		int cx = 13, cz = 13;
+		return new double[]{cx0(seed, cx, cz) - 18, TOP + 8, cz0(seed, cx, cz) + 18, 225, 15};
+	}
+
 	// ------------------------------------------------------------------ fixed places
 
 	private static boolean platform(long seed, int x, int z) {

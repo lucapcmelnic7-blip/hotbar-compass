@@ -157,6 +157,15 @@ public final class ForestTerrain implements Terrain {
 		if (ox == -1 && oz == (big ? 1 : 0)) { c.set(top + 1, log(Direction.Axis.Y)); c.set(top + 2, TWIG); }
 	}
 
+	@Override
+	public double[] showcase(long seed) {
+		for (int cx = 30; cx < 60; cx++) for (int cz = 30; cz < 60; cz++) {
+			int[] t = tree(seed, cx * CELL, cz * CELL);
+			if (t != null && t[3] == 1 && !pond(seed, t[0], t[1])) return new double[]{t[0] + 1, ground(seed, t[0], t[1]) + 3, t[1] + 9, 180, -10};
+		}
+		return null;
+	}
+
 	/** Fallen trunks lying in the snow, with the broken stump they came from. */
 	private static boolean fallen(Col c, long seed, int x, int z, int g) {
 		int gx = Math.floorDiv(x, 19), gz = Math.floorDiv(z, 19);
@@ -204,8 +213,9 @@ public final class ForestTerrain implements Terrain {
 	 */
 	private void mound(Col c, long seed, int x, int z, double[] e, double de) {
 		int g = ground(seed, (int) e[0], (int) e[1]);
-		double lump = Noise.fbm2(seed + 90, x, z, 5, 2);
-		int h = (int) Math.round(Math.sqrt(Math.max(0, 1 - de / 12.5)) * 11 + (lump - 0.5) * 3);
+		double lump = Noise.fbm2(seed + 90, x, z, 4, 3), big = Noise.fbm2(seed + 95, x, z, 9, 2);
+		double edge = 12.5 * (0.75 + big * 0.5);
+		int h = (int) Math.round(Math.pow(Math.max(0, 1 - de / edge), 0.6) * (9 + big * 5) + (lump - 0.5) * 6);
 		int gx = ground(seed, x, z);
 		if (h > 0) {
 			for (int y = Math.min(g, gx) - 10; y <= g + h; y++) {

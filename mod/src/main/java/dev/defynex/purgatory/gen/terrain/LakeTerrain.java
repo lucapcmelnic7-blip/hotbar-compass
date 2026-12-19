@@ -60,6 +60,16 @@ public final class LakeTerrain implements Terrain {
 		return WATER + 3 + (int) (Noise.hash(seed + 24, cx, cz) * 7);
 	}
 
+	@Override
+	public double[] showcase(long seed) {
+		for (int gx = 2; gx < 8; gx++) for (int gz = 2; gz < 8; gz++) {
+			if (Noise.hash(seed + 80, gx, gz) > 0.4) continue;
+			int ox = gx * 90 + 20 + (int) (Noise.hash(seed + 81 + 1, gx, gz) * 50), oz = gz * 90 + 20 + (int) (Noise.hash(seed + 83, gx, gz) * 50);
+			return new double[]{ox + 3.5, WATER + 4, oz + 7, 180, 25};
+		}
+		return null;
+	}
+
 	/** Rotten rowing boats, half sunk, one end under water. */
 	private static boolean wreck(Col c, long seed, int x, int z) {
 		int gx = Math.floorDiv(x, 90), gz = Math.floorDiv(z, 90);

@@ -83,6 +83,15 @@ public final class MountainTerrain implements Terrain {
 		return new int[]{fx, fz, s};
 	}
 
+	@Override
+	public double[] showcase(long seed) {
+		for (int r = 0; r < 8; r++) for (int cx = 6 - r; cx <= 6 + r; cx++) for (int cz = 6 - r; cz <= 6 + r; cz++) {
+			int[] f = campfire(seed, cx * 40 + 20, cz * 40 + 20);
+			if (f != null) return new double[]{f[0] + 0.5, f[2] + 4, f[1] - 6.5, 0, 25};
+		}
+		return null;
+	}
+
 	/** Spires of old ice standing on the ridges. */
 	private static boolean iceSpire(Col c, long seed, int x, int z, int s) {
 		int gx = Math.floorDiv(x, 33), gz = Math.floorDiv(z, 33);

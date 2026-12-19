@@ -72,11 +72,26 @@ public class SectorTour implements FabricClientGameTest {
 		waitChunks(context, sp);
 		context.waitTicks(20);
 		context.takeScreenshot("pg_" + s.ordinal() + s.id + "_4wide");
+		// something worth a close look
+		double[] show = sp.getServer().computeOnServer(server -> s.terrain().showcase(Run.seed(server.getWorld(s.key))));
+		if (show != null) {
+			sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "execute in %s run tp @p %.1f %.1f %.1f %.0f %.0f",
+					s.key.getValue(), show[0], show[1], show[2], show[3], show[4]));
+			context.waitTicks(40);
+			waitChunks(context, sp);
+			context.waitTicks(25);
+			if (s == Sector.HOLLOW) context.runOnClient(mc -> dev.defynex.purgatory.client.Echo.ping(mc.player.getEntityPos(), 1.6f));
+			context.takeScreenshot("pg_" + s.ordinal() + s.id + "_6show");
+		}
 		// the Author's note
 		int[] n = sp.getServer().computeOnServer(server -> dev.defynex.purgatory.Notes.pos(s, Run.seed(server.getWorld(s.key))));
-		double ny = sp.getServer().computeOnServer(server -> (double) server.getWorld(s.key).getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING, n[0], n[1]));
+		double ny = sp.getServer().computeOnServer(server -> {
+			var w = server.getWorld(s.key);
+			for (int y = 255; y > 0; y--) if (w.getBlockState(new net.minecraft.util.math.BlockPos(n[0], y, n[1])).isOf(net.minecraft.block.Blocks.LECTERN)) return (double) y;
+			return 100.0;
+		});
 		sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "execute in %s run tp @p %.1f %.1f %.1f 180 30",
-				s.key.getValue(), n[0] + 0.5, Math.min(240, ny + 3), n[1] + 5.5));
+				s.key.getValue(), n[0] + 0.5, ny + 2.5, n[1] + 4.5));
 		context.waitTicks(40);
 		waitChunks(context, sp);
 		context.waitTicks(20);

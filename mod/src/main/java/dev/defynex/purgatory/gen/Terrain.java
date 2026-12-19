@@ -17,6 +17,9 @@ public interface Terrain {
 	int top(long seed, int x, int z);
 
 	/** Sea / fluid level the generator reports (only informational). */
+	/** For tests: a camera {x, y, z, yaw, pitch} looking at something this sector is proud of, or null. */
+	default double[] showcase(long seed) { return null; }
+
 	default int sea() { return 0; }
 
 	BlockState AIR = Blocks.AIR.getDefaultState();
