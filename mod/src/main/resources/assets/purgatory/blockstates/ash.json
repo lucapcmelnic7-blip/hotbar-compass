@@ -1,0 +1,21 @@
+{
+ "variants": {
+  "": [
+   {
+    "model": "purgatory:block/ash"
+   },
+   {
+    "model": "purgatory:block/ash",
+    "y": 90
+   },
+   {
+    "model": "purgatory:block/ash",
+    "y": 180
+   },
+   {
+    "model": "purgatory:block/ash",
+    "y": 270
+   }
+  ]
+ }
+}

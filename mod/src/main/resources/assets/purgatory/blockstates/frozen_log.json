@@ -1,0 +1,16 @@
+{
+ "variants": {
+  "axis=y": {
+   "model": "purgatory:block/frozen_log"
+  },
+  "axis=z": {
+   "model": "purgatory:block/frozen_log_horizontal",
+   "x": 90
+  },
+  "axis=x": {
+   "model": "purgatory:block/frozen_log_horizontal",
+   "x": 90,
+   "y": 90
+  }
+ }
+}

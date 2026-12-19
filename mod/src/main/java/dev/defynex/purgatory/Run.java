@@ -60,7 +60,7 @@ public final class Run {
 		double lx, ly, lz;
 		int heard;
 		/** Lava: the pillar under you and how long you've stood on it. */
-		long pillar = Long.MIN_VALUE;
+		long pillar = LavaTerrain.NONE;
 		int stood;
 		boolean fallingUp;
 		final Set<Sector> notes = new HashSet<>();
@@ -121,7 +121,7 @@ public final class Run {
 		P st = of(p);
 		st.gust = st.warn = 0;
 		if (s != Sector.HOLLOW) removeListener(st);
-		st.pillar = Long.MIN_VALUE;
+		st.pillar = LavaTerrain.NONE;
 		st.windIn = 200 + p.getRandom().nextInt(200);
 		title(p, Text.literal(s.numeral).formatted(Formatting.GRAY), Text.literal(s.title).formatted(Formatting.DARK_GRAY));
 		music(p, s.music);
@@ -456,26 +456,30 @@ public final class Run {
 		ServerWorld w = p.getEntityWorld();
 		BlockPos bp = p.getBlockPos();
 		if (w.getBlockState(bp).isOf(Blocks.NETHER_PORTAL) || w.getBlockState(bp.up()).isOf(Blocks.NETHER_PORTAL)) { throwOut(p, "The fire took you."); return; }
-		// standing on a pillar sinks it
+		// standing on a rock sinks it: the stepping stones quickly, the big islands slowly
 		BlockPos under = BlockPos.ofFloored(p.getX(), p.getY() - 0.2, p.getZ());
-		long key = Long.MIN_VALUE;
-		if (p.isOnGround() && LavaTerrain.pillar(seed, under.getX(), under.getZ()) > 0 && !w.getBlockState(under).isAir())
-			key = ((long) Math.floorDiv(under.getX(), LavaTerrain.PC) << 32) ^ (Math.floorDiv(under.getZ(), LavaTerrain.PC) & 0xffffffffL);
+		long key = LavaTerrain.NONE;
+		if (p.isOnGround() && !w.getBlockState(under).isAir()) key = LavaTerrain.rockAt(seed, under.getX(), under.getZ());
 		if (key != ps.pillar) { ps.pillar = key; ps.stood = 0; }
-		if (key != Long.MIN_VALUE) {
+		if (key != LavaTerrain.NONE) {
+			boolean island = ((key >> 8) & 0xff) == 0;
+			int start = island ? 70 : 40, every = island ? 10 : 6;
 			ps.stood++;
 			sunk.put(key, w.getTime());
-			if (ps.stood > 25 && ps.stood % 4 == 0) w.spawnParticles(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY(), p.getZ(), 3, 0.6, 0.1, 0.6, 0.01);
-			if (ps.stood == 26) w.playSound(null, under, SoundEvents.BLOCK_BASALT_BREAK, SoundCategory.BLOCKS, 1f, 0.5f);
-			if (ps.stood >= 40 && ps.stood % 7 == 0) {
-				for (int[] col : LavaTerrain.pillarColumns(seed, under.getX(), under.getZ())) {
-					int top = LavaTerrain.TOP + 6;
+			if (ps.stood > start - 15 && ps.stood % 4 == 0) w.spawnParticles(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY(), p.getZ(), 3, 0.8, 0.1, 0.8, 0.01);
+			if (ps.stood == start - 14) w.playSound(null, under, SoundEvents.BLOCK_BASALT_BREAK, SoundCategory.BLOCKS, 1.2f, 0.4f);
+			if (ps.stood >= start && ps.stood % every == 0) {
+				for (int[] col : LavaTerrain.rockColumns(seed, key)) {
+					int top = LavaTerrain.TOP + 16;
 					while (top > LavaTerrain.LAVA - 3 && w.getBlockState(new BlockPos(col[0], top, col[1])).isAir()) top--;
 					if (top <= LavaTerrain.LAVA - 2) continue;
-					w.setBlockState(new BlockPos(col[0], top, col[1]), Blocks.AIR.getDefaultState(), 2);
-					w.setBlockState(new BlockPos(col[0], top - 1, col[1]), Blocks.BASALT.getDefaultState(), 2);
+					BlockPos t = new BlockPos(col[0], top, col[1]);
+					BlockState was = w.getBlockState(t);
+					w.setBlockState(t, Blocks.AIR.getDefaultState(), 2);
+					if (!w.getBlockState(t.down()).isAir()) w.setBlockState(t.down(), was.isIn(net.minecraft.registry.tag.BlockTags.SLABS) ? Blocks2.SPREAD_ROCK.getDefaultState() : was, 2);
 				}
-				w.playSound(null, under, SoundEvents.BLOCK_LAVA_POP, SoundCategory.BLOCKS, 1f, 0.6f);
+				w.playSound(null, under, SoundEvents.BLOCK_LAVA_POP, SoundCategory.BLOCKS, 1.2f, 0.5f);
+				w.playSound(null, under, SoundEvents.BLOCK_GRINDSTONE_USE, SoundCategory.BLOCKS, 0.4f, 0.3f);
 			}
 		}
 		if (p.age % 40 == 0) restorePillars(w, seed);
@@ -489,7 +493,7 @@ public final class Run {
 		double d = Math.hypot(p.getX() - e[0], p.getZ() - e[1]);
 		if (d < 110 && p.age % 2 == 0) {
 			for (int i = 0; i < 4; i++) {
-				double y = LavaTerrain.TOP + 4 + p.getRandom().nextDouble() * (LavaTerrain.ROOF - LavaTerrain.TOP - 40);
+				double y = LavaTerrain.ALTAR_Y + 2 + p.getRandom().nextDouble() * (LavaTerrain.ROOF - LavaTerrain.ALTAR_Y - 40);
 				w.spawnParticles(ParticleTypes.END_ROD, true, true, e[0] + (p.getRandom().nextDouble() - 0.5) * 1.2, y,
 						e[1] + (p.getRandom().nextDouble() - 0.5) * 1.2, 1, 0, -0.08, 0, 0.02);
 			}
@@ -498,7 +502,7 @@ public final class Run {
 	}
 
 	private static void floatingWeapon(ServerWorld w, double[] e) {
-		double y = LavaTerrain.TOP + 5.2;
+		double y = LavaTerrain.ALTAR_Y + 2.2;
 		net.minecraft.util.math.Box box = new net.minecraft.util.math.Box(e[0] - 2, y - 3, e[1] - 2, e[0] + 2, y + 3, e[1] + 2);
 		var found = w.getEntitiesByType(EntityType.ITEM, box, it -> it.getCommandTags().contains("purgatory_weapon"));
 		boolean taken = !State.get().winner.isEmpty();
@@ -518,19 +522,17 @@ public final class Run {
 		long now = w.getTime();
 		sunk.entrySet().removeIf(en -> {
 			if (now - en.getValue() < 20 * 40) return false;
-			int cx = (int) (en.getKey() >> 32) * LavaTerrain.PC, cz = (int) (long) en.getKey() * LavaTerrain.PC;
-			for (int[] col : scan(seed, cx, cz)) {
-				int top = LavaTerrain.pillar(seed, col[0], col[1]);
-				for (int y = LavaTerrain.LAVA - 3; y < top; y++) w.setBlockState(new BlockPos(col[0], y, col[1]), Blocks.BLACKSTONE.getDefaultState(), 2);
-				w.setBlockState(new BlockPos(col[0], top, col[1]), Blocks.BASALT.getDefaultState(), 2);
+			for (int[] col : LavaTerrain.rockColumns(seed, en.getKey())) {
+				BlockState[] fresh = new BlockState[256];
+				Sector.LAVA.terrain().column(new dev.defynex.purgatory.gen.Terrain.Col(fresh), seed, col[0], col[1]);
+				for (int y = LavaTerrain.LAVA - 6; y <= LavaTerrain.TOP + 16; y++) {
+					BlockState want = fresh[y] == null ? Blocks.AIR.getDefaultState() : fresh[y];
+					BlockPos bp = new BlockPos(col[0], y, col[1]);
+					if (w.getBlockState(bp) != want) w.setBlockState(bp, want, 2);
+				}
 			}
 			return true;
 		});
-	}
-
-	private static java.util.List<int[]> scan(long seed, int cx, int cz) {
-		for (int i = 0; i < LavaTerrain.PC; i++) for (int j = 0; j < LavaTerrain.PC; j++) if (LavaTerrain.pillar(seed, cx + i, cz + j) > 0) return LavaTerrain.pillarColumns(seed, cx + i, cz + j);
-		return java.util.List.of();
 	}
 
 	// ------------------------------------------------------------------ the Author's notes

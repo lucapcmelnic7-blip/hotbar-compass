@@ -1,0 +1,21 @@
+{
+ "variants": {
+  "": [
+   {
+    "model": "purgatory:block/statue_stone"
+   },
+   {
+    "model": "purgatory:block/statue_stone",
+    "y": 90
+   },
+   {
+    "model": "purgatory:block/statue_stone",
+    "y": 180
+   },
+   {
+    "model": "purgatory:block/statue_stone",
+    "y": 270
+   }
+  ]
+ }
+}

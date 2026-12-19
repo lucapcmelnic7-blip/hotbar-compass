@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "purgatory:block/statue_head"
+  },
+  "facing=east": {
+   "model": "purgatory:block/statue_head",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "purgatory:block/statue_head",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "purgatory:block/statue_head",
+   "y": 270
+  }
+ }
+}

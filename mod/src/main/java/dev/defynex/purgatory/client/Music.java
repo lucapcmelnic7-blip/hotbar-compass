@@ -7,12 +7,12 @@ import net.minecraft.client.sound.SoundInstance;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.util.Identifier;
 
-/** Plays a sector's intro once, then its loop with no gap (the loop is cut to repeat seamlessly). */
+/** Plays a sector's song in full, on repeat, for as long as you're in that sector. */
 public final class Music {
 	private Music() {}
 
 	private static String track = "";
-	private static Track intro, loop;
+	private static Track loop;
 	private static int age = 0;
 
 	static final class Track extends AbstractSoundInstance {
@@ -32,27 +32,26 @@ public final class Music {
 		track = name;
 		if (name.isEmpty()) return;
 		age = 0;
-		intro = new Track(name + "_intro", false);
-		MinecraftClient.getInstance().getSoundManager().play(intro);
+		// the whole song, start to finish, then again from the top
+		loop = new Track(name, true);
+		MinecraftClient.getInstance().getSoundManager().play(loop);
 	}
 
 	private static void stop() {
 		var sm = MinecraftClient.getInstance().getSoundManager();
-		if (intro != null) sm.stop(intro);
 		if (loop != null) sm.stop(loop);
-		intro = null;
 		loop = null;
 		track = "";
 	}
 
 	public static void tick(MinecraftClient mc) {
 		if (track.isEmpty()) return;
-		mc.getMusicTracker().stop();
-		var sm = mc.getSoundManager();
+		mc.getMusicTracker().stop(); // vanilla music never plays over ours
 		age++;
-		if (intro != null && loop == null && age > 40 && !sm.isPlaying(intro)) {
-			loop = new Track(track + "_loop", true);
-			sm.play(loop);
+		// if the sound engine dropped it (e.g. after a reload), start it again
+		if (loop != null && age % 100 == 0 && !mc.getSoundManager().isPlaying(loop)) {
+			loop = new Track(track, true);
+			mc.getSoundManager().play(loop);
 		}
 	}
 }
