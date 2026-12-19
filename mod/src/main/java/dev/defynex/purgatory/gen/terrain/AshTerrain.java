@@ -61,7 +61,7 @@ public final class AshTerrain implements Terrain {
 	@Override
 	public double[] showcase(long seed) {
 		for (int cx = 5; cx < 12; cx++) for (int cz = 5; cz < 12; cz++) {
-			if (Noise.hash(seed + 9, cx, cz) >= 0.5) continue;
+			if (Noise.hash(seed + 9, cx, cz) >= 0.5 || Noise.hash(seed + 14, cx, cz) < 0.2) continue;
 			int sx = cx * 37 + 7 + (int) (Noise.hash(seed + 10, cx, cz) * 23), sz = cz * 37 + 7 + (int) (Noise.hash(seed + 11, cx, cz) * 23);
 			Direction face = Direction.fromHorizontalQuarterTurns((int) (Noise.hash(seed + 12, cx, cz) * 4));
 			double camX = sx + 0.5 + face.getOffsetX() * 13, camZ = sz + 0.5 + face.getOffsetZ() * 13;

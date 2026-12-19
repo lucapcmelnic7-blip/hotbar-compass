@@ -193,17 +193,16 @@ def cracks(seed, count, length):
 
 def statue_stone():
     n = fbm(41, 2, 4, 8)
-    cr = {(2, 3), (3, 3), (4, 4), (5, 4), (5, 5), (6, 6), (7, 6), (8, 7), (8, 8), (9, 9),
-          (12, 10), (12, 11), (13, 12), (13, 13)}
+    cr = {(3, 4), (4, 4), (5, 5), (5, 6), (6, 7), (11, 11), (12, 11)}
     rng = random.Random(41)
     a = img()
     for y in range(N):
         for x in range(N):
             c = ramp(n[y, x], [(0, '#7f7c77'), (0.45, '#96938d'), (0.8, '#a8a59f'), (1, '#b5b2ac')])
             if (x, y) in cr:
-                c = hexc('#55524e')
+                c = c * 0.72                          # a hairline crack, not a line drawing
             elif ((x - 1) % N, y) in cr or (x, (y - 1) % N) in cr:
-                c = c * 1.07                          # lit lip of the crack
+                c = c * 1.04
             if rng.random() < 0.05:
                 c = c * 0.9
             a[y, x] = c

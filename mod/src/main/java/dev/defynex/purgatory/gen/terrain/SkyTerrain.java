@@ -64,7 +64,8 @@ public final class SkyTerrain implements Terrain {
 		for (int gx = 2; gx < 8; gx++) for (int gz = 2; gz < 8; gz++) {
 			if (Noise.hash(seed + 40, gx, gz) > 0.4) continue;
 			int ox = gx * 70 + 15 + (int) (Noise.hash(seed + 41, gx, gz) * 40), oz = gz * 70 + 15 + (int) (Noise.hash(seed + 42, gx, gz) * 40);
-			return new double[]{ox + 3.5, CLOUD + 3, oz + 16, 180, -35};
+			int top = LAND - (int) (Noise.fbm2(seed + 5, ox + 3, oz + 2, 40, 2) * 10);
+			return new double[]{ox + 3.5, top - 24, oz + 14, 180, -55};
 		}
 		return null;
 	}
