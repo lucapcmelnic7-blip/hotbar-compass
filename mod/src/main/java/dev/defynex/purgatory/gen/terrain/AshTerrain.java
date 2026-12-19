@@ -20,9 +20,9 @@ import net.minecraft.util.math.Direction;
  * faces left blank. Broken colonnades poke out of the dunes. Exit: a lone door in a ruined gate, standing on its own.
  */
 public final class AshTerrain implements Terrain {
-	private static final BlockState ASH = Blocks2.ASH.getDefaultState(), TUFF = Blocks.TUFF.getDefaultState(),
+	private static final BlockState ASH = Blocks.LIGHT_GRAY_CONCRETE_POWDER.getDefaultState(), TUFF = Blocks.TUFF.getDefaultState(),
 			BEDROCK = Blocks.BEDROCK.getDefaultState(), STONE = Blocks.STONE.getDefaultState(),
-			STATUE = Blocks2.STATUE_STONE.getDefaultState(), BRICK = Blocks.TUFF_BRICKS.getDefaultState(),
+			STATUE = Blocks.CALCITE.getDefaultState(), BRICK = Blocks.TUFF_BRICKS.getDefaultState(),
 			P_TUFF = Blocks.POLISHED_TUFF.getDefaultState(), C_TUFF = Blocks.CHISELED_TUFF_BRICKS.getDefaultState(),
 			GRAVEL = Blocks.GRAVEL.getDefaultState();
 
@@ -46,7 +46,9 @@ public final class AshTerrain implements Terrain {
 		c.set(0, BEDROCK);
 		c.fill(1, g - 7, STONE);
 		c.fill(g - 6, g - 3, TUFF);
-		c.fill(g - 2, g, Noise.hash(seed + 8, x, z) < 0.04 ? GRAVEL : ASH);
+		double pt = Noise.fbm2(seed + 18, x, z, 11, 2);
+		c.fill(g - 2, g, pt > 0.74 ? GRAVEL : pt < 0.2 ? Blocks.GRAY_CONCRETE_POWDER.getDefaultState() : ASH);
+		if (pt > 0.82) c.set(g, Blocks.TUFF.getDefaultState()); // rock showing through
 		int frac = (int) Math.round((h - g) * 8);
 		if (frac > 0) c.set(g + 1, frac >= 8 ? ASH : layer(frac));
 
@@ -136,13 +138,13 @@ public final class AshTerrain implements Terrain {
 		for (int y = 0; y <= 15; y++) {
 			int m = figure(u, v, y, prayer, noHead, noArm);
 			if (m == 1) c.set(f + y, STATUE);
-			else if (m == 2) c.set(f + y, Blocks2.STATUE_HEAD.getDefaultState().with(HorizontalFacingBlock.FACING, face));
+			else if (m == 2) c.set(f + y, Blocks.POLISHED_DIORITE.getDefaultState()); // the face: smooth, unfinished
 			else if (m == 3) c.set(f + y, Blocks.TUFF_BRICK_SLAB.getDefaultState());
 		}
 		// the head that fell, lying in the ash in front
 		if (noHead && u == 2 && v == 4) {
 			int g = ground(seed, x, z);
-			c.set(g + 1, Blocks2.STATUE_HEAD.getDefaultState().with(HorizontalFacingBlock.FACING, face.rotateYClockwise()));
+			c.set(g + 1, Blocks.CALCITE.getDefaultState());
 		}
 	}
 

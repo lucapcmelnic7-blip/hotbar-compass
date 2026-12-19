@@ -1,8 +1,0 @@
-{
- "parent": "minecraft:block/orientable",
- "textures": {
-  "front": "purgatory:block/statue_face",
-  "side": "purgatory:block/statue_stone",
-  "top": "purgatory:block/statue_stone"
- }
-}

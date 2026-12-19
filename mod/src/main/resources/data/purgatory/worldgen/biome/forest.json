@@ -2,10 +2,36 @@
   "carvers": [],
   "downfall": 0.0,
   "effects": {
-    "water_color": "#3d57d6"
+    "water_color": "#3d57d6",
+    "grass_color": "#778272",
+    "foliage_color": "#878d76",
+    "dry_foliage_color": "#a0a69c"
   },
-  "features": [],
-  "has_precipitation": false,
+  "features": [
+    [],
+    [],
+    [
+      "minecraft:forest_rock"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "purgatory:pale_oaks",
+      "purgatory:wood_spruces",
+      "purgatory:fallen_spruces",
+      "minecraft:pale_moss_patch",
+      "minecraft:pale_garden_flowers",
+      "minecraft:flower_pale_garden"
+    ],
+    [
+      "minecraft:freeze_top_layer"
+    ]
+  ],
+  "has_precipitation": true,
   "spawn_costs": {},
   "spawners": {
     "ambient": [],
@@ -21,6 +47,8 @@
   "attributes": {
     "minecraft:visual/sky_color": "#2b3038",
     "minecraft:visual/fog_color": "#7f858c",
-    "minecraft:visual/water_fog_color": "#20304a"
+    "minecraft:visual/water_fog_color": "#20304a",
+    "minecraft:audio/background_music": {},
+    "minecraft:audio/music_volume": 0.0
   }
 }

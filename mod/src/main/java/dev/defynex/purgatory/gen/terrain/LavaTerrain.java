@@ -1,6 +1,5 @@
 package dev.defynex.purgatory.gen.terrain;
 
-import dev.defynex.purgatory.Blocks2;
 import dev.defynex.purgatory.gen.Exits;
 import dev.defynex.purgatory.gen.Noise;
 import dev.defynex.purgatory.gen.Terrain;
@@ -32,8 +31,8 @@ public final class LavaTerrain implements Terrain {
 	/** Shrine and arrival platform sizes. */
 	public static final double SHRINE = 13, LANDING = 6;
 
-	private static final BlockState ROCK = Blocks2.SPREAD_ROCK.getDefaultState(), VEIN = Blocks2.SPREAD_ROCK_VEINED.getDefaultState(),
-			BLACK = Blocks.BLACKSTONE.getDefaultState(), BASALT = Blocks.BASALT.getDefaultState().with(PillarBlock.AXIS, Direction.Axis.Y),
+	private static final BlockState ROCK = Blocks.BLACKSTONE.getDefaultState(), VEIN = Blocks.MAGMA_BLOCK.getDefaultState(),
+			BLACK = Blocks.NETHERRACK.getDefaultState(), BASALT = Blocks.BASALT.getDefaultState().with(PillarBlock.AXIS, Direction.Axis.Y),
 			SMOOTH = Blocks.SMOOTH_BASALT.getDefaultState(), MAGMA = Blocks.MAGMA_BLOCK.getDefaultState(),
 			LAVA_S = Blocks.LAVA.getDefaultState(), LAVA_FALL = Blocks.LAVA.getDefaultState().with(FluidBlock.LEVEL, 8),
 			BEDROCK = Blocks.BEDROCK.getDefaultState(),
@@ -179,13 +178,14 @@ public final class LavaTerrain implements Terrain {
 			if (y >= LAVA && y <= LAVA + 1 && h < 0.45) b = MAGMA;                // glowing where it meets the lava
 			else if (h < 0.025) b = VEIN;
 			else if (edge && (y + (int) (streak * 6)) % 7 < 4) b = BASALT;        // column faces on the cliffs
-			else if (streak < 0.33) b = BLACK;
+			else if (streak < 0.33) b = Blocks.POLISHED_BLACKSTONE.getDefaultState();
 			else b = ROCK;
 			c.set(y, b);
 		}
 		// the surface
 		double s = Noise.fbm2(seed + 32, x, z, 4, 2), h = Noise.hash(seed + 33, x, z);
-		c.set(top, s < 0.3 ? SMOOTH : s > 0.75 ? BLACK : h < 0.05 ? VEIN : ROCK);
+		// the surface: blackstone and basalt, netherrack patches (vanilla fire burns on them), soul soil hollows
+		c.set(top, s < 0.25 ? SMOOTH : s > 0.8 ? BLACK : s > 0.74 ? Blocks.SOUL_SOIL.getDefaultState() : h < 0.03 ? Blocks.GILDED_BLACKSTONE.getDefaultState() : h < 0.3 ? BASALT : ROCK);
 		if (kind == 0) {
 			// small spires and rubble on the islands
 			if (h > 0.985) c.fill(top + 1, top + 2 + (int) (Noise.hash(seed + 34, x, z) * 4), BASALT);
@@ -204,7 +204,7 @@ public final class LavaTerrain implements Terrain {
 	private void roof(Col c, long seed, int x, int z) {
 		int hang = (int) (Noise.fbm2(seed + 9, x, z, 22, 3) * 26);
 		c.fill(ROOF - hang, ROOF + 6, ROCK);
-		c.fill(ROOF + 7, ROOF + 10, BLACK);
+		c.fill(ROOF + 7, ROOF + 10, ROCK);
 		// stalactites: tapering spikes, the long ones reach far down
 		int gx = Math.floorDiv(x, 9), gz = Math.floorDiv(z, 9);
 		for (int ax = -1; ax <= 1; ax++) for (int az = -1; az <= 1; az++) {

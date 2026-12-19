@@ -22,7 +22,7 @@
    "model": "purgatory:block/ash_height14"
   },
   "layers=8": {
-   "model": "purgatory:block/ash"
+   "model": "minecraft:block/light_gray_concrete_powder"
   }
  }
 }

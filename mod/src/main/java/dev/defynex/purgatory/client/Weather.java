@@ -82,7 +82,7 @@ public final class Weather {
 				}
 			}
 			case "ash" -> {
-				int n = 6 + (int) (stormShown * 70);
+				int n = (int) (stormShown * 70); // the biome itself drifts ash all the time; this is the storm
 				double sp = 0.05 + stormShown * 1.2;
 				for (int i = 0; i < n; i++) {
 					double x = p.getX() - stormX * 10 + (R.nextDouble() - 0.5) * 34, z = p.getZ() - stormZ * 10 + (R.nextDouble() - 0.5) * 34;

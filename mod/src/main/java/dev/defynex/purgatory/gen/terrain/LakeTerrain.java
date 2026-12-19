@@ -61,39 +61,6 @@ public final class LakeTerrain implements Terrain {
 	}
 
 	@Override
-	public double[] showcase(long seed) {
-		for (int gx = 2; gx < 8; gx++) for (int gz = 2; gz < 8; gz++) {
-			if (Noise.hash(seed + 80, gx, gz) > 0.4) continue;
-			int ox = gx * 90 + 20 + (int) (Noise.hash(seed + 81 + 1, gx, gz) * 50), oz = gz * 90 + 20 + (int) (Noise.hash(seed + 83, gx, gz) * 50);
-			return new double[]{ox + 3.5, WATER + 4, oz + 7, 180, 25};
-		}
-		return null;
-	}
-
-	/** Rotten rowing boats, half sunk, one end under water. */
-	private static boolean wreck(Col c, long seed, int x, int z) {
-		int gx = Math.floorDiv(x, 90), gz = Math.floorDiv(z, 90);
-		if (Noise.hash(seed + 80, gx, gz) > 0.4) return false;
-		boolean alongX = Noise.hash(seed + 81, gx, gz) < 0.5;
-		int ox = gx * 90 + 20 + (int) (Noise.hash(seed + 82, gx, gz) * 50), oz = gz * 90 + 20 + (int) (Noise.hash(seed + 83, gx, gz) * 50);
-		int u = alongX ? x - ox : z - oz, v = alongX ? z - oz : x - ox;
-		if (u < 0 || u > 6 || Math.abs(v) > 1) return false;
-		int sink = u > 3 ? 1 : 0;                               // the stern is going under
-		int y = WATER - sink;
-		if (Noise.hash3(seed + 84, x, y, z) < 0.15) return true;   // a plank rotted through
-		Direction len = alongX ? Direction.EAST : Direction.SOUTH;
-		BlockState plank = Blocks.DARK_OAK_PLANKS.getDefaultState(), slab = Blocks.DARK_OAK_SLAB.getDefaultState();
-		if (u == 0 || u == 6) {
-			if (v == 0) c.set(y, Blocks.DARK_OAK_STAIRS.getDefaultState().with(net.minecraft.block.StairsBlock.FACING, u == 0 ? len.getOpposite() : len));
-			return true;
-		}
-		if (v == 0) { c.set(y - 1, plank); if (u == 3) c.set(y, slab); return true; } // keel, and a seat
-		c.set(y - 1, slab);
-		c.set(y, u == 1 || u == 5 ? Blocks.DARK_OAK_STAIRS.getDefaultState().with(net.minecraft.block.StairsBlock.FACING, u == 1 ? len.getOpposite() : len) : plank);
-		return true;
-	}
-
-	@Override
 	public int top(long seed, int x, int z) {
 		int p = pillar(seed, x, z), t = trunk(seed, x, z);
 		return Math.max(WATER, Math.max(p, t));
@@ -116,7 +83,7 @@ public final class LakeTerrain implements Terrain {
 		double n = Noise.hash(seed + 3, x, z);
 		double patch = Noise.fbm2(seed + 4, x, z, 18, 2);
 		c.fill(fl - 3, fl - 1, patch > 0.62 ? CLAY : MUD);
-		c.set(fl, patch > 0.7 ? SCULK : patch < 0.28 ? GRAVEL : n < 0.06 ? SOUL_SOIL : MUD);
+		c.set(fl, patch > 0.74 ? Blocks.SAND.getDefaultState() : patch < 0.28 ? GRAVEL : n < 0.06 ? SOUL_SOIL : MUD);
 		if (de < PULL) {
 			c.set(fl, MAGMA);
 			c.fill(fl + 1, WATER, PULL_DOWN);
@@ -137,7 +104,6 @@ public final class LakeTerrain implements Terrain {
 				}
 			}
 		}
-		if (de > FUNNEL + 10 && wreck(c, seed, x, z)) return;
 		// bones sticking out of the mud
 		if (n > 0.996) c.fill(fl + 1, fl + 1 + (int) (Noise.hash(seed + 5, x, z) * 3), BONE);
 		else if (n > 0.985) c.set(fl + 1, BONE);

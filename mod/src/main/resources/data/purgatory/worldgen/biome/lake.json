@@ -4,7 +4,26 @@
   "effects": {
     "water_color": "#0b0d12"
   },
-  "features": [],
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "minecraft:disk_sand",
+      "minecraft:disk_clay",
+      "minecraft:disk_gravel"
+    ],
+    [],
+    [],
+    [
+      "minecraft:seagrass_deep_cold",
+      "minecraft:kelp_cold"
+    ],
+    []
+  ],
   "has_precipitation": false,
   "spawn_costs": {},
   "spawners": {
@@ -21,6 +40,8 @@
   "attributes": {
     "minecraft:visual/sky_color": "#030304",
     "minecraft:visual/fog_color": "#050507",
-    "minecraft:visual/water_fog_color": "#020203"
+    "minecraft:visual/water_fog_color": "#020203",
+    "minecraft:audio/background_music": {},
+    "minecraft:audio/music_volume": 0.0
   }
 }

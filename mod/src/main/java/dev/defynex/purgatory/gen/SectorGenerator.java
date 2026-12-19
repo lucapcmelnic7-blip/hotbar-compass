@@ -91,9 +91,19 @@ public final class SectorGenerator extends ChunkGenerator {
 		if (x == notePos[0] && z == notePos[1]) c.set(base + 1, net.minecraft.block.Blocks.LECTERN.getDefaultState());
 	}
 
+	/** Structures ask this: the real height for each heightmap type (the ocean floor ignores water, and so on). */
 	@Override
 	public int getHeight(int x, int z, Heightmap.Type type, HeightLimitView world, NoiseConfig noise) {
-		return terrain.top(seed, x, z) + 1;
+		BlockState[] states = new BlockState[256];
+		Terrain.Col c = new Terrain.Col(states);
+		terrain.column(c, seed, x, z);
+		note(c, x, z);
+		var pred = type.getBlockPredicate();
+		for (int y = 255; y >= 0; y--) {
+			BlockState s = states[y] == null ? Terrain.AIR : states[y];
+			if (pred.test(s)) return y + 1;
+		}
+		return 0;
 	}
 
 	@Override

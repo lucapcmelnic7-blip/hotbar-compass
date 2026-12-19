@@ -1,12 +1,5 @@
 {
  "block.purgatory.rope": "Rope",
  "block.purgatory.cloud": "Cloud",
- "block.purgatory.ash": "Ash",
- "block.purgatory.ash_layer": "Ash",
- "block.purgatory.frozen_log": "Frozen Log",
- "block.purgatory.statue_stone": "Statue Stone",
- "block.purgatory.statue_head": "Faceless Head",
- "block.purgatory.spread_rock": "Spread Rock",
- "block.purgatory.spread_rock_veined": "Veined Spread Rock",
- "block.purgatory.frozen_wood": "Frozen Wood"
+ "block.purgatory.ash_layer": "Ash"
 }

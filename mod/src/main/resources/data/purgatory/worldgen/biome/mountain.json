@@ -4,8 +4,27 @@
   "effects": {
     "water_color": "#3d57d6"
   },
-  "features": [],
-  "has_precipitation": false,
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [
+      "purgatory:ridge_ice_spikes",
+      "minecraft:ice_patch"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+      "purgatory:ridge_spruces"
+    ],
+    [
+      "minecraft:freeze_top_layer"
+    ]
+  ],
+  "has_precipitation": true,
   "spawn_costs": {},
   "spawners": {
     "ambient": [],
@@ -21,6 +40,8 @@
   "attributes": {
     "minecraft:visual/sky_color": "#8fa0b3",
     "minecraft:visual/fog_color": "#b9c2cc",
-    "minecraft:visual/water_fog_color": "#20304a"
+    "minecraft:visual/water_fog_color": "#20304a",
+    "minecraft:audio/background_music": {},
+    "minecraft:audio/music_volume": 0.0
   }
 }

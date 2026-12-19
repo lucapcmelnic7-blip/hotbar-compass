@@ -476,7 +476,7 @@ public final class Run {
 					BlockPos t = new BlockPos(col[0], top, col[1]);
 					BlockState was = w.getBlockState(t);
 					w.setBlockState(t, Blocks.AIR.getDefaultState(), 2);
-					if (!w.getBlockState(t.down()).isAir()) w.setBlockState(t.down(), was.isIn(net.minecraft.registry.tag.BlockTags.SLABS) ? Blocks2.SPREAD_ROCK.getDefaultState() : was, 2);
+					if (!w.getBlockState(t.down()).isAir()) w.setBlockState(t.down(), was.isIn(net.minecraft.registry.tag.BlockTags.SLABS) ? Blocks.BLACKSTONE.getDefaultState() : was, 2);
 				}
 				w.playSound(null, under, SoundEvents.BLOCK_LAVA_POP, SoundCategory.BLOCKS, 1.2f, 0.5f);
 				w.playSound(null, under, SoundEvents.BLOCK_GRINDSTONE_USE, SoundCategory.BLOCKS, 0.4f, 0.3f);

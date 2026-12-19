@@ -92,20 +92,6 @@ public final class MountainTerrain implements Terrain {
 		return null;
 	}
 
-	/** Spires of old ice standing on the ridges. */
-	private static boolean iceSpire(Col c, long seed, int x, int z, int s) {
-		int gx = Math.floorDiv(x, 33), gz = Math.floorDiv(z, 33);
-		if (Noise.hash(seed + 60, gx, gz) > 0.2) return false;
-		double px = gx * 33 + 6 + Noise.hash(seed + 61, gx, gz) * 21, pz = gz * 33 + 6 + Noise.hash(seed + 62, gx, gz) * 21;
-		double r = 1.3 + Noise.hash(seed + 63, gx, gz) * 1.4, d = Terrain.dist(x + 0.5, z + 0.5, px, pz);
-		if (d > r) return false;
-		int ps = surface(seed, (int) px, (int) pz);
-		if (ps < 0) return false;
-		int h = (int) ((1 - d / r) * (6 + Noise.hash(seed + 64, gx, gz) * 12));
-		for (int y = s - 2; y <= ps + h; y++) c.set(y, Noise.hash3(seed + 65, x, y, z) < 0.3 ? Blocks.BLUE_ICE.getDefaultState() : PACKED);
-		return true;
-	}
-
 	/** Little stacks of stones that someone built on the crests, to say they were here. */
 	private static boolean cairn(Col c, long seed, int x, int z, int s) {
 		int gx = Math.floorDiv(x, 27), gz = Math.floorDiv(z, 27);
@@ -169,7 +155,6 @@ public final class MountainTerrain implements Terrain {
 			if (z == r[1] - 3 && x == r[0] + 1) c.fill(s + 1, s + 2, Blocks.COBBLESTONE_WALL.getDefaultState());
 			return;
 		}
-		if (iceSpire(c, seed, x, z, s)) return;
 		if (cairn(c, seed, x, z, s)) return;
 
 		// campfires: a ring of logs to sit on and a fire that keeps the cold away

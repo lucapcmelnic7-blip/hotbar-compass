@@ -1,7 +1,7 @@
 {
  "textures": {
-  "particle": "purgatory:block/ash",
-  "t": "purgatory:block/ash"
+  "particle": "minecraft:block/light_gray_concrete_powder",
+  "t": "minecraft:block/light_gray_concrete_powder"
  },
  "elements": [
   {

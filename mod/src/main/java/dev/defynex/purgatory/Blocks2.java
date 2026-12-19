@@ -82,29 +82,11 @@ public final class Blocks2 {
 		@Override protected boolean hasSidedTransparency(BlockState st) { return true; }
 	}
 
-	/** A statue's head: a blank face on the front. */
-	public static final class StatueHeadBlock extends net.minecraft.block.HorizontalFacingBlock {
-		public static final MapCodec<StatueHeadBlock> CODEC = createCodec(StatueHeadBlock::new);
-		public StatueHeadBlock(AbstractBlock.Settings s) {
-			super(s);
-			setDefaultState(getStateManager().getDefaultState().with(FACING, net.minecraft.util.math.Direction.NORTH));
-		}
-		@Override protected MapCodec<? extends net.minecraft.block.HorizontalFacingBlock> getCodec() { return CODEC; }
-		@Override protected void appendProperties(net.minecraft.state.StateManager.Builder<Block, BlockState> b) { b.add(FACING); }
-	}
-
 	private static AbstractBlock.Settings world(AbstractBlock.Settings s, BlockSoundGroup sound) {
 		return s.strength(-1, 3_600_000).sounds(sound).pistonBehavior(PistonBehavior.BLOCK);
 	}
 
-	public static final Block ASH = register("ash", s -> new Block(world(s, BlockSoundGroup.SAND)));
 	public static final Block ASH_LAYER = register("ash_layer", s -> new AshLayerBlock(world(s, BlockSoundGroup.SAND).replaceable().nonOpaque()));
-	public static final Block FROZEN_LOG = register("frozen_log", s -> new net.minecraft.block.PillarBlock(world(s, BlockSoundGroup.WOOD)));
-	public static final Block FROZEN_WOOD = register("frozen_wood", s -> new net.minecraft.block.PillarBlock(world(s, BlockSoundGroup.WOOD)));
-	public static final Block STATUE_STONE = register("statue_stone", s -> new Block(world(s, BlockSoundGroup.TUFF)));
-	public static final Block STATUE_HEAD = register("statue_head", s -> new StatueHeadBlock(world(s, BlockSoundGroup.TUFF)));
-	public static final Block SPREAD_ROCK = register("spread_rock", s -> new Block(world(s, BlockSoundGroup.BASALT)));
-	public static final Block SPREAD_ROCK_VEINED = register("spread_rock_veined", s -> new Block(world(s, BlockSoundGroup.BASALT).luminance(st -> 6)));
 
 	private static Block register(String name, java.util.function.Function<AbstractBlock.Settings, Block> make) {
 		Identifier id = Identifier.of(Purgatory.MOD_ID, name);
