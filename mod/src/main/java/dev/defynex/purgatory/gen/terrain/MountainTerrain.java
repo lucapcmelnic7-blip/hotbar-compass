@@ -10,6 +10,7 @@ import net.minecraft.block.CampfireBlock;
 import net.minecraft.block.SnowBlock;
 import net.minecraft.block.PillarBlock;
 import net.minecraft.util.math.Direction;
+import net.minecraft.state.property.Properties;
 
 /**
  * II. The Ridge: an endless range of snowy crests over a sea of cloud. Cliffs drop into nothing.
@@ -82,6 +83,34 @@ public final class MountainTerrain implements Terrain {
 		return new int[]{fx, fz, s};
 	}
 
+	/** Spires of old ice standing on the ridges. */
+	private static boolean iceSpire(Col c, long seed, int x, int z, int s) {
+		int gx = Math.floorDiv(x, 33), gz = Math.floorDiv(z, 33);
+		if (Noise.hash(seed + 60, gx, gz) > 0.2) return false;
+		double px = gx * 33 + 6 + Noise.hash(seed + 61, gx, gz) * 21, pz = gz * 33 + 6 + Noise.hash(seed + 62, gx, gz) * 21;
+		double r = 1.3 + Noise.hash(seed + 63, gx, gz) * 1.4, d = Terrain.dist(x + 0.5, z + 0.5, px, pz);
+		if (d > r) return false;
+		int ps = surface(seed, (int) px, (int) pz);
+		if (ps < 0) return false;
+		int h = (int) ((1 - d / r) * (6 + Noise.hash(seed + 64, gx, gz) * 12));
+		for (int y = s - 2; y <= ps + h; y++) c.set(y, Noise.hash3(seed + 65, x, y, z) < 0.3 ? Blocks.BLUE_ICE.getDefaultState() : PACKED);
+		return true;
+	}
+
+	/** Little stacks of stones that someone built on the crests, to say they were here. */
+	private static boolean cairn(Col c, long seed, int x, int z, int s) {
+		int gx = Math.floorDiv(x, 27), gz = Math.floorDiv(z, 27);
+		if (Noise.hash(seed + 70, gx, gz) > 0.3) return false;
+		int px = gx * 27 + 4 + (int) (Noise.hash(seed + 71, gx, gz) * 19), pz = gz * 27 + 4 + (int) (Noise.hash(seed + 72, gx, gz) * 19);
+		if (x != px || z != pz) return false;
+		int h = 1 + (int) (Noise.hash(seed + 73, gx, gz) * 3);
+		c.set(s, Blocks.COBBLESTONE.getDefaultState());
+		c.fill(s + 1, s + h, Blocks.COBBLESTONE_WALL.getDefaultState());
+		c.set(s + h + 1, Noise.hash(seed + 74, gx, gz) < 0.5 ? Blocks.STONE_BUTTON.getDefaultState().with(Properties.BLOCK_FACE, net.minecraft.block.enums.BlockFace.FLOOR)
+				: Blocks.SNOW.getDefaultState());
+		return true;
+	}
+
 	@Override
 	public void column(Col c, long seed, int x, int z) {
 		int s = surface(seed, x, z);
@@ -125,8 +154,14 @@ public final class MountainTerrain implements Terrain {
 			// the beam across the shaft, on two posts
 			if (z == r[1] && Math.abs(x - r[0]) <= 3) c.set(r[2], LOG);
 			if (z == r[1] && Math.abs(x - r[0]) == 3) c.fill(s + 1, r[2] - 1, FENCE);
+			// a lantern hanging from the beam, and the rope's spare length coiled on the rim
+			if (z == r[1] && x == r[0] + 2) c.set(r[2] - 1, Blocks.LANTERN.getDefaultState().with(net.minecraft.block.LanternBlock.HANGING, true));
+			if (z == r[1] + 3 && x == r[0] - 1) { c.set(s + 1, Blocks.BROWN_CARPET.getDefaultState()); }
+			if (z == r[1] - 3 && x == r[0] + 1) c.fill(s + 1, s + 2, Blocks.COBBLESTONE_WALL.getDefaultState());
 			return;
 		}
+		if (iceSpire(c, seed, x, z, s)) return;
+		if (cairn(c, seed, x, z, s)) return;
 
 		// campfires: a ring of logs to sit on and a fire that keeps the cold away
 		int[] f = campfire(seed, x, z);
@@ -139,7 +174,22 @@ public final class MountainTerrain implements Terrain {
 				if (ox == 0 && oz == 0) c.set(fs + 1, FIRE);
 				else if (oz == -2 && Math.abs(ox) <= 1) c.set(fs + 1, LOG);
 				else if (ox == 2 && Math.abs(oz) <= 1) c.set(fs + 1, LOG_Z);
-				else if (ox == -2 && oz == 2) c.set(fs + 1, PLANK);
+				else if (ox == -2 && oz == 2) { c.set(fs + 1, PLANK); c.set(fs + 2, Blocks.LANTERN.getDefaultState()); }
+			}
+			// a lean-to behind the fire: a plank wall, a sloped roof, a bedroll, a pack
+			if (oz >= 3 && oz <= 4 && Math.abs(ox) <= 2) {
+				for (int y = s + 1; y < fs + 1; y++) c.set(y, STONE);
+				c.set(fs, SNOW);
+				if (oz == 4) { c.fill(fs + 1, fs + 2, PLANK); c.set(fs + 3, Blocks.SPRUCE_SLAB.getDefaultState()); c.set(fs + 4, Blocks.SNOW.getDefaultState()); }
+				else {
+					c.set(fs + 1, AIR);
+					c.set(fs + 2, AIR);
+					c.set(fs + 3, Blocks.SPRUCE_STAIRS.getDefaultState().with(net.minecraft.block.StairsBlock.FACING, Direction.SOUTH));
+					c.set(fs + 4, Blocks.SNOW.getDefaultState());
+					if (ox == 0 || ox == 1) c.set(fs + 1, Blocks.LIGHT_GRAY_CARPET.getDefaultState());
+					if (ox == -2) c.set(fs + 1, Blocks.BARREL.getDefaultState());
+					if (ox == 2) c.fill(fs + 1, fs + 2, FENCE);
+				}
 			}
 		}
 	}

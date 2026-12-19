@@ -6,6 +6,8 @@ import dev.defynex.purgatory.gen.Noise;
 import dev.defynex.purgatory.gen.Terrain;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.StairsBlock;
+import net.minecraft.util.math.Direction;
 
 /**
  * VI. The Inverted Sky: you walk on a floor of cloud with the world hanging upside down above you:
@@ -35,6 +37,7 @@ public final class SkyTerrain implements Terrain {
 	@Override
 	public void column(Col c, long seed, int x, int z) {
 		int t = cloud(seed, x, z);
+		tower(c, seed, x, z);
 		if (t > 0) {
 			// puffy: a little higher in the middle of a cloud, a soft underside
 			int up = t >= 3 ? 1 + (int) (Noise.fbm2(seed + 3, x, z, 5, 2) * 2.2) - 1 : 0;
@@ -47,10 +50,72 @@ public final class SkyTerrain implements Terrain {
 		c.set(under, GRASS);
 		c.fill(under + 1, under + 3, DIRT);
 		c.fill(under + 4, Math.min(250, under + 12 + hang), rough > 0.65 ? ANDESITE : STONE);
-		if (Noise.hash(seed + 6, x, z) < 0.12) c.set(under - 1, Blocks.SHORT_GRASS.getDefaultState()); // can't hang, but looks like it does from below
+		double hh = Noise.hash(seed + 6, x, z);
+		if (hh < 0.16) c.set(under - 1, Blocks.HANGING_ROOTS.getDefaultState());       // roots dangling from the grass overhead
+		else if (hh > 0.996) c.set(under - 1, Blocks.SPORE_BLOSSOM.getDefaultState()); // and now and then a flower, shedding upward
+		if (house(c, seed, x, z)) return;
 		// trees growing down
 		int cx = Math.floorDiv(x, 9), cz = Math.floorDiv(z, 9);
 		for (int ax = -1; ax <= 1; ax++) for (int az = -1; az <= 1; az++) tree(c, seed, x, z, cx + ax, cz + az);
+	}
+
+	/** Great heaps of cloud rising out of the floor: landmarks, and something to walk around. */
+	private static void tower(Col c, long seed, int x, int z) {
+		int gx = Math.floorDiv(x, 30), gz = Math.floorDiv(z, 30);
+		if (Noise.hash(seed + 30, gx, gz) > 0.4) return;
+		double px = gx * 30 + 8 + Noise.hash(seed + 31, gx, gz) * 14, pz = gz * 30 + 8 + Noise.hash(seed + 32, gx, gz) * 14;
+		if (Terrain.dist(px, pz, Exits.ARRIVE_X, Exits.ARRIVE_Z) < 14) return;
+		double[] e = Exits.near(seed, (int) px, (int) pz);
+		if (e != null && Terrain.dist(px, pz, e[0], e[1]) < 16) return;
+		double r = 3 + Noise.hash(seed + 33, gx, gz) * 4, d = Terrain.dist(x + 0.5, z + 0.5, px, pz);
+		double lump = Noise.fbm2(seed + 34, x, z, 3, 2);
+		double edge = r * (0.75 + lump * 0.5);
+		if (d > edge) return;
+		int h = (int) (Math.sqrt(1 - d / edge) * (4 + Noise.hash(seed + 35, gx, gz) * 9));
+		c.fill(CLOUD - 2, CLOUD + h, Blocks2.CLOUD.getDefaultState());
+	}
+
+	/**
+	 * A cottage hanging upside down from the land: its floor stuck to the grass, its walls hanging, its roof pointing
+	 * at the clouds, the chimney lower still. A window, a door that opens onto nothing.
+	 */
+	private static boolean house(Col c, long seed, int x, int z) {
+		int gx = Math.floorDiv(x, 70), gz = Math.floorDiv(z, 70);
+		if (Noise.hash(seed + 40, gx, gz) > 0.4) return false;
+		int ox = gx * 70 + 15 + (int) (Noise.hash(seed + 41, gx, gz) * 40), oz = gz * 70 + 15 + (int) (Noise.hash(seed + 42, gx, gz) * 40);
+		int u = x - ox, v = z - oz;
+		if (u < -1 || u > 7 || v < -1 || v > 5) return false;
+		int top = LAND - (int) (Noise.fbm2(seed + 5, ox + 3, oz + 2, 40, 2) * 10); // where it's stuck to the land
+		int here = LAND - (int) (Noise.fbm2(seed + 5, x, z, 40, 2) * 10);
+		if (here > top) c.fill(top, here - 1, DIRT); // fill the gap so it's attached
+		c.set(top, Blocks.DIRT.getDefaultState());
+		boolean wall = u == 0 || u == 6 || v == 0 || v == 4, inside = u >= 0 && u <= 6 && v >= 0 && v <= 4;
+		boolean corner = (u == 0 || u == 6) && (v == 0 || v == 4);
+		if (inside) {
+			c.set(top - 1, Blocks.SPRUCE_PLANKS.getDefaultState());            // the floor (above your head)
+			for (int y = top - 5; y <= top - 2; y++) {
+				if (corner) c.set(y, Blocks.SPRUCE_LOG.getDefaultState());
+				else if (wall) {
+					boolean window = (y == top - 3 || y == top - 4) && ((v == 0 || v == 4) && (u == 2 || u == 4));
+					boolean door = (u == 0) && v == 2 && (y == top - 2 || y == top - 3);
+					c.set(y, window ? Blocks.GLASS.getDefaultState() : door ? AIR : y == top - 2 ? Blocks.STONE_BRICKS.getDefaultState() : Blocks.SPRUCE_PLANKS.getDefaultState());
+				} else {
+					if (y == top - 2 && u == 3 && v == 2) c.set(y, Blocks.LANTERN.getDefaultState()); // standing on the floor, upside down
+					else if (y == top - 2 && u == 5 && v == 1) c.set(y, Blocks.CRAFTING_TABLE.getDefaultState());
+					else if (y == top - 2 && u == 1 && v == 3) c.set(y, Blocks.BARREL.getDefaultState());
+				}
+			}
+		}
+		// the roof, upside down: layers narrowing toward a ridge that points at the clouds
+		for (int k = 0; k <= 3; k++) {
+			int lo = -1 + k, hi = 5 - k, y = top - 6 - k;
+			if (u < -1 || u > 7 || v < lo || v > hi) continue;
+			if (v == lo || v == hi) c.set(y, Blocks.SPRUCE_STAIRS.getDefaultState().with(StairsBlock.FACING, v == lo ? Direction.SOUTH : Direction.NORTH)
+					.with(StairsBlock.HALF, net.minecraft.block.enums.BlockHalf.TOP));
+			else c.set(y, Blocks.SPRUCE_PLANKS.getDefaultState());
+		}
+		if (u == 5 && v == 1) c.fill(top - 12, top - 6, Blocks.COBBLESTONE.getDefaultState()); // the chimney
+		return true;
 	}
 
 	private static void tree(Col c, long seed, int x, int z, int cx, int cz) {
