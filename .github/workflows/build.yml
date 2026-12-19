@@ -13,8 +13,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - run: chmod +x ./gradlew && ./gradlew compileJava -q
       - run: |
-          J=$(find ~/.gradle -name 'mcef-modern*.jar' | grep -v sources | head -1); echo "JAR $J"
-          javap -cp "$J" net.dimaskama.mcef.api.MCEFBrowser
+          MC=$(find ~/.gradle -path '*minecraft*' -name '*1.21.11*yarn*.jar' | grep -v sources | head -3); echo "MC $MC"
           CP="$(find ~/.gradle -name '*.jar' | tr '\n' ':')"
-          javap -cp "$CP" org.cef.browser.CefFrame 2>&1 | head -40
-          javap -cp "$CP" org.cef.browser.CefBrowser 2>&1 | grep -i "frame\|javascript\|key" | head
+          for c in net.minecraft.world.gen.chunk.ChunkGenerator net.minecraft.world.gen.chunk.FlatChunkGenerator net.minecraft.world.gen.chunk.DebugChunkGenerator net.minecraft.world.chunk.Chunk net.minecraft.world.gen.chunk.VerticalBlockSample net.minecraft.world.gen.noise.NoiseConfig net.minecraft.world.biome.source.FixedBiomeSource net.minecraft.client.render.DimensionEffects net.minecraft.world.dimension.DimensionType; do echo "=== $c"; javap -cp "$CP" $c 2>&1 | head -70; done
