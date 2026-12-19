@@ -21,7 +21,32 @@ public class SectorTour implements FabricClientGameTest {
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
 			sp.getServer().runCommand("gamerule doDaylightCycle false");
 			context.waitTicks(20);
+			entrance(context, sp);
 			for (Sector s : Sector.values()) tour(context, sp, s);
+		}
+	}
+
+	/** The skull cave in the overworld, built with the admin command, seen from four sides. */
+	private static void entrance(ClientGameTestContext context, TestSingleplayerContext sp) {
+		int y = sp.getServer().computeOnServer(server -> {
+			ServerWorld w = server.getOverworld();
+			w.getChunk(0, 0);
+			return w.getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, 0, 0);
+		});
+		sp.getServer().runCommand("gamemode spectator @p");
+		sp.getServer().runCommand("tp @p 0 " + y + " 0 180 0");
+		context.waitTicks(20);
+		sp.getServer().runCommand("execute as @p at @p run purgatory buildentrance");
+		context.waitTicks(40);
+		for (int k = 0; k < 4; k++) {
+			double a = k * Math.PI / 2;
+			double x = Math.sin(a) * -95, z = Math.cos(a) * 95;
+			float yaw = (float) Math.toDegrees(Math.atan2(x, -z));
+			sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @p %.1f %d %.1f %.0f 12", x, y + 45, z, yaw));
+			context.waitTicks(40);
+			waitChunks(context, sp);
+			context.waitTicks(20);
+			context.takeScreenshot("pg_entry_" + k);
 		}
 	}
 
