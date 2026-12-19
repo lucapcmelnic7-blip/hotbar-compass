@@ -83,6 +83,17 @@ public class SectorTour implements FabricClientGameTest {
 			if (s == Sector.HOLLOW) context.runOnClient(mc -> dev.defynex.purgatory.client.Echo.ping(mc.player.getEntityPos(), 1.6f));
 			context.takeScreenshot("pg_" + s.ordinal() + s.id + "_6show");
 		}
+		// the hand-made builds nearest the arrival
+		var cams = sp.getServer().computeOnServer(server -> dev.defynex.purgatory.gen.Builds.cameras(server.getWorld(s.key), 3));
+		for (int i = 0; i < cams.size(); i++) {
+			double[] cam = cams.get(i);
+			sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "execute in %s run tp @p %.1f %.1f %.1f %.0f %.0f",
+					s.key.getValue(), cam[0], cam[1], cam[2], cam[3], cam[4]));
+			context.waitTicks(40);
+			waitChunks(context, sp);
+			context.waitTicks(30);
+			context.takeScreenshot("pg_" + s.ordinal() + s.id + "_7build" + (char) ('a' + i));
+		}
 		// the Author's note
 		int[] n = sp.getServer().computeOnServer(server -> dev.defynex.purgatory.Notes.pos(s, Run.seed(server.getWorld(s.key))));
 		double ny = sp.getServer().computeOnServer(server -> {

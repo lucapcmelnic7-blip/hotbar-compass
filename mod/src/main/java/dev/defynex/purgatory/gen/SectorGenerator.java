@@ -116,6 +116,48 @@ public final class SectorGenerator extends ChunkGenerator {
 		return new VerticalBlockSample(0, states);
 	}
 
+	/** Vanilla's features first (trees, ice, dripstone...), then the hand-made builds. */
+	@Override
+	public void generateFeatures(net.minecraft.world.StructureWorldAccess world, Chunk chunk, StructureAccessor structures) {
+		super.generateFeatures(world, chunk, structures);
+		try {
+			Builds.place(world, chunk, this);
+		} catch (RuntimeException ex) {
+			dev.defynex.purgatory.Purgatory.LOGGER.error("Purgatory: builds failed in {}", chunk.getPos(), ex);
+		}
+	}
+
+	private BlockState[] sample(int x, int z) {
+		BlockState[] states = new BlockState[256];
+		terrain.column(new Terrain.Col(states), seed, x, z);
+		return states;
+	}
+
+	private static boolean solid(BlockState s) { return s != null && !s.isAir() && s.getFluidState().isEmpty(); }
+
+	/** The top of the ground here (water and lava don't count), or 0. */
+	int ground(int x, int z) {
+		BlockState[] s = sample(x, z);
+		for (int y = 255; y > 0; y--) if (solid(s[y]) && !s[y].isOf(net.minecraft.block.Blocks.SNOW) && !(s[y].getBlock() instanceof net.minecraft.block.PlantBlock)) return y + 1;
+		return 0;
+	}
+
+	/** The Hollow: the first open air above the cave floor, or -1 where the cave is too low here. */
+	int caveFloor(int x, int z) {
+		BlockState[] s = sample(x, z);
+		for (int y = dev.defynex.purgatory.gen.terrain.HollowTerrain.FLOOR; y < dev.defynex.purgatory.gen.terrain.HollowTerrain.CEIL - 20; y++) {
+			if (!solid(s[y]) && solid(s[y - 1])) {
+				int h = 0;
+				while (y + h < 255 && !solid(s[y + h])) h++;
+				return h >= 24 ? y : -1;
+			}
+		}
+		return -1;
+	}
+
+	/** The Inverted Sky: the bottom of the hanging land. */
+	int underside(int x, int z) { return dev.defynex.purgatory.gen.terrain.SkyTerrain.under(seed, x, z); }
+
 	@Override public void carve(ChunkRegion region, long s, NoiseConfig noise, BiomeAccess biomes, StructureAccessor structures, Chunk chunk) {}
 	@Override public void buildSurface(ChunkRegion region, StructureAccessor structures, NoiseConfig noise, Chunk chunk) {}
 	@Override public void populateEntities(ChunkRegion region) {}

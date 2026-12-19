@@ -21,6 +21,9 @@ public final class SkyTerrain implements Terrain {
 			LEAVES = Blocks.OAK_LEAVES.getDefaultState().with(net.minecraft.block.LeavesBlock.PERSISTENT, true),
 			ANDESITE = Blocks.ANDESITE.getDefaultState();
 
+	/** The underside of the land overhead (the grass you look up at). */
+	public static int under(long seed, int x, int z) { return LAND - (int) (Noise.fbm2(seed + 5, x, z, 40, 2) * 10); }
+
 	/** Cloud thickness here: 0 = a hole. */
 	public static int cloud(long seed, int x, int z) {
 		double[] e = Exits.near(seed, x, z);

@@ -29,7 +29,7 @@ public final class LavaTerrain implements Terrain {
 	public static final int BC = 22;
 	private static final double STEP = 4.6;
 	/** Shrine and arrival platform sizes. */
-	public static final double SHRINE = 13, LANDING = 6;
+	public static final double SHRINE = 31, LANDING = 6;
 
 	private static final BlockState ROCK = Blocks.BLACKSTONE.getDefaultState(), VEIN = Blocks.MAGMA_BLOCK.getDefaultState(),
 			BLACK = Blocks.NETHERRACK.getDefaultState(), BASALT = Blocks.BASALT.getDefaultState().with(PillarBlock.AXIS, Direction.Axis.Y),
@@ -134,6 +134,12 @@ public final class LavaTerrain implements Terrain {
 	}
 
 	// ------------------------------------------------------------------ fixed places
+
+	/** Inside the temple's platform round an exit. */
+	public static boolean inShrine(long seed, int x, int z) {
+		double[] e = Exits.near(seed, x, z);
+		return e != null && Terrain.dist(x + 0.5, z + 0.5, e[0], e[1]) < SHRINE + 3;
+	}
 
 	private static boolean platform(long seed, int x, int z) {
 		if (Terrain.dist(x + 0.5, z + 0.5, Exits.ARRIVE_X, Exits.ARRIVE_Z) < LANDING + 0.5) return true;
@@ -271,41 +277,36 @@ public final class LavaTerrain implements Terrain {
 		return Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS.getDefaultState().with(StairsBlock.FACING, d);
 	}
 
+	/**
+	 * The platform the temple stands on (the temple itself is a build placed over it): a broad shelf of
+	 * blackstone with a ragged rim, worn brick paving, a gilded ring, and a few broken pillars round the edge.
+	 */
 	private void shrine(Col c, long seed, int x, int z, double[] e, double de) {
-		double dx = x + 0.5 - e[0], dz = z + 0.5 - e[1];
+		double rim = SHRINE - 2.5 + Noise.fbm2(seed + 47, x, z, 7, 3) * 3.5;
+		if (de > rim) {
+			// the rim breaks up into lava-washed rubble
+			if (Noise.hash(seed + 48, x, z) < 0.35) c.fill(LAVA - 3, LAVA + (Noise.hash(seed + 49, x, z) < 0.4 ? 1 : 0), ROCK);
+			return;
+		}
 		int ex = (int) Math.floor(e[0]), ez = (int) Math.floor(e[1]);
-		c.fill(LAVA - 6, TOP - 1, ROCK);
-		// the floor: rings of brick, a gilded ring, cracks toward the rim
-		BlockState floor = de > 11.5 ? (Noise.hash(seed + 40, x, z) < 0.5 ? CRACKED : BRICKS)
-				: de > 9.6 && de < 10.6 ? GILDED : de > 6.4 && de < 7.2 ? POLISHED : Noise.hash(seed + 41, x, z) < 0.12 ? CRACKED : BRICKS;
-		c.set(TOP, floor);
+		c.fill(LAVA - 6, TOP, ROCK);
 		c.set(LAVA, MAGMA);
-		// three tiers
-		if (de < 8) c.set(TOP + 1, de > 7 ? stairTo(dx, dz) : POLISHED);
-		if (de < 5) c.set(TOP + 2, de > 4 ? stairTo(dx, dz) : BRICKS);
-		if (de < 2.6) c.set(TOP + 3, de > 1.8 ? stairTo(dx, dz) : CHISELED);
-		int ox = x - ex, oz = z - ez;
-		if (ox == 0 && oz == 0) {
-			c.set(ALTAR_Y, CHISELED);
-			c.set(ALTAR_Y + 3, Blocks.LIGHT.getDefaultState().with(Properties.LEVEL_15, 11));
-		}
-		if (Math.abs(ox) == 1 && Math.abs(oz) == 1)
-			c.set(TOP + 4, Blocks.BLACK_CANDLE.getDefaultState().with(CandleBlock.CANDLES, 1 + (int) (Noise.hash(seed + 42, x, z) * 3)).with(CandleBlock.LIT, true));
-		// six pillars in a ring, some broken off
-		for (int k = 0; k < 6; k++) {
-			double a = k * Math.PI / 3 + 0.26;
-			int px = ex + (int) Math.round(Math.cos(a) * 10), pz = ez + (int) Math.round(Math.sin(a) * 10);
+		if (de > rim - 1.5) { c.set(TOP, Noise.hash(seed + 46, x, z) < 0.5 ? SMOOTH : ROCK); return; }
+		double crack = Noise.hash(seed + 40, x, z);
+		BlockState floor = de > 26.5 && de < 27.6 ? GILDED : crack < 0.22 ? CRACKED : crack < 0.3 ? POLISHED : BRICKS;
+		c.set(TOP + 1, floor);
+		// the old ring of pillars outside the temple, most of them broken off
+		for (int k = 0; k < 8; k++) {
+			double a = k * Math.PI / 4 + 0.39;
+			int px = ex + (int) Math.round(Math.cos(a) * 24.5), pz = ez + (int) Math.round(Math.sin(a) * 24.5);
 			if (x != px || z != pz) continue;
-			boolean broken = Noise.hash(seed + 43, ex + k, ez) < 0.35;
-			int h = broken ? 3 + (int) (Noise.hash(seed + 44, ex + k, ez) * 4) : 10;
-			c.fill(TOP + 1, TOP + h, P_BASALT);
-			c.set(TOP + h + 1, broken ? Blocks.POLISHED_BLACKSTONE_SLAB.getDefaultState() : CHISELED);
-			if (!broken) c.set(TOP + h + 2, Blocks.SOUL_LANTERN.getDefaultState());
+			boolean broken = Noise.hash(seed + 43, ex + k, ez) < 0.6;
+			int h = broken ? 2 + (int) (Noise.hash(seed + 44, ex + k, ez) * 5) : 11;
+			c.fill(TOP + 2, TOP + 1 + h, P_BASALT);
+			c.set(TOP + 2 + h, broken ? Blocks.POLISHED_BLACKSTONE_SLAB.getDefaultState() : CHISELED);
+			if (!broken) c.set(TOP + 3 + h, Blocks.SOUL_LANTERN.getDefaultState());
 		}
-		// chains hanging down around the ray, from the roof toward the altar
-		if (Math.abs(Math.hypot(ox, oz) - 3.2) < 0.5 && (ox + oz) % 2 == 0) {
-			int roof = ROOF - (int) (Noise.fbm2(seed + 9, x, z, 22, 3) * 26) - 1;
-			c.fill(ALTAR_Y + 12 + (int) (Noise.hash(seed + 45, x, z) * 10), roof, CHAIN);
-		}
+		// the altar is set again by the temple build; it is kept here too so every check finds it
+		if (x == ex && z == ez) c.set(ALTAR_Y, CHISELED);
 	}
 }

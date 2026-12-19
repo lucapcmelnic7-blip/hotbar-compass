@@ -194,6 +194,32 @@ public class Purgatory implements ModInitializer {
 					c.getSource().sendFeedback(() -> Text.literal("The altar now holds: ").append(stack.getName()), true);
 					return 1;
 				}))
+				.then(CommandManager.literal("buildentrance").executes(c -> {
+					// the horned skull cave, built around where you stand, its face turned the way you look
+					ServerPlayerEntity p = c.getSource().getPlayerOrThrow();
+					var w = p.getEntityWorld();
+					if (!(w instanceof net.minecraft.server.world.ServerWorld sw) || Sector.of(sw.getRegistryKey()) != null) {
+						c.getSource().sendError(Text.literal("Stand in the overworld where the cave should be.")); return 0;
+					}
+					var t = sw.getStructureTemplateManager().getTemplate(net.minecraft.util.Identifier.of(MOD_ID, "entry/demons_maw"));
+					if (t.isEmpty()) { c.getSource().sendError(Text.literal("The entrance build is missing from the mod.")); return 0; }
+					var size = t.get().getSize();
+					var rot = switch (p.getHorizontalFacing()) {
+						case EAST -> net.minecraft.util.BlockRotation.CLOCKWISE_90;
+						case SOUTH -> net.minecraft.util.BlockRotation.CLOCKWISE_180;
+						case WEST -> net.minecraft.util.BlockRotation.COUNTERCLOCKWISE_90;
+						default -> net.minecraft.util.BlockRotation.NONE;
+					};
+					var pivot = new net.minecraft.util.math.BlockPos(size.getX() / 2, 0, size.getZ() / 2);
+					var at = p.getBlockPos().add(-pivot.getX(), -2, -pivot.getZ());
+					var data = new net.minecraft.structure.StructurePlacementData().setRotation(rot).setPosition(pivot).setIgnoreEntities(true)
+							.addProcessor(net.minecraft.structure.processor.BlockIgnoreStructureProcessor.IGNORE_STRUCTURE_BLOCKS);
+					t.get().place(sw, at, pivot, data, sw.getRandom(), 2);
+					var box = t.get().calculateBoundingBox(data, at);
+					c.getSource().sendFeedback(() -> Text.literal("The skull is built (" + box.getMinX() + " " + box.getMinY() + " " + box.getMinZ() + " to "
+							+ box.getMaxX() + " " + box.getMaxY() + " " + box.getMaxZ() + "). Now mark its mouth with /purgatory entrance pos1 and pos2."), true);
+					return 1;
+				}))
 				.then(CommandManager.literal("goto")
 						.then(CommandManager.argument("sector", StringArgumentType.word()).suggests((c, b) -> {
 							for (Sector s : Sector.values()) b.suggest(s.id);
