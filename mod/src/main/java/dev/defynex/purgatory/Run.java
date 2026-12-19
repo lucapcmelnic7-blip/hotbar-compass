@@ -143,7 +143,7 @@ public final class Run {
 		return switch (s) {
 			case LAKE -> new Vec3d(x + 0.5, LakeTerrain.WATER + 1.2, z + 0.5);
 			case MOUNTAIN -> new Vec3d(x + 0.5, MountainTerrain.surface(seed, x, z) + 1, z + 0.5);
-			case FOREST -> new Vec3d(x + 0.5, ForestTerrain.ground(seed, x, z) + 2, z + 0.5);
+			case FOREST -> new Vec3d(x + 0.5, ForestTerrain.ground(seed, x, z) + 1, z + 0.5);
 			case HOLLOW -> new Vec3d(x + 0.5, HollowTerrain.FLOOR + 2, z + 0.5);
 			case ASH -> new Vec3d(x + 0.5, AshTerrain.ground(seed, x, z) + 1, z + 0.5);
 			case SKY -> new Vec3d(x + 0.5, SkyTerrain.CLOUD + 1.2, z + 0.5);
