@@ -46,6 +46,11 @@ final class Smoke {
 					case ASH -> col.contains("dark_oak_door");
 					case LAVA -> col.contains("chiseled_polished_blackstone");
 				};
+				int[] n = Notes.pos(s, seed);
+				boolean note = false;
+				for (int y = 1; y < 256 && !note; y++) note = w.getBlockState(new BlockPos(n[0], y, n[1])).isOf(Blocks.LECTERN);
+				if (!note) { ok = false; Purgatory.LOGGER.error("SMOKE FAIL {}: no note lectern at {} {}", s.id, n[0], n[1]); }
+				else Purgatory.LOGGER.info("SMOKE OK {} note at {} {}", s.id, n[0], n[1]);
 				long ms = (System.nanoTime() - t0) / 1_000_000;
 				Purgatory.LOGGER.info("SMOKE {} {}: arrive {} below={} here={} | exit {} {} ({} away) {} | {} ms | column: {}",
 						standable && exitOk ? "OK" : "FAIL", s.id, at.toShortString(), name(below), name(here),
