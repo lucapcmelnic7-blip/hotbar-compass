@@ -52,7 +52,8 @@ public final class Blocks2 {
 		@Override
 		protected VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext ctx) {
 			if (ctx instanceof net.minecraft.block.EntityShapeContext ec && ec.getEntity() instanceof net.minecraft.entity.player.PlayerEntity p
-					&& Clouds.sinking(p)) return net.minecraft.util.shape.VoxelShapes.empty();
+					&& Clouds.sinking(p) && Math.abs(pos.getX() - dev.defynex.purgatory.gen.Exits.ARRIVE_X) > 7
+					&& Math.abs(pos.getZ() - dev.defynex.purgatory.gen.Exits.ARRIVE_Z) > 7) return net.minecraft.util.shape.VoxelShapes.empty();
 			return net.minecraft.util.shape.VoxelShapes.fullCube();
 		}
 	}

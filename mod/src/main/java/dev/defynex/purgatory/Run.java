@@ -233,6 +233,7 @@ public final class Run {
 			}
 			if (moving.contains(p.getUuid())) continue;
 			if (!st.held.containsKey(p.getUuid())) st.hold(p);
+			if (s == Sector.LAVA) altar(p, seed(p.getEntityWorld()));
 			if (p.isCreative() || p.isSpectator()) continue;
 			if (p.isInLava()) { throwOut(p, "The lava took you."); continue; }
 			ServerWorld w = p.getEntityWorld();
@@ -459,7 +460,7 @@ public final class Run {
 		BlockPos under = BlockPos.ofFloored(p.getX(), p.getY() - 0.2, p.getZ());
 		long key = Long.MIN_VALUE;
 		if (p.isOnGround() && LavaTerrain.pillar(seed, under.getX(), under.getZ()) > 0 && !w.getBlockState(under).isAir())
-			key = ((long) Math.floorDiv(under.getX(), 5) << 32) ^ (Math.floorDiv(under.getZ(), 5) & 0xffffffffL);
+			key = ((long) Math.floorDiv(under.getX(), LavaTerrain.PC) << 32) ^ (Math.floorDiv(under.getZ(), LavaTerrain.PC) & 0xffffffffL);
 		if (key != ps.pillar) { ps.pillar = key; ps.stood = 0; }
 		if (key != Long.MIN_VALUE) {
 			ps.stood++;
@@ -478,7 +479,11 @@ public final class Run {
 			}
 		}
 		if (p.age % 40 == 0) restorePillars(w, seed);
-		// the altar: a ray of light, and the weapon floating over it until someone takes it
+	}
+
+	/** The altar: a ray of light, and the weapon floating over it until someone takes it. */
+	private static void altar(ServerPlayerEntity p, long seed) {
+		ServerWorld w = p.getEntityWorld();
 		double[] e = Exits.near(seed, p.getX(), p.getZ());
 		if (e == null) return;
 		double d = Math.hypot(p.getX() - e[0], p.getZ() - e[1]);
@@ -513,7 +518,7 @@ public final class Run {
 		long now = w.getTime();
 		sunk.entrySet().removeIf(en -> {
 			if (now - en.getValue() < 20 * 40) return false;
-			int cx = (int) (en.getKey() >> 32) * 5, cz = (int) (long) en.getKey() * 5;
+			int cx = (int) (en.getKey() >> 32) * LavaTerrain.PC, cz = (int) (long) en.getKey() * LavaTerrain.PC;
 			for (int[] col : scan(seed, cx, cz)) {
 				int top = LavaTerrain.pillar(seed, col[0], col[1]);
 				for (int y = LavaTerrain.LAVA - 3; y < top; y++) w.setBlockState(new BlockPos(col[0], y, col[1]), Blocks.BLACKSTONE.getDefaultState(), 2);
@@ -524,7 +529,7 @@ public final class Run {
 	}
 
 	private static java.util.List<int[]> scan(long seed, int cx, int cz) {
-		for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) if (LavaTerrain.pillar(seed, cx + i, cz + j) > 0) return LavaTerrain.pillarColumns(seed, cx + i, cz + j);
+		for (int i = 0; i < LavaTerrain.PC; i++) for (int j = 0; j < LavaTerrain.PC; j++) if (LavaTerrain.pillar(seed, cx + i, cz + j) > 0) return LavaTerrain.pillarColumns(seed, cx + i, cz + j);
 		return java.util.List.of();
 	}
 

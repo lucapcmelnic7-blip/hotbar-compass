@@ -33,8 +33,9 @@ public class SectorTour implements FabricClientGameTest {
 		context.waitTicks(40);
 		context.takeScreenshot("pg_" + s.ordinal() + s.id + "_1arrive");
 		// a slow look to the side, to see the land
-		sp.getServer().runCommand("execute as @p at @s run tp @s ~ ~ ~ ~120 10");
-		context.waitTicks(30);
+		context.runOnClient(mc -> { mc.player.setYaw(mc.player.getYaw() + 120); mc.player.setPitch(s == Sector.SKY ? -55 : 10); });
+		if (s == Sector.HOLLOW) context.runOnClient(mc -> dev.defynex.purgatory.client.Echo.ping(mc.player.getEntityPos(), 1.6f));
+		context.waitTicks(s == Sector.HOLLOW ? 8 : 30);
 		waitChunks(context, sp);
 		context.waitTicks(20);
 		context.takeScreenshot("pg_" + s.ordinal() + s.id + "_2around");
@@ -71,6 +72,17 @@ public class SectorTour implements FabricClientGameTest {
 		waitChunks(context, sp);
 		context.waitTicks(20);
 		context.takeScreenshot("pg_" + s.ordinal() + s.id + "_4wide");
+		// the Author's note
+		int[] n = sp.getServer().computeOnServer(server -> dev.defynex.purgatory.Notes.pos(s, Run.seed(server.getWorld(s.key))));
+		double ny = sp.getServer().computeOnServer(server -> (double) server.getWorld(s.key).getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING, n[0], n[1]));
+		sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "execute in %s run tp @p %.1f %.1f %.1f 180 30",
+				s.key.getValue(), n[0] + 0.5, Math.min(240, ny + 3), n[1] + 5.5));
+		context.waitTicks(40);
+		waitChunks(context, sp);
+		context.waitTicks(20);
+		if (s == Sector.HOLLOW) context.runOnClient(mc -> dev.defynex.purgatory.client.Echo.ping(new net.minecraft.util.math.Vec3d(n[0] + 0.5, ny - 1, n[1] + 3.5), 1.4f));
+		context.waitTicks(s == Sector.HOLLOW ? 8 : 1);
+		context.takeScreenshot("pg_" + s.ordinal() + s.id + "_5note");
 		sp.getServer().runCommand("execute as @p run purgatory exit");
 		context.waitTicks(40);
 	}

@@ -81,7 +81,7 @@ public final class SectorGenerator extends ChunkGenerator {
 			case FOREST -> { base = dev.defynex.purgatory.gen.terrain.ForestTerrain.ground(seed, notePos[0], notePos[1]); stone = net.minecraft.block.Blocks.MOSSY_COBBLESTONE.getDefaultState(); }
 			case HOLLOW -> { base = dev.defynex.purgatory.gen.terrain.HollowTerrain.FLOOR + 1; stone = net.minecraft.block.Blocks.DEEPSLATE_TILES.getDefaultState(); }
 			case ASH -> { base = dev.defynex.purgatory.gen.terrain.AshTerrain.ground(seed, notePos[0], notePos[1]); stone = net.minecraft.block.Blocks.TUFF_BRICKS.getDefaultState(); }
-			case SKY -> { base = dev.defynex.purgatory.gen.terrain.SkyTerrain.CLOUD; stone = dev.defynex.purgatory.Blocks2.CLOUD.getDefaultState(); }
+			case SKY -> { base = dev.defynex.purgatory.gen.terrain.SkyTerrain.CLOUD; stone = net.minecraft.block.Blocks.CALCITE.getDefaultState(); }
 			default -> { base = dev.defynex.purgatory.gen.terrain.LavaTerrain.TOP; stone = net.minecraft.block.Blocks.POLISHED_BLACKSTONE.getDefaultState(); }
 		}
 		boolean deep = sector == Sector.LAKE || sector == Sector.MOUNTAIN || sector == Sector.LAVA;

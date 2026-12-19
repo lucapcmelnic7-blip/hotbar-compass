@@ -51,9 +51,11 @@ public final class Weather {
 		switch (s) {
 			case "lake" -> {
 				// souls drifting low over the black water
-				for (int i = 0; i < 2; i++) {
-					double x = p.getX() + (R.nextDouble() - 0.5) * 48, z = p.getZ() + (R.nextDouble() - 0.5) * 48;
-					w.addParticleClient(ParticleTypes.SOUL, x, 63.2 + R.nextDouble() * 2.5, z, 0, 0.004, 0);
+				// souls: small pale-blue lights drifting low over the water, the only thing you can see
+				for (int i = 0; i < 3; i++) {
+					double x = p.getX() + (R.nextDouble() - 0.5) * 40, z = p.getZ() + (R.nextDouble() - 0.5) * 40;
+					w.addParticleClient(i == 0 ? ParticleTypes.SOUL : ParticleTypes.SOUL_FIRE_FLAME, x, 63.3 + R.nextDouble() * 2.5, z,
+							(R.nextDouble() - 0.5) * 0.01, 0.006, (R.nextDouble() - 0.5) * 0.01);
 				}
 			}
 			case "mountain" -> {
