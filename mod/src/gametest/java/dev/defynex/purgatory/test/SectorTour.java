@@ -1,0 +1,81 @@
+package dev.defynex.purgatory.test;
+
+import dev.defynex.purgatory.Run;
+import dev.defynex.purgatory.Sector;
+import dev.defynex.purgatory.gen.Exits;
+import dev.defynex.purgatory.gen.terrain.AshTerrain;
+import dev.defynex.purgatory.gen.terrain.ForestTerrain;
+import dev.defynex.purgatory.gen.terrain.HollowTerrain;
+import dev.defynex.purgatory.gen.terrain.LavaTerrain;
+import dev.defynex.purgatory.gen.terrain.MountainTerrain;
+import dev.defynex.purgatory.gen.terrain.SkyTerrain;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.server.world.ServerWorld;
+
+/** Walks through every sector and photographs the arrival, a look around, and the exit. */
+public class SectorTour implements FabricClientGameTest {
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
+			sp.getServer().runCommand("gamerule doDaylightCycle false");
+			context.waitTicks(20);
+			for (Sector s : Sector.values()) tour(context, sp, s);
+		}
+	}
+
+	private static void tour(ClientGameTestContext context, TestSingleplayerContext sp, Sector s) {
+		sp.getServer().runCommand("gamemode survival @p");
+		sp.getServer().runCommand("execute as @p run purgatory goto " + s.id);
+		context.waitTicks(100);
+		waitChunks(context, sp);
+		context.waitTicks(40);
+		context.takeScreenshot("pg_" + s.ordinal() + s.id + "_1arrive");
+		// a slow look to the side, to see the land
+		sp.getServer().runCommand("execute as @p at @s run tp @s ~ ~ ~ ~120 10");
+		context.waitTicks(30);
+		waitChunks(context, sp);
+		context.waitTicks(20);
+		context.takeScreenshot("pg_" + s.ordinal() + s.id + "_2around");
+		// the nearest exit, seen from a few blocks away
+		double[] v = sp.getServer().computeOnServer(server -> {
+			ServerWorld w = server.getWorld(s.key);
+			long seed = Run.seed(w);
+			double[] e = Exits.nearest(seed, Exits.ARRIVE_X, Exits.ARRIVE_Z);
+			int ex = (int) Math.floor(e[0]), ez = (int) Math.floor(e[1]);
+			double back = 14, y;
+			double pitch = 25;
+			switch (s) {
+				case LAKE -> y = 72;
+				case MOUNTAIN -> { y = MountainTerrain.rope(seed, e)[2] + 9; pitch = 40; }
+				case FOREST -> y = ForestTerrain.ground(seed, ex, ez) + 8;
+				case HOLLOW -> { y = HollowTerrain.FLOOR + 7; back = 7; pitch = 45; }
+				case ASH -> { y = AshTerrain.ground(seed, ex, ez) + 4; back = 9; pitch = 10; }
+				case SKY -> y = SkyTerrain.CLOUD + 7;
+				default -> y = LavaTerrain.TOP + 7;
+			}
+			return new double[]{e[0], y, e[1] + back, pitch};
+		});
+		sp.getServer().runCommand("gamemode spectator @p");
+		sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "execute in %s run tp @p %.1f %.1f %.1f 180 %.0f",
+				s.key.getValue(), v[0], v[1], v[2], v[3]));
+		context.waitTicks(40);
+		waitChunks(context, sp);
+		context.waitTicks(30);
+		context.takeScreenshot("pg_" + s.ordinal() + s.id + "_3exit");
+		// the wide view from above
+		sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "execute in %s run tp @p %.1f %.1f %.1f 135 35",
+				s.key.getValue(), v[0] - 30, Math.min(250, v[1] + 30), v[2] + 30));
+		context.waitTicks(40);
+		waitChunks(context, sp);
+		context.waitTicks(20);
+		context.takeScreenshot("pg_" + s.ordinal() + s.id + "_4wide");
+		sp.getServer().runCommand("execute as @p run purgatory exit");
+		context.waitTicks(40);
+	}
+
+	private static void waitChunks(ClientGameTestContext context, TestSingleplayerContext sp) {
+		try { sp.getClientWorld().waitForChunksRender(); } catch (Throwable t) { context.waitTicks(60); }
+	}
+}

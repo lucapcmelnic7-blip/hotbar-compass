@@ -1,0 +1,11 @@
+{
+  "type": "purgatory:lake",
+  "generator": {
+    "type": "purgatory:sector",
+    "sector": "lake",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "purgatory:lake"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+	"schemaVersion": 1,
+	"id": "purgatory-test",
+	"version": "1.0.0",
+	"name": "Purgatory visual tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": ["dev.defynex.purgatory.test.SectorTour"]
+	}
+}

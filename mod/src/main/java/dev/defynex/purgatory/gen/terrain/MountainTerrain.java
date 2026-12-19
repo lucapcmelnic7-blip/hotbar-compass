@@ -1,0 +1,146 @@
+package dev.defynex.purgatory.gen.terrain;
+
+import dev.defynex.purgatory.Blocks2;
+import dev.defynex.purgatory.gen.Exits;
+import dev.defynex.purgatory.gen.Noise;
+import dev.defynex.purgatory.gen.Terrain;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.CampfireBlock;
+import net.minecraft.block.SnowBlock;
+import net.minecraft.block.PillarBlock;
+import net.minecraft.util.math.Direction;
+
+/**
+ * II. The Ridge: an endless range of snowy crests over a sea of cloud. Cliffs drop into nothing.
+ * Campfires burn here and there in the snow. Exit: a rope hanging down a shaft in a lone peak.
+ */
+public final class MountainTerrain implements Terrain {
+	/** Below this you have fallen. */
+	public static final int DEATH_Y = 40;
+	/** Ground lower than this is open air (the abyss). */
+	static final int EDGE = 162;
+	/** The exit shaft: radius, and how deep the rope hangs. */
+	public static final double SHAFT = 2.6;
+	public static final int ROPE_LEN = 46;
+
+	private static final BlockState STONE = Blocks.STONE.getDefaultState(), ANDESITE = Blocks.ANDESITE.getDefaultState(),
+			TUFF = Blocks.TUFF.getDefaultState(), CALCITE = Blocks.CALCITE.getDefaultState(), SNOW = Blocks.SNOW_BLOCK.getDefaultState(),
+			POWDER = Blocks.POWDER_SNOW.getDefaultState(), PACKED = Blocks.PACKED_ICE.getDefaultState(),
+			GRAVEL = Blocks.GRAVEL.getDefaultState(), DEEP = Blocks.DEEPSLATE.getDefaultState(),
+			LOG = Blocks.SPRUCE_LOG.getDefaultState().with(PillarBlock.AXIS, Direction.Axis.X),
+			LOG_Z = Blocks.SPRUCE_LOG.getDefaultState().with(PillarBlock.AXIS, Direction.Axis.Z),
+			FIRE = Blocks.CAMPFIRE.getDefaultState().with(CampfireBlock.LIT, true),
+			PLANK = Blocks.SPRUCE_PLANKS.getDefaultState(), FENCE = Blocks.SPRUCE_FENCE.getDefaultState();
+
+	static double raw(long seed, double x, double z) {
+		double wx = x + (Noise.fbm2(seed + 7, x, z, 180, 2) - 0.5) * 120;
+		double wz = z + (Noise.fbm2(seed + 8, x, z, 180, 2) - 0.5) * 120;
+		double r = Noise.ridge2(seed + 40, wx, wz, 300, 5);
+		return 60 + r * 190;
+	}
+
+	/** Surface height, or -1 for the abyss. */
+	public static int surface(long seed, int x, int z) {
+		double h = raw(seed, x + 0.5, z + 0.5);
+		// the arrival: a broad flat-topped shoulder so nobody starts on a knife edge
+		double da = Terrain.dist(x + 0.5, z + 0.5, Exits.ARRIVE_X, Exits.ARRIVE_Z);
+		if (da < 26) h = Math.max(h, 196 - Math.max(0, da - 14) * 1.4);
+		// a lone peak around each exit, with the rope shaft in its top
+		double[] e = Exits.near(seed, x, z);
+		if (e != null) {
+			double de = Terrain.dist(x + 0.5, z + 0.5, e[0], e[1]);
+			if (de < 30) h = Math.max(h, 205 - de * de * 0.06);
+		}
+		return h < EDGE ? -1 : (int) h;
+	}
+
+	@Override
+	public int top(long seed, int x, int z) {
+		int s = surface(seed, x, z);
+		return s < 0 ? 0 : s + 1;
+	}
+
+	/** Where the rope hangs (one block beside the shaft centre) and its top y: {x, z, topY}. */
+	public static int[] rope(long seed, double[] exit) {
+		int x = (int) Math.floor(exit[0]), z = (int) Math.floor(exit[1]);
+		return new int[]{x, z, surface(seed, x, z) + 3};
+	}
+
+	/** A campfire spot in this 40x40 cell, if any: {x, z}. */
+	public static int[] campfire(long seed, int x, int z) {
+		int cx = Math.floorDiv(x, 40), cz = Math.floorDiv(z, 40);
+		if (Noise.hash(seed + 51, cx, cz) > 0.38) return null;
+		int fx = cx * 40 + 6 + (int) (Noise.hash(seed + 52, cx, cz) * 28), fz = cz * 40 + 6 + (int) (Noise.hash(seed + 53, cx, cz) * 28);
+		int s = surface(seed, fx, fz);
+		if (s < 0) return null;
+		// only on flat-ish ground
+		for (int[] o : new int[][]{{2, 0}, {-2, 0}, {0, 2}, {0, -2}}) {
+			int t = surface(seed, fx + o[0], fz + o[1]);
+			if (t < 0 || Math.abs(t - s) > 1) return null;
+		}
+		return new int[]{fx, fz, s};
+	}
+
+	@Override
+	public void column(Col c, long seed, int x, int z) {
+		int s = surface(seed, x, z);
+		if (s < 0) return; // the abyss
+		double[] e = Exits.near(seed, x, z);
+		double de = e == null ? 1e9 : Terrain.dist(x + 0.5, z + 0.5, e[0], e[1]);
+
+		// rock down to a ragged underside, so cliffs look like they go down forever
+		int bottom = Math.max(DEATH_Y + 8, s - 90 - (int) (Noise.fbm2(seed + 9, x, z, 30, 2) * 50));
+		for (int y = bottom; y <= s; y++) {
+			double band = Noise.fbm2(seed + 10, x * 0.2 + y * 1.7, z * 0.2, 9, 1);
+			BlockState b = band < 0.3 ? ANDESITE : band < 0.38 ? TUFF : band > 0.78 ? CALCITE : y < s - 40 ? DEEP : STONE;
+			c.set(y, b);
+		}
+		// snow on top, ice on the flats, powder drifts in hollows, gravel on steep bits
+		int dx = Math.abs(surface(seed, x + 1, z) - surface(seed, x - 1, z)), dz = Math.abs(surface(seed, x, z + 1) - surface(seed, x, z - 1));
+		boolean steep = dx > 4 || dz > 4;
+		double ice = Noise.fbm2(seed + 11, x, z, 22, 2);
+		if (steep) {
+			if (Noise.hash(seed + 12, x, z) < 0.3) c.set(s, GRAVEL);
+		} else if (ice > 0.72) {
+			c.set(s, PACKED);
+		} else {
+			c.set(s, SNOW);
+			c.set(s - 1, SNOW);
+			int layers = 1 + (int) (Noise.fbm2(seed + 13, x, z, 7, 2) * 5);
+			if (ice < 0.22 && dx + dz <= 1) c.set(s, POWDER); // a soft drift you sink into
+			else if (layers > 1) c.set(s + 1, Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, Math.min(4, layers - 1)));
+		}
+
+		// the exit shaft: a round hole straight down through the peak, with a beam and a rope over it
+		if (de < SHAFT + 3) {
+			int[] r = rope(seed, e);
+			if (de < SHAFT) {
+				for (int y = s - ROPE_LEN - 6; y <= s + 2; y++) c.set(y, AIR);
+				c.fill(s - ROPE_LEN - 9, s - ROPE_LEN - 7, GRAVEL);
+			} else {
+				c.fill(s - ROPE_LEN - 9, s, STONE); // a solid rim so the shaft has walls
+			}
+			if (x == r[0] && z == r[1]) c.fill(r[2] - ROPE_LEN, r[2] - 1, Blocks2.ROPE.getDefaultState());
+			// the beam across the shaft, on two posts
+			if (z == r[1] && Math.abs(x - r[0]) <= 3) c.set(r[2], LOG);
+			if (z == r[1] && Math.abs(x - r[0]) == 3) c.fill(s + 1, r[2] - 1, FENCE);
+			return;
+		}
+
+		// campfires: a ring of logs to sit on and a fire that keeps the cold away
+		int[] f = campfire(seed, x, z);
+		if (f != null) {
+			int fx = f[0], fz = f[1], fs = f[2];
+			int ox = x - fx, oz = z - fz;
+			if (Math.abs(ox) <= 3 && Math.abs(oz) <= 3) {
+				c.set(fs + 1, AIR);
+				c.set(fs, Math.abs(ox) <= 1 && Math.abs(oz) <= 1 ? GRAVEL : SNOW);
+				if (ox == 0 && oz == 0) c.set(fs + 1, FIRE);
+				else if (oz == -2 && Math.abs(ox) <= 1) c.set(fs + 1, LOG);
+				else if (ox == 2 && Math.abs(oz) <= 1) c.set(fs + 1, LOG_Z);
+				else if (ox == -2 && oz == 2) c.set(fs + 1, PLANK);
+			}
+		}
+	}
+}

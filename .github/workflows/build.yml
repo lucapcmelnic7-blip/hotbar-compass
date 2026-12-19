@@ -32,6 +32,17 @@ jobs:
           timeout 900 ./gradlew runSmoke --no-configuration-cache 2>&1 | tee smoke.log || true
           echo "---- SMOKE RESULTS ----"
           grep -E "SMOKE|ERROR|Exception|Caused by|Failed to" smoke.log | head -80 || true
+      - name: screenshot tour
+        if: github.event_name != 'pull_request'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-utils libgl1-mesa-dri > /dev/null
+          mkdir -p build/run/clientGameTest && printf "onboardAccessibility:false\ntutorialStep:none\nskipMultiplayerWarning:true\nrenderDistance:10\n" > build/run/clientGameTest/options.txt
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 2400 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest --no-configuration-cache > gametest.log 2>&1 || true
+          grep -hE "SMOKE|Exception|Caused by|FAIL|passed|failed|ERROR" gametest.log | head -60 || true
+          tail -20 gametest.log || true
+          mkdir -p /tmp/shots
+          find . -name 'pg_*.png' -exec cp {} /tmp/shots/ \; 2>/dev/null || true
+          cp gametest.log smoke.log /tmp/shots/ 2>/dev/null || true
       - name: publish jar to the builds branch
         if: github.event_name != 'pull_request'
         run: |
@@ -43,6 +54,7 @@ jobs:
           git checkout --orphan purgatory-builds
           git rm -rfq .
           cp /tmp/out/*.jar .
-          git add *.jar
+          mkdir -p shots && cp /tmp/shots/* shots/ 2>/dev/null || true
+          git add *.jar shots
           git commit -qm "Build ${GITHUB_SHA::7}"
           git push -f origin purgatory-builds

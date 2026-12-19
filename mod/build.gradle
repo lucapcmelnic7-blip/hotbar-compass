@@ -40,6 +40,16 @@ java {
 	targetCompatibility = JavaVersion.VERSION_21
 }
 
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "purgatory-test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
+
 loom {
 	runs {
 		smoke {

@@ -1,11 +1,10 @@
 package dev.defynex.purgatory;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import dev.defynex.purgatory.gen.Builder;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
-import dev.defynex.purgatory.entity.Entities;
+import dev.defynex.purgatory.gen.Exits;
+import dev.defynex.purgatory.gen.SectorGenerator;
 import dev.defynex.purgatory.net.Net;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -14,12 +13,14 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.block.Blocks;
+import net.minecraft.command.argument.BlockPosArgumentType;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
@@ -27,6 +28,9 @@ import net.minecraft.util.math.BlockPos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -38,6 +42,7 @@ public class Purgatory implements ModInitializer {
 
 	private static final List<Task> tasks = new ArrayList<>();
 	private static MinecraftServer server;
+	private static BlockPos pos1;
 
 	public static void later(int ticks, Runnable r) {
 		if (server == null) return;
@@ -46,10 +51,9 @@ public class Purgatory implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> Builder.onLoad(world, chunk));
-		Entities.init();
+		Registry.register(Registries.CHUNK_GENERATOR, Identifier.of(MOD_ID, "sector"), SectorGenerator.CODEC);
+		Blocks2.init();
 		Net.register();
-		ServerPlayNetworking.registerGlobalReceiver(Net.Answer.ID, (payload, ctx) -> Ferry.answer(ctx.player(), payload.id(), payload.choice()));
 
 		ServerLifecycleEvents.SERVER_STARTED.register(s -> {
 			server = s;
@@ -73,9 +77,15 @@ public class Purgatory implements ModInitializer {
 					try { t.run.run(); } catch (Exception e) { LOGGER.error("Task failed", e); }
 				}
 			}
-			Builder.tick(s);
-			Ferry.tick(s);
-			Run.tick(s);
+			ServerWorld forest = s.getWorld(Sector.FOREST.key);
+			if (forest != null) {
+				Storms.tick(forest);
+				if (s.getTicks() % 10 == 0) {
+					Net.Storm msg = new Net.Storm(Storms.strength(forest));
+					for (ServerPlayerEntity p : forest.getPlayers()) Net.send(p, msg);
+				}
+			}
+			try { Run.tick(s); } catch (Exception e) { LOGGER.error("Purgatory tick failed", e); }
 		});
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> {
 			ServerPlayerEntity p = handler.getPlayer();
@@ -92,88 +102,117 @@ public class Purgatory implements ModInitializer {
 			later(1, () -> Run.throwOut(p, "Not worthy."));
 			return false;
 		});
+		// the altar at the end of the Spread
 		UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
 			if (world.isClient() || !(player instanceof ServerPlayerEntity p)) return ActionResult.PASS;
-			if (Sector.of(world.getRegistryKey()) != Sector.SPREAD) return ActionResult.PASS;
+			if (Sector.of(world.getRegistryKey()) != Sector.LAVA) return ActionResult.PASS;
 			BlockPos pos = hit.getBlockPos();
-			if (!world.getBlockState(pos).isOf(Blocks.BARREL)) return ActionResult.PASS;
-			double[] e = Sector.SPREAD.exit(((net.minecraft.server.world.ServerWorld) world).getSeed());
-			if (Math.hypot(pos.getX() + 0.5 - e[0], pos.getZ() + 0.5 - e[1]) > 3) return ActionResult.PASS;
-			Run.win(p);
+			if (!world.getBlockState(pos).isOf(Blocks.CHISELED_POLISHED_BLACKSTONE)) return ActionResult.PASS;
+			double[] e = Exits.near(Run.seed((ServerWorld) world), pos.getX() + 0.5, pos.getZ() + 0.5);
+			if (e == null || Math.hypot(pos.getX() + 0.5 - e[0], pos.getZ() + 0.5 - e[1]) > 2) return ActionResult.PASS;
+			Run.altar(p);
 			return ActionResult.SUCCESS;
 		});
 		CommandRegistrationCallback.EVENT.register((dispatcher, access, env) -> dispatcher.register(CommandManager.literal("purgatory")
-				.then(CommandManager.literal("status").requires(Purgatory::admin).executes(c -> {
+				.requires(Purgatory::admin)
+				.then(CommandManager.literal("status").executes(c -> {
 					State st = State.get();
-					c.getSource().sendFeedback(() -> Text.literal("Purgatory: " + (st.closed ? "closed" : "open")
+					String opens = st.opensAt == 0 ? "now" : DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(
+							LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(st.opensAt), ZoneId.systemDefault()));
+					c.getSource().sendFeedback(() -> Text.literal("Purgatory: " + (st.closed ? "closed" : st.isOpen() ? "open" : "waiting")
+							+ ", opens " + opens
+							+ (st.entrance == null ? ", NO ENTRANCE SET (/purgatory entrance pos1/pos2)" : ", entrance set in " + st.entranceWorld)
 							+ (st.winner.isEmpty() ? "" : ", won by " + st.winnerName)
-							+ (st.restSet ? ", ferry at " + (int) st.restX + " " + (int) st.restY + " " + (int) st.restZ + " with " + st.route.size() + " route points" : ", ferry not placed (use /purgatory ferry here)")
+							+ ", weapon " + (st.weapon == null ? "not set" : "set")
 							+ ", " + st.held.size() + " inside"), false);
 					return 1;
 				}))
-				.then(CommandManager.literal("open").requires(Purgatory::admin).executes(c -> {
+				.then(CommandManager.literal("entrance")
+						.then(CommandManager.literal("pos1").then(CommandManager.argument("pos", BlockPosArgumentType.blockPos()).executes(c -> {
+							pos1 = BlockPosArgumentType.getBlockPos(c, "pos");
+							c.getSource().sendFeedback(() -> Text.literal("Corner 1 set. Now /purgatory entrance pos2 <the opposite corner of the cave mouth>."), false);
+							return 1;
+						})))
+						.then(CommandManager.literal("pos2").then(CommandManager.argument("pos", BlockPosArgumentType.blockPos()).executes(c -> {
+							if (pos1 == null) { c.getSource().sendError(Text.literal("Set pos1 first.")); return 0; }
+							BlockPos b = BlockPosArgumentType.getBlockPos(c, "pos");
+							State st = State.get();
+							st.entrance = new int[]{Math.min(pos1.getX(), b.getX()), Math.min(pos1.getY(), b.getY()), Math.min(pos1.getZ(), b.getZ()),
+									Math.max(pos1.getX(), b.getX()), Math.max(pos1.getY(), b.getY()), Math.max(pos1.getZ(), b.getZ())};
+							st.entranceWorld = c.getSource().getWorld().getRegistryKey().getValue().toString();
+							State.save(c.getSource().getServer());
+							c.getSource().sendFeedback(() -> Text.literal("The skull cave is set. Walking into that box takes players in once Purgatory opens."), true);
+							return 1;
+						}))))
+				.then(CommandManager.literal("opens")
+						.then(CommandManager.literal("now").executes(c -> {
+							State.get().opensAt = 0;
+							State.save(c.getSource().getServer());
+							c.getSource().sendFeedback(() -> Text.literal("Purgatory opens as soon as it isn't closed."), true);
+							return 1;
+						}))
+						.then(CommandManager.argument("date", StringArgumentType.word())
+								.then(CommandManager.argument("hour", IntegerArgumentType.integer(0, 23)).executes(c -> {
+									try {
+										LocalDateTime t = java.time.LocalDate.parse(StringArgumentType.getString(c, "date")).atTime(IntegerArgumentType.getInteger(c, "hour"), 0);
+										State.get().opensAt = t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+										State.save(c.getSource().getServer());
+										c.getSource().sendFeedback(() -> Text.literal("Purgatory opens " + t + " (server time)."), true);
+										return 1;
+									} catch (Exception e) {
+										c.getSource().sendError(Text.literal("Use /purgatory opens 2027-01-01 18"));
+										return 0;
+									}
+								}))))
+				.then(CommandManager.literal("open").executes(c -> {
 					State st = State.get();
 					st.closed = false;
 					st.winner = "";
 					st.winnerName = "";
 					st.weaponGiven = false;
 					State.save(c.getSource().getServer());
-					c.getSource().sendFeedback(() -> Text.literal("Purgatory is open. The Ferryman returns at night."), true);
+					c.getSource().sendFeedback(() -> Text.literal("Purgatory is open (reset: no winner)."), true);
 					return 1;
 				}))
-				.then(CommandManager.literal("close").requires(Purgatory::admin).executes(c -> {
+				.then(CommandManager.literal("close").executes(c -> {
 					State.get().closed = true;
 					State.save(c.getSource().getServer());
-					Run.closeAll(c.getSource().getServer(), "Purgatory closes.");
+					for (ServerPlayerEntity p : new ArrayList<>(c.getSource().getServer().getPlayerManager().getPlayerList()))
+						if (Run.inside(p)) Run.throwOut(p, "Purgatory closes.");
 					c.getSource().sendFeedback(() -> Text.literal("Purgatory is closed."), true);
 					return 1;
 				}))
-				.then(CommandManager.literal("setweapon").requires(Purgatory::admin).executes(c -> {
+				.then(CommandManager.literal("setweapon").executes(c -> {
 					ServerPlayerEntity p = c.getSource().getPlayerOrThrow();
 					var stack = p.getMainHandStack();
 					if (stack.isEmpty()) { c.getSource().sendError(Text.literal("Hold the weapon in your main hand.")); return 0; }
 					State.get().weapon = State.encode(c.getSource().getServer(), stack.copy());
 					State.save(c.getSource().getServer());
-					c.getSource().sendFeedback(() -> Text.literal("The barrel now holds: ").append(stack.getName()), true);
+					c.getSource().sendFeedback(() -> Text.literal("The altar now holds: ").append(stack.getName()), true);
 					return 1;
 				}))
-				.then(CommandManager.literal("ferry").requires(Purgatory::admin)
-						.then(CommandManager.literal("here").executes(c -> {
-							Ferry.moveHere(c.getSource().getPlayerOrThrow());
-							c.getSource().sendFeedback(() -> Text.literal("The ferry will wait here, facing where you look. Now row the route: stand on each turn and run /purgatory ferry point, ending inside the cave."), false);
-							return 1;
-						}))
-						.then(CommandManager.literal("point").executes(c -> {
-							ServerPlayerEntity p = c.getSource().getPlayerOrThrow();
-							State st = State.get();
-							st.route.add(new double[]{p.getX(), Ferry.waterLine(p.getEntityWorld(), p.getX(), p.getY(), p.getZ()), p.getZ()});
-							State.save(c.getSource().getServer());
-							c.getSource().sendFeedback(() -> Text.literal("Route point " + st.route.size() + " added. The last point is where the screen goes black."), false);
-							return 1;
-						}))
-						.then(CommandManager.literal("undo").executes(c -> {
-							State st = State.get();
-							if (!st.route.isEmpty()) st.route.remove(st.route.size() - 1);
-							State.save(c.getSource().getServer());
-							c.getSource().sendFeedback(() -> Text.literal("Route now has " + st.route.size() + " points."), false);
-							return 1;
-						}))
-						.then(CommandManager.literal("go").executes(c -> {
-							ServerPlayerEntity p = c.getSource().getPlayerOrThrow();
-							Ferry.board(p);
-							return 1;
-						})))
-				.then(CommandManager.literal("goto").requires(Purgatory::admin)
-						.then(CommandManager.argument("sector", StringArgumentType.word()).executes(c -> {
+				.then(CommandManager.literal("goto")
+						.then(CommandManager.argument("sector", StringArgumentType.word()).suggests((c, b) -> {
+							for (Sector s : Sector.values()) b.suggest(s.id);
+							return b.buildFuture();
+						}).executes(c -> {
 							ServerPlayerEntity p = c.getSource().getPlayerOrThrow();
 							Sector s = Sector.byId(StringArgumentType.getString(c, "sector"));
-							if (s == null) { c.getSource().sendError(Text.literal("Sectors: still_water, ridge, hollow_wood, spread")); return 0; }
+							if (s == null) { c.getSource().sendError(Text.literal("Unknown sector.")); return 0; }
 							State.get().hold(p);
 							p.changeGameMode(net.minecraft.world.GameMode.ADVENTURE);
 							Run.goTo(p, s);
 							return 1;
 						})))
-				.then(CommandManager.literal("exit").requires(Purgatory::admin).executes(c -> {
+				.then(CommandManager.literal("nearest").executes(c -> {
+					ServerPlayerEntity p = c.getSource().getPlayerOrThrow();
+					if (!Run.inside(p)) { c.getSource().sendError(Text.literal("Only inside Purgatory.")); return 0; }
+					double[] e = Exits.nearest(Run.seed(p.getEntityWorld()), p.getX(), p.getZ());
+					c.getSource().sendFeedback(() -> Text.literal("Nearest exit: " + (int) e[0] + " " + (int) e[1]
+							+ " (" + (int) Math.hypot(e[0] - p.getX(), e[1] - p.getZ()) + " blocks)"), false);
+					return 1;
+				}))
+				.then(CommandManager.literal("exit").executes(c -> {
 					ServerPlayerEntity p = c.getSource().getPlayerOrThrow();
 					if (Run.inside(p)) Run.throwOut(p, null);
 					return 1;

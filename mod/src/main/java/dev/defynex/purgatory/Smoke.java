@@ -1,14 +1,20 @@
 package dev.defynex.purgatory;
 
+import dev.defynex.purgatory.gen.Exits;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
-/** CI check: boots a real server, generates each sector around its start and exit, logs what is there, then stops. */
+/** CI check: boots a real server, generates each sector at its arrival and nearest exit, checks what is there, then stops. */
 final class Smoke {
 	private Smoke() {}
+
+	private static String name(BlockState s) {
+		return s.getBlock().toString().replace("Block{minecraft:", "").replace("Block{purgatory:", "").replace("}", "");
+	}
 
 	static void run(MinecraftServer server) {
 		boolean ok = true;
@@ -16,36 +22,35 @@ final class Smoke {
 			ServerWorld w = server.getWorld(s.key);
 			if (w == null) { Purgatory.LOGGER.error("SMOKE FAIL {}: dimension missing", s.id); ok = false; continue; }
 			try {
-				long seed = w.getSeed();
+				long seed = Run.seed(w);
+				long t0 = System.nanoTime();
 				Vec3d sp = Run.spawn(s, seed);
 				BlockPos at = BlockPos.ofFloored(sp);
-				dev.defynex.purgatory.gen.Builder.around(w, sp.x, sp.z, 1);
 				BlockState below = w.getBlockState(at.down()), here = w.getBlockState(at);
-				double[] e = s.exit(seed);
-				BlockPos ex = BlockPos.ofFloored(e[0], 60, e[1]);
-				dev.defynex.purgatory.gen.Builder.around(w, e[0], e[1], 1);
+				boolean standable = s == Sector.LAKE ? below.isOf(Blocks.WATER) || below.isAir() && here.isAir() : !below.isAir() && !here.isSolidBlock(w, at);
+				double[] e = Exits.nearest(seed, sp.x, sp.z);
+				BlockPos ex = BlockPos.ofFloored(e[0], 0, e[1]);
 				StringBuilder column = new StringBuilder();
-				for (int y = 30; y <= 170; y += 10) {
-					String b = w.getBlockState(new BlockPos(ex.getX(), y, ex.getZ())).getBlock().toString().replace("Block{minecraft:", "").replace("}", "");
-					column.append(y).append('=').append(b).append(' ');
+				int lastY = -1;
+				String last = "";
+				for (int y = 0; y < 256; y++) {
+					String b = name(w.getBlockState(ex.withY(y)));
+					if (!b.equals(last)) { if (lastY >= 0) column.append(lastY).append('-').append(y - 1).append('=').append(last).append(' '); last = b; lastY = y; }
 				}
-				boolean solid = !below.isAir() || (s == Sector.STILL_WATER && column.indexOf("water") > 0);
-				Purgatory.LOGGER.info("SMOKE {} {}: spawn {} below={} at={} | exit {} {} column: {}", solid ? "OK" : "FAIL", s.id,
-						at.toShortString(), below.getBlock(), here.getBlock(), (int) e[0], (int) e[1], column);
-				if (!solid) ok = false;
-				if (s == Sector.SPREAD) {
-					double[] u = dev.defynex.purgatory.gen.SpreadGen.path(seed);
-					int stones = 0;
-					for (int k = 2; k < 20; k++) {
-						dev.defynex.purgatory.gen.Builder.around(w, u[0] * k * 3, u[1] * k * 3, 0);
-						for (int y = 37; y <= 44; y++) for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++)
-							if (!w.getBlockState(BlockPos.ofFloored(u[0] * k * 3 + dx, y, u[1] * k * 3 + dz)).isAir()) { stones++; dx = 9; dz = 9; y = 99; }
-					}
-					boolean barrel = false;
-					for (int dy = 38; dy <= 44; dy++) if (w.getBlockState(BlockPos.ofFloored(e[0], dy, e[1])).isOf(net.minecraft.block.Blocks.BARREL)) barrel = true;
-					Purgatory.LOGGER.info("SMOKE {} spread path: {}/18 steps have stones, barrel at exit: {}", stones >= 16 && barrel ? "OK" : "FAIL", stones, barrel);
-					if (stones < 16 || !barrel) ok = false;
-				}
+				column.append(lastY).append("-255=").append(last);
+				String col = column.toString();
+				boolean exitOk = switch (s) {
+					case LAKE -> col.contains("magma_block") || col.contains("bubble_column");
+					case MOUNTAIN -> col.contains("rope");
+					case FOREST, HOLLOW, SKY -> true;
+					case ASH -> col.contains("dark_oak_door");
+					case LAVA -> col.contains("chiseled_polished_blackstone");
+				};
+				long ms = (System.nanoTime() - t0) / 1_000_000;
+				Purgatory.LOGGER.info("SMOKE {} {}: arrive {} below={} here={} | exit {} {} ({} away) {} | {} ms | column: {}",
+						standable && exitOk ? "OK" : "FAIL", s.id, at.toShortString(), name(below), name(here),
+						(int) e[0], (int) e[1], (int) Math.hypot(e[0] - sp.x, e[1] - sp.z), exitOk ? "exit ok" : "EXIT MISSING", ms, col);
+				if (!standable || !exitOk) ok = false;
 			} catch (Exception ex) {
 				Purgatory.LOGGER.error("SMOKE FAIL {}: {}", s.id, ex.toString(), ex);
 				ok = false;

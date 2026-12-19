@@ -1,13 +1,19 @@
 package dev.defynex.purgatory;
 
-import dev.defynex.purgatory.gen.LakeGen;
-import dev.defynex.purgatory.gen.RidgeGen;
-import dev.defynex.purgatory.gen.SpreadGen;
-import dev.defynex.purgatory.gen.WoodGen;
+import dev.defynex.purgatory.gen.Exits;
+import dev.defynex.purgatory.gen.SectorGenerator;
+import dev.defynex.purgatory.gen.terrain.AshTerrain;
+import dev.defynex.purgatory.gen.terrain.ForestTerrain;
+import dev.defynex.purgatory.gen.terrain.HollowTerrain;
+import dev.defynex.purgatory.gen.terrain.LakeTerrain;
+import dev.defynex.purgatory.gen.terrain.LavaTerrain;
+import dev.defynex.purgatory.gen.terrain.MountainTerrain;
+import dev.defynex.purgatory.gen.terrain.SkyTerrain;
 import dev.defynex.purgatory.net.MusicPayload;
 import dev.defynex.purgatory.net.Net;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.CampfireBlock;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnReason;
@@ -25,7 +31,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
@@ -34,39 +39,53 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.GameMode;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** A player's journey through the sectors. */
+/** A player's journey through the sectors, and everything that happens to them on the way. */
 public final class Run {
 	private Run() {}
 
-	private static final class Ridge {
-		int windIn = 200, warn = 0, gust = 0, side = 1, qte = 0, cooldown = 0;
+	/** Per-player state inside Purgatory. */
+	private static final class P {
+		float frost;
+		int windIn = 220, warn, gust;
+		double windX, windZ;
+		int lastFrostSent = -1;
+		boolean warm;
 	}
 
-	private static final Map<UUID, Ridge> ridge = new HashMap<>();
-	private static final Map<UUID, Integer> clue = new HashMap<>();
+	private static final Map<UUID, P> players = new HashMap<>();
+	private static final Set<UUID> moving = new HashSet<>();
+
+	private static P of(ServerPlayerEntity p) { return players.computeIfAbsent(p.getUuid(), k -> new P()); }
 
 	public static boolean inside(ServerPlayerEntity p) {
 		return Sector.of(p.getEntityWorld().getRegistryKey()) != null;
 	}
 
-	// ------------------------------------------------------------------ moving between places
+	/** The seed a sector's terrain was made with (from its generator, not the world). */
+	public static long seed(ServerWorld w) {
+		return w.getChunkManager().getChunkGenerator() instanceof SectorGenerator g ? g.seed : w.getSeed();
+	}
 
-	/** Through the skull's mouth: items taken, Sector I. */
+	// ------------------------------------------------------------------ in and out
+
+	/** Into the skull's mouth: items taken into safekeeping, a little food and a torch, then the Lake. */
 	public static void enter(ServerPlayerEntity p) {
-		State.get().hold(p);
+		State st = State.get();
+		st.hold(p);
 		p.changeGameMode(GameMode.ADVENTURE);
 		p.clearStatusEffects();
 		p.setHealth(p.getMaxHealth());
 		p.getHungerManager().setFoodLevel(20);
+		p.getInventory().insertStack(new ItemStack(Items.BREAD, 4));
+		p.getInventory().insertStack(new ItemStack(Items.TORCH, 1));
 		p.sendMessage(Text.literal("Nothing comes with you.").formatted(Formatting.DARK_GRAY, Formatting.ITALIC), false);
-		goTo(p, Sector.STILL_WATER);
+		goTo(p, Sector.LAKE);
 	}
-
-	private static final java.util.Set<UUID> moving = new java.util.HashSet<>();
 
 	public static void goTo(ServerPlayerEntity p, Sector s) {
 		if (!moving.add(p.getUuid())) return;
@@ -85,66 +104,66 @@ public final class Run {
 			throwOut(p, "Purgatory is not ready.");
 			return;
 		}
-		long seed = w.getSeed();
+		long seed = seed(w);
 		p.stopRiding();
 		Vec3d at = spawn(s, seed);
-		dev.defynex.purgatory.gen.Builder.around(w, at.x, at.z, 2);
-		p.teleport(w, at.x, at.y, at.z, Set.of(), yawToward(s, seed), 0f, true);
+		p.teleport(w, at.x, at.y, at.z, Set.of(), 0f, 0f, true);
 		p.fallDistance = 0;
+		P st = of(p);
+		st.gust = st.warn = 0;
+		st.windIn = 200 + p.getRandom().nextInt(200);
 		title(p, Text.literal(s.numeral).formatted(Formatting.GRAY), Text.literal(s.title).formatted(Formatting.DARK_GRAY));
 		music(p, s.music);
-		ridge.remove(p.getUuid());
-		clue.put(p.getUuid(), 400);
-		if (s == Sector.STILL_WATER) {
+		if (s == Sector.LAKE) {
 			Purgatory.later(3, () -> {
-				if (p.isDisconnected() || Sector.of(p.getEntityWorld().getRegistryKey()) != Sector.STILL_WATER) return;
+				if (p.isDisconnected() || Sector.of(p.getEntityWorld().getRegistryKey()) != Sector.LAKE) return;
 				BoatEntity boat = EntityType.DARK_OAK_BOAT.create(w, SpawnReason.EVENT);
 				if (boat == null) return;
-				boat.refreshPositionAndAngles(p.getX(), LakeGen.WATER + 1.0, p.getZ(), p.getYaw(), 0);
+				boat.refreshPositionAndAngles(p.getX(), LakeTerrain.WATER + 1.0, p.getZ(), p.getYaw(), 0);
 				w.spawnEntity(boat);
 				p.startRiding(boat);
 			});
 		}
 	}
 
+	/** Where you arrive in each sector (the middle of the arrival cell). */
 	public static Vec3d spawn(Sector s, long seed) {
+		int x = Exits.ARRIVE_X, z = Exits.ARRIVE_Z;
 		return switch (s) {
-			case STILL_WATER -> new Vec3d(0.5, LakeGen.WATER + 1.2, 0.5);
-			case RIDGE -> new Vec3d(0.5, RidgeGen.top(seed, 0) + 1, Math.floor(RidgeGen.centerZ(seed, 0.5)) + 0.5);
-			case HOLLOW_WOOD -> new Vec3d(0.5, WoodGen.ground(seed, 0, 0) + 1, 0.5);
-			case SPREAD -> new Vec3d(0.5, SpreadGen.BASE + 1, 0.5);
+			case LAKE -> new Vec3d(x + 0.5, LakeTerrain.WATER + 1.2, z + 0.5);
+			case MOUNTAIN -> new Vec3d(x + 0.5, MountainTerrain.surface(seed, x, z) + 2, z + 0.5);
+			case FOREST -> new Vec3d(x + 0.5, ForestTerrain.ground(seed, x, z) + 2, z + 0.5);
+			case HOLLOW -> new Vec3d(x + 0.5, HollowTerrain.FLOOR + 2, z + 0.5);
+			case ASH -> new Vec3d(x + 0.5, AshTerrain.ground(seed, x, z) + 2, z + 0.5);
+			case SKY -> new Vec3d(x + 0.5, SkyTerrain.CLOUD + 1.2, z + 0.5);
+			case LAVA -> new Vec3d(x + 0.5, LavaTerrain.TOP + 1.2, z + 0.5);
 		};
 	}
 
-	private static float yawToward(Sector s, long seed) {
-		if (s == Sector.RIDGE) return -90f; // facing east along the crest
-		return 0f;
-	}
-
 	public static void advance(ServerPlayerEntity p, Sector from) {
+		p.getEntityWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BLOCK_PORTAL_TRAVEL, SoundCategory.PLAYERS, 0.3f, 1.7f);
 		Sector next = from.next();
-		p.getEntityWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BLOCK_PORTAL_TRAVEL, SoundCategory.PLAYERS, 0.4f, 1.6f);
-		if (next == null) return;
-		goTo(p, next);
+		if (next != null) goTo(p, next);
 	}
 
-	/** Out of Purgatory, back at spawn with everything returned. */
+	/** Out of Purgatory, back at spawn: everything you brought is given back, anything found inside is lost. */
 	public static void throwOut(ServerPlayerEntity p, String why) {
 		Net.send(p, new Net.Fade(1, 25, 40));
+		Net.send(p, new Net.Frost(0));
 		MinecraftServer server = p.getEntityWorld().getServer();
 		State st = State.get();
 		p.stopRiding();
 		ServerWorld ow = server.getOverworld();
-		BlockPos sp = spawnPos(ow);
+		BlockPos sp = ow.getSpawnPoint().getPos();
 		p.clearStatusEffects();
 		p.extinguish();
+		p.setFrozenTicks(0);
 		p.setHealth(p.getMaxHealth());
 		p.teleport(ow, sp.getX() + 0.5, sp.getY(), sp.getZ() + 0.5, Set.of(), p.getYaw(), 0f, true);
 		p.fallDistance = 0;
 		st.giveBack(p);
 		music(p, "");
-		ridge.remove(p.getUuid());
-		clue.remove(p.getUuid());
+		players.remove(p.getUuid());
 		if (p.getUuidAsString().equals(st.winner) && !st.weaponGiven) {
 			ItemStack weapon = weapon(server);
 			if (!p.getInventory().insertStack(weapon)) p.dropItem(weapon, false);
@@ -156,189 +175,207 @@ public final class Run {
 		if (why != null) title(p, Text.empty(), Text.literal(why).formatted(Formatting.DARK_GRAY, Formatting.ITALIC));
 	}
 
-	public static BlockPos spawnPos(ServerWorld ow) {
-		return ow.getSpawnPoint().getPos();
-	}
-
 	public static ItemStack weapon(MinecraftServer server) {
 		State st = State.get();
 		ItemStack w = st.weapon == null ? ItemStack.EMPTY : State.decode(server, st.weapon);
 		if (!w.isEmpty()) return w.copy();
-		ItemStack def = new ItemStack(Items.NETHERITE_SWORD);
-		def.set(DataComponentTypes.CUSTOM_NAME, Text.literal("Ferryman's Oar").formatted(Formatting.DARK_RED));
+		ItemStack def = new ItemStack(Items.WRITABLE_BOOK);
+		def.set(DataComponentTypes.CUSTOM_NAME, Text.literal("The First Page").formatted(Formatting.DARK_RED));
 		return def;
 	}
 
 	// ------------------------------------------------------------------ the win
 
-	public static void win(ServerPlayerEntity p) {
+	/** Hands on the altar. The first one gets the weapon (on the way out); the others leave with nothing, but may finish. */
+	public static void altar(ServerPlayerEntity p) {
 		State st = State.get();
 		MinecraftServer server = p.getEntityWorld().getServer();
-		if (st.closed || !st.winner.isEmpty()) {
-			p.sendMessage(Text.literal("The barrel is empty.").formatted(Formatting.DARK_GRAY, Formatting.ITALIC), true);
+		if (!st.winner.isEmpty()) {
+			p.sendMessage(Text.literal("The altar is empty. Someone was here before you.").formatted(Formatting.DARK_GRAY, Formatting.ITALIC), true);
+			Purgatory.later(40, () -> { if (inside(p)) throwOut(p, "You left with nothing."); });
 			return;
 		}
 		st.winner = p.getUuidAsString();
 		st.winnerName = p.getGameProfile().name();
-		st.closed = true;
 		State.save(server);
-		title(p, Text.literal("WORTHY").formatted(Formatting.DARK_RED), Text.literal("Jump into the dark.").formatted(Formatting.GRAY));
+		title(p, Text.literal("WORTHY").formatted(Formatting.DARK_RED), Text.literal("It is yours.").formatted(Formatting.GRAY));
+		// the quiet sign: thunder rolls over the whole world, no name given
+		ServerWorld ow = server.getOverworld();
+		ow.setWeather(0, 20 * 25, true, true);
 		for (ServerPlayerEntity o : server.getPlayerManager().getPlayerList()) {
-			if (o != p && inside(o)) title(o, Text.literal("Too late").formatted(Formatting.DARK_RED), Text.literal("Someone else was worthy.").formatted(Formatting.GRAY));
+			o.getEntityWorld().playSound(null, o.getX(), o.getY() + 30, o.getZ(), SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, SoundCategory.WEATHER, 2.5f, 0.5f);
 		}
-		server.getPlayerManager().broadcast(Text.literal("Something below has closed its eyes.").formatted(Formatting.DARK_GRAY, Formatting.ITALIC), false);
-		Purgatory.later(200, () -> closeAll(server, "Purgatory closes."));
-	}
-
-	public static void closeAll(MinecraftServer server, String why) {
-		for (ServerPlayerEntity o : server.getPlayerManager().getPlayerList()) if (inside(o)) throwOut(o, why);
+		Purgatory.later(60, () -> { if (inside(p)) throwOut(p, null); });
 	}
 
 	// ------------------------------------------------------------------ every tick
 
 	public static void tick(MinecraftServer server) {
+		State st = State.get();
 		for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
 			Sector s = Sector.of(p.getEntityWorld().getRegistryKey());
-			if (s == null) continue;
+			if (s == null) {
+				if (st.isOpen() && st.inEntrance(p) && !p.isSpectator()) enter(p);
+				continue;
+			}
 			if (moving.contains(p.getUuid())) continue;
-			if (State.get().closed && !p.getUuidAsString().equals(State.get().winner)) { throwOut(p, "Purgatory is closed."); continue; }
-			if (!State.get().held.containsKey(p.getUuid())) State.get().hold(p);
+			if (!st.held.containsKey(p.getUuid())) st.hold(p);
 			if (p.isCreative() || p.isSpectator()) continue;
 			if (p.isInLava()) { throwOut(p, "The lava took you."); continue; }
-			long seed = p.getEntityWorld().getSeed();
+			ServerWorld w = p.getEntityWorld();
+			long seed = seed(w);
+			P ps = of(p);
 			switch (s) {
-				case STILL_WATER -> lake(p, seed);
-				case RIDGE -> ridge(p, seed);
-				case HOLLOW_WOOD -> wood(p, seed);
-				case SPREAD -> spread(p, seed);
+				case LAKE -> lake(p, seed);
+				case MOUNTAIN -> mountain(p, ps, seed);
+				case FOREST -> forest(p, seed);
+				case HOLLOW -> hollow(p, seed);
+				case ASH -> ash(p, seed);
+				case SKY -> sky(p, seed);
+				case LAVA -> lava(p, seed);
 			}
-			if (Sector.of(p.getEntityWorld().getRegistryKey()) == s) clue(p, s, seed);
-		}
-	}
-
-	private static void clue(ServerPlayerEntity p, Sector s, long seed) {
-		int left = clue.getOrDefault(p.getUuid(), 300) - 1;
-		clue.put(p.getUuid(), left);
-		if (left > 0) return;
-		clue.put(p.getUuid(), 260 + p.getRandom().nextInt(200));
-		double[] e = s.exit(seed);
-		double dx = e[0] - p.getX(), dz = e[1] - p.getZ(), len = Math.hypot(dx, dz);
-		if (len < 1) return;
-		double r = Math.min(24, len);
-		double x = p.getX() + dx / len * r, z = p.getZ() + dz / len * r;
-		SoundEvent snd;
-		float pitch = 0.5f, vol = 1.6f;
-		switch (s) {
-			case STILL_WATER -> snd = SoundEvents.BLOCK_BELL_USE;
-			case RIDGE -> { snd = SoundEvents.BLOCK_WOOL_BREAK; pitch = 0.6f; }
-			case HOLLOW_WOOD -> { snd = SoundEvents.BLOCK_GRAVEL_STEP; pitch = 0.8f; vol = 1.2f; }
-			default -> { return; }
-		}
-		ServerWorld w = p.getEntityWorld();
-		w.playSound(null, x, p.getY(), z, snd, SoundCategory.AMBIENT, vol, pitch);
-		if (s == Sector.HOLLOW_WOOD) {
-			// footsteps: two more, walking away from you
-			for (int i = 1; i <= 2; i++) {
-				double fx = x + dx / len * i * 1.5, fz = z + dz / len * i * 1.5;
-				SoundEvent fs = snd;
-				float fp = pitch, fv = vol;
-				Purgatory.later(i * 7, () -> w.playSound(null, fx, p.getY(), fz, fs, SoundCategory.AMBIENT, fv, fp));
-			}
+			if (Sector.of(p.getEntityWorld().getRegistryKey()) == s && s.cold) frost(p, ps, s);
 		}
 	}
 
 	private static void lake(ServerPlayerEntity p, long seed) {
-		double[] e = Sector.STILL_WATER.exit(seed);
-		double d = Math.hypot(p.getX() - e[0], p.getZ() - e[1]);
+		double[] e = Exits.near(seed, p.getX(), p.getZ());
 		ServerWorld w = p.getEntityWorld();
-		if (d < 64 && p.age % 2 == 0) {
-			double t = p.age * 0.15;
-			for (int i = 0; i < 6; i++) {
-				double a = t + i * Math.PI / 3, r = 1 + (i % 3) * 1.1;
-				w.spawnParticles(ParticleTypes.SPLASH, e[0] + Math.cos(a) * r, LakeGen.WATER + 1.05, e[1] + Math.sin(a) * r, 3, 0.1, 0, 0.1, 0.0);
+		if (e != null) {
+			double d = Math.hypot(p.getX() - e[0], p.getZ() - e[1]);
+			if (d < 40 && p.age % 2 == 0) {
+				// the whirlpool's surface: foam turning in rings
+				double t = p.age * 0.12;
+				for (int i = 0; i < 10; i++) {
+					double a = t + i * Math.PI / 5, r = 1.2 + (i % 5) * 1.6;
+					w.spawnParticles(ParticleTypes.SPLASH, e[0] + Math.cos(a) * r, LakeTerrain.WATER + 1.05, e[1] + Math.sin(a) * r, 2, 0.1, 0, 0.1, 0.0);
+				}
 			}
-			w.spawnParticles(ParticleTypes.BUBBLE_POP, e[0], LakeGen.WATER + 1.0, e[1], 4, 1.5, 0, 1.5, 0.0);
+			if (d < LakeTerrain.PULL + 1 && p.getY() < LakeTerrain.WATER - 10) { advance(p, Sector.LAKE); return; }
 		}
-		if (d < 4.5 && p.getY() < LakeGen.WATER - 3) advance(p, Sector.STILL_WATER);
-		else if (p.getY() < 8) throwOut(p, "The lake kept you.");
+		if (p.getY() < 4) throwOut(p, "The lake kept you.");
 	}
 
-	private static void ridge(ServerPlayerEntity p, long seed) {
-		Ridge r = ridge.computeIfAbsent(p.getUuid(), k -> new Ridge());
-		double cz = RidgeGen.centerZ(seed, p.getX());
-		int top = RidgeGen.top(seed, p.getX());
-		if (r.cooldown > 0) r.cooldown--;
-
-		// exit: the ice slide under the red flag
-		double[] e = Sector.RIDGE.exit(seed);
-		double ecz = RidgeGen.centerZ(seed, Math.floor(e[0]) + 0.5);
-		if (Math.abs(p.getX() - Math.floor(e[0]) - 0.5) < 3.5 && p.getZ() - ecz > 40) { advance(p, Sector.RIDGE); return; }
-
-		if (p.getY() < RidgeGen.DEATH_Y) { throwOut(p, "You fell."); return; }
-
-		// one chance to catch yourself
-		if (r.qte > 0) {
-			r.qte--;
-			if (p.getPlayerInput().jump()) {
-				r.qte = 0;
-				r.cooldown = 600;
-				p.removeStatusEffect(StatusEffects.SLOW_FALLING);
-				p.teleport(p.getEntityWorld(), p.getX(), top + 1, Math.floor(cz) + 0.5, Set.of(), p.getYaw(), p.getPitch(), false);
-				p.fallDistance = 0;
-				p.getEntityWorld().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BLOCK_STONE_HIT, SoundCategory.PLAYERS, 1f, 0.7f);
-				title(p, Text.empty(), Text.empty());
+	private static void mountain(ServerPlayerEntity p, P ps, long seed) {
+		if (p.getY() < MountainTerrain.DEATH_Y) { throwOut(p, "You fell."); return; }
+		double[] e = Exits.near(seed, p.getX(), p.getZ());
+		if (e != null) {
+			int[] r = MountainTerrain.rope(seed, e);
+			if (Math.hypot(p.getX() - r[0] - 0.5, p.getZ() - r[1] - 0.5) < 2.2 && p.getY() < r[2] - MountainTerrain.ROPE_LEN + 4) {
+				advance(p, Sector.MOUNTAIN);
+				return;
 			}
-			return;
 		}
-		if (r.cooldown == 0 && p.getY() < top - 4 && p.getVelocity().y < -0.25 && p.getY() > RidgeGen.DEATH_Y + 20) {
-			r.qte = 22;
-			p.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOW_FALLING, 24, 0, false, false));
-			p.networkHandler.sendPacket(new TitleFadeS2CPacket(0, 22, 4));
-			p.networkHandler.sendPacket(new TitleS2CPacket(Text.literal("JUMP!").formatted(Formatting.RED, Formatting.BOLD)));
-			p.networkHandler.sendPacket(new SubtitleS2CPacket(Text.literal("grab the edge").formatted(Formatting.GRAY)));
-			return;
-		}
+		wind(p, ps);
+	}
 
-		// wind
-		if (r.gust > 0) {
-			r.gust--;
-			if (!p.isSneaking() && p.isOnGround()) {
-				p.setVelocity(p.getVelocity().add(0, 0.02, 0.085 * r.side));
+	/** Gusts: a warning (sound + the wind thickens), then a hard push. Crouch, or stand behind rock. */
+	private static void wind(ServerPlayerEntity p, P ps) {
+		if (ps.gust > 0) {
+			ps.gust--;
+			boolean sheltered = sheltered(p, ps.windX, ps.windZ);
+			double k = sheltered ? 0 : p.isSneaking() ? 0.22 : 1;
+			if (k > 0) {
+				double f = 0.075 * k;
+				p.setVelocity(p.getVelocity().add(ps.windX * f, p.isOnGround() ? 0.015 * k : 0, ps.windZ * f));
 				p.networkHandler.sendPacket(new EntityVelocityUpdateS2CPacket(p));
 			}
 			return;
 		}
-		if (r.warn > 0) {
-			r.warn--;
-			if (r.warn == 0) r.gust = 18 + p.getRandom().nextInt(14);
+		if (ps.warn > 0) {
+			if (--ps.warn == 0) ps.gust = 22 + p.getRandom().nextInt(18);
 			return;
 		}
-		if (--r.windIn <= 0) {
-			r.windIn = 160 + p.getRandom().nextInt(240);
-			r.warn = 30;
-			r.side = p.getRandom().nextBoolean() ? 1 : -1;
-			p.getEntityWorld().playSound(null, p.getX(), p.getY(), p.getZ() - 6 * r.side, SoundEvents.ITEM_ELYTRA_FLYING, SoundCategory.AMBIENT, 0.9f, 0.6f);
-			p.sendMessage(Text.literal(r.side > 0 ? "≈ wind from the north ≈  hold Shift" : "≈ wind from the south ≈  hold Shift").formatted(Formatting.GRAY), true);
+		if (--ps.windIn <= 0) {
+			ps.windIn = 180 + p.getRandom().nextInt(260);
+			ps.warn = 36;
+			double a = p.getRandom().nextDouble() * Math.PI * 2;
+			ps.windX = Math.cos(a);
+			ps.windZ = Math.sin(a);
+			Net.send(p, new Net.Wind((float) ps.windX, (float) ps.windZ, ps.warn, 40));
+			p.getEntityWorld().playSound(null, p.getX() - ps.windX * 8, p.getY(), p.getZ() - ps.windZ * 8, SoundEvents.ITEM_ELYTRA_FLYING, SoundCategory.AMBIENT, 1.0f, 0.55f);
 		}
 	}
 
-	private static void wood(ServerPlayerEntity p, long seed) {
-		double[] e = Sector.HOLLOW_WOOD.exit(seed);
-		int g = WoodGen.ground(seed, (int) e[0], (int) e[1]);
-		if (Math.hypot(p.getX() - e[0], p.getZ() - e[1]) < 2.5 && p.getY() < g - 2) advance(p, Sector.HOLLOW_WOOD);
+	/** Rock (or anything solid) between you and the wind, at body height. */
+	private static boolean sheltered(ServerPlayerEntity p, double wx, double wz) {
+		ServerWorld w = p.getEntityWorld();
+		for (int i = 1; i <= 2; i++) {
+			BlockPos b = BlockPos.ofFloored(p.getX() - wx * i, p.getY() + 0.6, p.getZ() - wz * i);
+			if (w.getBlockState(b).isSolidBlock(w, b)) return true;
+		}
+		return false;
 	}
 
-	private static void spread(ServerPlayerEntity p, long seed) {
+	private static void forest(ServerPlayerEntity p, long seed) {
+		double[] e = Exits.near(seed, p.getX(), p.getZ());
+		if (e == null) return;
+		int g = ForestTerrain.ground(seed, (int) Math.floor(e[0]), (int) Math.floor(e[1]));
+		if (Math.hypot(p.getX() - e[0], p.getZ() - e[1]) < 2.5 && p.getY() < g - 5) advance(p, Sector.FOREST);
+	}
+
+	private static void hollow(ServerPlayerEntity p, long seed) {
+		double[] e = Exits.near(seed, p.getX(), p.getZ());
+		if (e != null && Math.hypot(p.getX() - e[0], p.getZ() - e[1]) < 3 && p.getY() < HollowTerrain.FLOOR - 6) advance(p, Sector.HOLLOW);
+	}
+
+	private static void ash(ServerPlayerEntity p, long seed) {
+		// the door: walk through it once it's open
+		double[] e = Exits.near(seed, p.getX(), p.getZ());
+		if (e == null) return;
+		int ex = (int) Math.floor(e[0]), ez = (int) Math.floor(e[1]);
+		ServerWorld w = p.getEntityWorld();
+		BlockPos door = new BlockPos(ex, AshTerrain.ground(seed, ex, ez) + 1, ez);
+		BlockState d = w.getBlockState(door);
+		if (p.getBlockPos().equals(door) && d.contains(net.minecraft.block.DoorBlock.OPEN) && d.get(net.minecraft.block.DoorBlock.OPEN)) advance(p, Sector.ASH);
+	}
+
+	private static void sky(ServerPlayerEntity p, long seed) {
+		double[] e = Exits.near(seed, p.getX(), p.getZ());
+		if (e != null && Math.hypot(p.getX() - e[0], p.getZ() - e[1]) < 4 && p.getY() < SkyTerrain.CLOUD - 4) { advance(p, Sector.SKY); return; }
+		if (p.getY() < SkyTerrain.CLOUD - 30) throwOut(p, "You fell through the sky.");
+	}
+
+	private static void lava(ServerPlayerEntity p, long seed) {
 		ServerWorld w = p.getEntityWorld();
 		BlockPos bp = p.getBlockPos();
-		if (w.getBlockState(bp).isOf(Blocks.NETHER_PORTAL) || w.getBlockState(bp.up()).isOf(Blocks.NETHER_PORTAL)) {
-			throwOut(p, "The fire took you.");
-			return;
+		if (w.getBlockState(bp).isOf(Blocks.NETHER_PORTAL) || w.getBlockState(bp.up()).isOf(Blocks.NETHER_PORTAL)) throwOut(p, "The fire took you.");
+	}
+
+	// ------------------------------------------------------------------ the cold
+
+	/** The frost bar: fills in the open, slower under cover, empties by a campfire. Full = it hurts. */
+	private static void frost(ServerPlayerEntity p, P ps, Sector s) {
+		ServerWorld w = p.getEntityWorld();
+		if (p.age % 10 == 0) ps.warm = nearFire(w, p.getBlockPos());
+		float before = ps.frost;
+		if (ps.warm) ps.frost = Math.max(0, ps.frost - 0.6f); // about 8 seconds by a fire to thaw completely
+		else {
+			boolean covered = !w.isSkyVisible(p.getBlockPos().up());
+			float rate = 100f / (20 * 150); // 2.5 minutes from warm to frozen in the open
+			if (covered) rate *= 0.35f;
+			if (Storms.active(w) && !covered) rate *= 2.6f;
+			ps.frost = Math.min(100, ps.frost + rate);
 		}
-		double[] h = SpreadGen.hole(seed);
-		if (Math.hypot(p.getX() - h[0], p.getZ() - h[1]) < 2.2 && p.getY() < SpreadGen.BASE - 1) {
-			throwOut(p, State.get().winner.isEmpty() ? "You left with nothing." : null);
+		if (ps.frost >= 100 && p.age % 40 == 0) {
+			p.damage(w, w.getDamageSources().freeze(), 2f);
+			p.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 50, 1, false, false));
 		}
+		// vanilla's frozen screen edge, scaled to the bar (never far enough to do vanilla damage)
+		p.setFrozenTicks((int) (ps.frost / 100f * 139));
+		int shown = Math.round(ps.frost);
+		if (shown != ps.lastFrostSent && (p.age % 5 == 0 || Math.abs(shown - ps.lastFrostSent) > 3 || before > ps.frost)) {
+			ps.lastFrostSent = shown;
+			Net.send(p, new Net.Frost(shown));
+		}
+	}
+
+	private static boolean nearFire(ServerWorld w, BlockPos at) {
+		for (BlockPos b : BlockPos.iterate(at.add(-4, -2, -4), at.add(4, 2, 4))) {
+			BlockState s = w.getBlockState(b);
+			if (s.isOf(Blocks.CAMPFIRE) && s.get(CampfireBlock.LIT)) return true;
+		}
+		return false;
 	}
 
 	// ------------------------------------------------------------------ helpers

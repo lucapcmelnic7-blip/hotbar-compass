@@ -50,7 +50,32 @@ public final class Net {
 		@Override public Id<? extends CustomPayload> getId() { return ID; }
 	}
 
+	/** The frost bar, 0..100. */
+	public record Frost(int value) implements CustomPayload {
+		public static final Id<Frost> ID = key("frost");
+		public static final PacketCodec<RegistryByteBuf, Frost> CODEC = PacketCodec.tuple(PacketCodecs.VAR_INT, Frost::value, Frost::new);
+		@Override public Id<? extends CustomPayload> getId() { return ID; }
+	}
+
+	/** A gust is coming from (dx, dz): visible wind thickens for `warn` ticks, then blows for about `gust`. */
+	public record Wind(float dx, float dz, int warn, int gust) implements CustomPayload {
+		public static final Id<Wind> ID = key("wind");
+		public static final PacketCodec<RegistryByteBuf, Wind> CODEC = PacketCodec.tuple(
+				PacketCodecs.FLOAT, Wind::dx, PacketCodecs.FLOAT, Wind::dz, PacketCodecs.VAR_INT, Wind::warn, PacketCodecs.VAR_INT, Wind::gust, Wind::new);
+		@Override public Id<? extends CustomPayload> getId() { return ID; }
+	}
+
+	/** Snowstorm strength for the client's whiteout (0 = clear). */
+	public record Storm(float strength) implements CustomPayload {
+		public static final Id<Storm> ID = key("storm");
+		public static final PacketCodec<RegistryByteBuf, Storm> CODEC = PacketCodec.tuple(PacketCodecs.FLOAT, Storm::strength, Storm::new);
+		@Override public Id<? extends CustomPayload> getId() { return ID; }
+	}
+
 	public static void register() {
+		PayloadTypeRegistry.playS2C().register(Frost.ID, Frost.CODEC);
+		PayloadTypeRegistry.playS2C().register(Wind.ID, Wind.CODEC);
+		PayloadTypeRegistry.playS2C().register(Storm.ID, Storm.CODEC);
 		PayloadTypeRegistry.playS2C().register(MusicPayload.ID, MusicPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(Talk.ID, Talk.CODEC);
 		PayloadTypeRegistry.playS2C().register(Ask.ID, Ask.CODEC);

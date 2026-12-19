@@ -1,0 +1,88 @@
+package dev.defynex.purgatory.gen;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.defynex.purgatory.Sector;
+import net.minecraft.block.BlockState;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.ChunkRegion;
+import net.minecraft.world.HeightLimitView;
+import net.minecraft.world.Heightmap;
+import net.minecraft.world.biome.source.BiomeAccess;
+import net.minecraft.world.biome.source.BiomeSource;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.gen.StructureAccessor;
+import net.minecraft.world.gen.chunk.Blender;
+import net.minecraft.world.gen.chunk.ChunkGenerator;
+import net.minecraft.world.gen.chunk.VerticalBlockSample;
+import net.minecraft.world.gen.noise.NoiseConfig;
+
+import java.util.EnumSet;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * The generator for every Purgatory sector: fills each new chunk straight from the sector's
+ * {@link Terrain} while the chunk is still being made (no block updates, no lag), forever in every direction.
+ */
+public final class SectorGenerator extends ChunkGenerator {
+	public static final MapCodec<SectorGenerator> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+			BiomeSource.CODEC.fieldOf("biome_source").forGetter(g -> g.biomeSource),
+			Codec.STRING.fieldOf("sector").forGetter(g -> g.sector.id),
+			Codec.LONG.optionalFieldOf("seed", 7_310_517L).forGetter(g -> g.seed)
+	).apply(i, SectorGenerator::new));
+
+	public final Sector sector;
+	public final long seed;
+	private final Terrain terrain;
+
+	public SectorGenerator(BiomeSource biomes, String sector, long seed) {
+		super(biomes);
+		Sector s = Sector.byId(sector);
+		this.sector = s == null ? Sector.LAKE : s;
+		this.seed = seed;
+		this.terrain = this.sector.terrain();
+	}
+
+	@Override
+	protected MapCodec<? extends ChunkGenerator> getCodec() { return CODEC; }
+
+	@Override
+	public CompletableFuture<Chunk> populateNoise(Blender blender, NoiseConfig noise, StructureAccessor structures, Chunk chunk) {
+		ChunkPos cp = chunk.getPos();
+		Terrain.Col col = new Terrain.Col(chunk);
+		for (int dx = 0; dx < 16; dx++) {
+			for (int dz = 0; dz < 16; dz++) {
+				col.lx = dx;
+				col.lz = dz;
+				terrain.column(col, seed, cp.getStartX() + dx, cp.getStartZ() + dz);
+			}
+		}
+		Heightmap.populateHeightmaps(chunk, EnumSet.of(Heightmap.Type.WORLD_SURFACE_WG, Heightmap.Type.OCEAN_FLOOR_WG,
+				Heightmap.Type.MOTION_BLOCKING, Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, Heightmap.Type.WORLD_SURFACE, Heightmap.Type.OCEAN_FLOOR));
+		return CompletableFuture.completedFuture(chunk);
+	}
+
+	@Override
+	public int getHeight(int x, int z, Heightmap.Type type, HeightLimitView world, NoiseConfig noise) {
+		return terrain.top(seed, x, z) + 1;
+	}
+
+	@Override
+	public VerticalBlockSample getColumnSample(int x, int z, HeightLimitView world, NoiseConfig noise) {
+		BlockState[] states = new BlockState[256];
+		terrain.column(new Terrain.Col(states), seed, x, z);
+		for (int i = 0; i < states.length; i++) if (states[i] == null) states[i] = Terrain.AIR;
+		return new VerticalBlockSample(0, states);
+	}
+
+	@Override public void carve(ChunkRegion region, long s, NoiseConfig noise, BiomeAccess biomes, StructureAccessor structures, Chunk chunk) {}
+	@Override public void buildSurface(ChunkRegion region, StructureAccessor structures, NoiseConfig noise, Chunk chunk) {}
+	@Override public void populateEntities(ChunkRegion region) {}
+	@Override public int getWorldHeight() { return 256; }
+	@Override public int getSeaLevel() { return terrain.sea(); }
+	@Override public int getMinimumY() { return 0; }
+	@Override public void appendDebugHudText(List<String> text, NoiseConfig noise, BlockPos pos) { text.add("Purgatory: " + sector.id); }
+}

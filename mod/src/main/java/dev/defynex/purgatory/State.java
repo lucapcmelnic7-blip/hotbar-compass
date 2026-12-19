@@ -26,11 +26,11 @@ public final class State {
 	public String winner = "", winnerName = "";
 	public boolean weaponGiven = false;
 	public NbtElement weapon = null;
-	/** Where the ferry waits on your lake, and the route it rows to the cave (last point = inside the cave). */
-	public boolean restSet = false;
-	public double restX, restY, restZ;
-	public float restYaw;
-	public final java.util.List<double[]> route = new java.util.ArrayList<>();
+	/** The skull cave: walking into this box (in this world) takes you in. */
+	public String entranceWorld = "";
+	public int[] entrance = null; // x1 y1 z1 x2 y2 z2, inclusive, sorted
+	/** When the event opens (epoch millis); 0 = as soon as it isn't closed. */
+	public long opensAt = 0;
 	/** Items and game mode of players currently inside, keyed by uuid. */
 	public final Map<UUID, NbtCompound> held = new HashMap<>();
 
@@ -54,14 +54,10 @@ public final class State {
 			s.winnerName = n.getString("winnerName", "");
 			s.weaponGiven = n.getBoolean("weaponGiven", false);
 			s.weapon = n.get("weapon");
-			s.restSet = n.getBoolean("restSet", false);
-			s.restX = n.getDouble("restX", 0);
-			s.restY = n.getDouble("restY", 0);
-			s.restZ = n.getDouble("restZ", 0);
-			s.restYaw = n.getFloat("restYaw", 0);
-			for (NbtElement el : n.getListOrEmpty("route")) {
-				if (el instanceof NbtCompound c) s.route.add(new double[]{c.getDouble("x", 0), c.getDouble("y", 0), c.getDouble("z", 0)});
-			}
+			s.entranceWorld = n.getString("entranceWorld", "");
+			int[] box = n.getIntArray("entrance").orElse(null);
+			s.entrance = box != null && box.length == 6 ? box : null;
+			s.opensAt = n.getLong("opensAt", 0L);
 			NbtCompound h = n.getCompoundOrEmpty("held");
 			for (String k : h.getKeys()) s.held.put(UUID.fromString(k), h.getCompoundOrEmpty(k));
 		} catch (Exception e) {
@@ -77,20 +73,9 @@ public final class State {
 		n.putString("winnerName", s.winnerName);
 		n.putBoolean("weaponGiven", s.weaponGiven);
 		if (s.weapon != null) n.put("weapon", s.weapon);
-		n.putBoolean("restSet", s.restSet);
-		n.putDouble("restX", s.restX);
-		n.putDouble("restY", s.restY);
-		n.putDouble("restZ", s.restZ);
-		n.putFloat("restYaw", s.restYaw);
-		NbtList route = new NbtList();
-		for (double[] r : s.route) {
-			NbtCompound c = new NbtCompound();
-			c.putDouble("x", r[0]);
-			c.putDouble("y", r[1]);
-			c.putDouble("z", r[2]);
-			route.add(c);
-		}
-		n.put("route", route);
+		n.putString("entranceWorld", s.entranceWorld);
+		if (s.entrance != null) n.putIntArray("entrance", s.entrance);
+		n.putLong("opensAt", s.opensAt);
 		NbtCompound h = new NbtCompound();
 		s.held.forEach((k, v) -> h.put(k.toString(), v));
 		n.put("held", h);
@@ -99,6 +84,17 @@ public final class State {
 		} catch (Exception e) {
 			Purgatory.LOGGER.error("Could not save purgatory.dat", e);
 		}
+	}
+
+	public boolean isOpen() {
+		return !closed && entrance != null && System.currentTimeMillis() >= opensAt;
+	}
+
+	public boolean inEntrance(ServerPlayerEntity p) {
+		if (entrance == null || !p.getEntityWorld().getRegistryKey().getValue().toString().equals(entranceWorld)) return false;
+		int[] b = entrance;
+		double x = p.getX(), y = p.getY(), z = p.getZ();
+		return x >= b[0] && x < b[3] + 1 && y >= b[1] && y < b[4] + 1 && z >= b[2] && z < b[5] + 1;
 	}
 
 	// ------------------------------------------------------------------ items

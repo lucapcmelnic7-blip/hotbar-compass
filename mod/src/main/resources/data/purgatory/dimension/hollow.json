@@ -1,0 +1,11 @@
+{
+  "type": "purgatory:hollow",
+  "generator": {
+    "type": "purgatory:sector",
+    "sector": "hollow",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "purgatory:hollow"
+    }
+  }
+}
