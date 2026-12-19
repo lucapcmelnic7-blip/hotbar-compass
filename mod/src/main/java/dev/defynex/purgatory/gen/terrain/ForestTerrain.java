@@ -30,6 +30,8 @@ public final class ForestTerrain implements Terrain {
 			TWIG = Blocks.PALE_OAK_FENCE.getDefaultState();
 
 	private static BlockState log(Direction.Axis a) { return LOG.with(PillarBlock.AXIS, a); }
+	/** Bark on every side: for roots and branches, so no cut ends show. */
+	private static BlockState wood(Direction.Axis a) { return Blocks2.FROZEN_WOOD.getDefaultState().with(PillarBlock.AXIS, a); }
 	private static BlockState snow(int n) { return Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, Math.max(1, Math.min(8, n))); }
 
 	public static int ground(long seed, int x, int z) {
@@ -102,7 +104,7 @@ public final class ForestTerrain implements Terrain {
 		boolean trunk = ox >= 0 && ox <= 1 && oz >= 0 && oz <= 1;
 		if (trunk) {
 			c.fill(tg + 5, tg + t[2], log(Direction.Axis.Y));
-			c.set(tg + 4, log(ox == oz ? Direction.Axis.X : Direction.Axis.Z));
+			c.set(tg + 4, wood(ox == oz ? Direction.Axis.X : Direction.Axis.Z));
 			for (int y = tg + 1; y < tg + 4; y++) c.set(y, AIR);
 			return false;
 		}
@@ -111,14 +113,14 @@ public final class ForestTerrain implements Terrain {
 		int r = Math.max(rx, rz);
 		if (r > 2) return true;
 		boolean corner = rx == r && rz == r;
-		if (r == 2 && corner) { c.fill(tg + 1, tg + 2, log(Direction.Axis.Y)); c.set(tg + 3, log(rx > 0 ? Direction.Axis.X : Direction.Axis.Z)); return false; }
+		if (r == 2 && corner) { c.fill(tg + 1, tg + 2, wood(Direction.Axis.Y)); c.set(tg + 3, wood(rx > 0 ? Direction.Axis.X : Direction.Axis.Z)); return false; }
 		if (r == 2 && (rx == 0 || rz == 0) && Noise.hash(seed + 12, ox + t[0], oz + t[1]) < 0.5) {
-			c.set(tg + 1, log(Direction.Axis.Y)); // a root reaching down between the arches
-			c.set(tg + 2, log(rx > 0 ? Direction.Axis.X : Direction.Axis.Z));
+			c.set(tg + 1, wood(Direction.Axis.Y)); // a root reaching down between the arches
+			c.set(tg + 2, wood(rx > 0 ? Direction.Axis.X : Direction.Axis.Z));
 			return false;
 		}
-		if (r == 2) { c.set(tg + 3, log(rx > rz ? Direction.Axis.X : Direction.Axis.Z)); c.set(tg + 4, snow(1)); return true; }
-		c.set(tg + 4, log(rx > rz ? Direction.Axis.X : Direction.Axis.Z));
+		if (r == 2) { c.set(tg + 3, wood(rx > rz ? Direction.Axis.X : Direction.Axis.Z)); c.set(tg + 4, snow(1)); return true; }
+		c.set(tg + 4, wood(rx > rz ? Direction.Axis.X : Direction.Axis.Z));
 		if (corner) c.set(tg + 5, snow(2));
 		return true;
 	}
@@ -141,7 +143,7 @@ public final class ForestTerrain implements Terrain {
 			for (int k = 1; k <= len; k++) {
 				if (sx + d[0] * k != ox || sz + d[1] * k != oz) continue;
 				int y = y0 + k / 2;
-				c.set(y, log(d[0] != 0 ? Direction.Axis.X : Direction.Axis.Z));
+				c.set(y, wood(d[0] != 0 ? Direction.Axis.X : Direction.Axis.Z));
 				if (k == len) {
 					c.set(y + 1, TWIG);
 					int moss = 1 + (int) (Noise.hash(seed + 71 + i, t[0], t[1]) * 4);
@@ -153,8 +155,8 @@ public final class ForestTerrain implements Terrain {
 		}
 		// a forked crown
 		int top = tg + t[2];
-		if (ox == (big ? 2 : 1) && oz == 0) { c.set(top - 1, log(Direction.Axis.X)); c.set(top, log(Direction.Axis.Y)); c.set(top + 1, TWIG); }
-		if (ox == -1 && oz == (big ? 1 : 0)) { c.set(top + 1, log(Direction.Axis.Y)); c.set(top + 2, TWIG); }
+		if (ox == (big ? 2 : 1) && oz == 0) { c.set(top - 1, wood(Direction.Axis.X)); c.set(top, wood(Direction.Axis.Y)); c.set(top + 1, TWIG); }
+		if (ox == -1 && oz == (big ? 1 : 0)) { c.set(top + 1, wood(Direction.Axis.Y)); c.set(top + 2, TWIG); }
 	}
 
 	@Override

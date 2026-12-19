@@ -62,10 +62,10 @@ public final class AshTerrain implements Terrain {
 	public double[] showcase(long seed) {
 		for (int cx = 5; cx < 12; cx++) for (int cz = 5; cz < 12; cz++) {
 			if (Noise.hash(seed + 9, cx, cz) >= 0.5) continue;
-			int sx = cx * 37 + 6 + (int) (Noise.hash(seed + 10, cx, cz) * 25), sz = cz * 37 + 6 + (int) (Noise.hash(seed + 11, cx, cz) * 25);
+			int sx = cx * 37 + 7 + (int) (Noise.hash(seed + 10, cx, cz) * 23), sz = cz * 37 + 7 + (int) (Noise.hash(seed + 11, cx, cz) * 23);
 			Direction face = Direction.fromHorizontalQuarterTurns((int) (Noise.hash(seed + 12, cx, cz) * 4));
-			double camX = sx + 0.5 + face.getOffsetX() * 8, camZ = sz + 0.5 + face.getOffsetZ() * 8;
-			return new double[]{camX, ground(seed, sx, sz) + 6, camZ, face.getOpposite().getPositiveHorizontalDegrees(), 5};
+			double camX = sx + 0.5 + face.getOffsetX() * 13, camZ = sz + 0.5 + face.getOffsetZ() * 13;
+			return new double[]{camX, ground(seed, sx, sz) + 9, camZ, face.getOpposite().getPositiveHorizontalDegrees(), 5};
 		}
 		return null;
 	}
@@ -76,55 +76,74 @@ public final class AshTerrain implements Terrain {
 		return Blocks.TUFF_BRICK_STAIRS.getDefaultState().with(StairsBlock.FACING, facing).with(StairsBlock.HALF, top ? BlockHalf.TOP : BlockHalf.BOTTOM);
 	}
 
+	private static boolean ell(int u, int v, double w, double d) { return (u / w) * (u / w) + (v / d) * (v / d) <= 1.0; }
+
 	/**
-	 * A robed figure, 11 high on a plinth, sunk a little: hood, shoulders, hands folded or hanging, a blank face.
-	 * Some are missing a head or an arm. They all face where they're facing for a reason nobody remembers.
+	 * The statue's shape: a robed, hooded figure about 16 high. u runs across the shoulders, v toward the face,
+	 * y up from the feet. 0 = nothing, 1 = stone, 2 = the face, 3 = a slab.
+	 */
+	static int figure(int u, int v, int y, boolean prayer, boolean noHead, boolean noArm) {
+		int au = Math.abs(u);
+		if (y <= 1 && ell(u, v, 2.9, 2.0)) return 1;                      // the hem, spread on the plinth
+		if (y >= 2 && y <= 4 && ell(u, v, 2.4, 1.6)) return 1;
+		if (y >= 5 && y <= 7 && ell(u, v, 2.05, 1.3)) return 1;           // the waist
+		if (y >= 8 && y <= 9 && ell(u, v, 2.3, 1.3)) return 1;            // the chest
+		if (y == 10 && au <= 2 && Math.abs(v) <= 1) return 1;
+		boolean arm = !(noArm && u == 3) && !(noArm && u == 2 && prayer);
+		if (y == 10 && au == 3 && v == 0 && arm) return 1;                 // shoulders
+		if (!prayer && au == 3 && v == 0 && y >= 5 && y <= 9 && arm) return 1; // arms hanging
+		if (prayer && v == 2 && au <= 1 && y >= 6 && y <= 8) return 1;    // hands folded in front
+		if (prayer && au == 2 && v == 1 && y >= 7 && y <= 9 && arm) return 1;
+		if (noHead) return y == 11 && au <= 1 && Math.abs(v) <= 1 ? 3 : 0;
+		if (y == 11 && au <= 1 && Math.abs(v) <= 1) return 1;              // the hood's collar
+		if (y >= 12 && y <= 14) {
+			if (u == 0 && v == 1 && y == 13) return 2;                    // the face, deep in the hood
+			if (au <= 1 && v >= -1 && v <= 0) return 1;
+			if (au == 2 && v >= -1 && v <= 1) return 1;                   // hood sides
+			if (au <= 1 && v == -2) return 1;                             // hood back
+			if (u == 0 && v == 1 && y == 12) return 1;                    // chin
+			if (y == 14 && au == 1 && v == 1) return 1;                   // the brim
+		}
+		if (y == 15 && au <= 1 && Math.abs(v) <= 1) return 1;
+		if (y == 15 && ((au == 2 && v == 0) || (u == 0 && v == 2))) return 3;
+		return 0;
+	}
+
+	/**
+	 * A statue of one of the people from earlier drafts: a hooded figure on a stepped plinth, sunk a little.
+	 * Some have their hands folded; some have lost an arm or their head, which lies in the ash at their feet.
 	 */
 	private static void statue(Col c, long seed, int x, int z, int cx, int cz) {
 		if (Noise.hash(seed + 9, cx, cz) >= 0.5) return;
-		int sx = cx * 37 + 6 + (int) (Noise.hash(seed + 10, cx, cz) * 25), sz = cz * 37 + 6 + (int) (Noise.hash(seed + 11, cx, cz) * 25);
-		if (Terrain.dist(sx, sz, Exits.ARRIVE_X, Exits.ARRIVE_Z) < 7) return;
+		int sx = cx * 37 + 7 + (int) (Noise.hash(seed + 10, cx, cz) * 23), sz = cz * 37 + 7 + (int) (Noise.hash(seed + 11, cx, cz) * 23);
+		if (Terrain.dist(sx, sz, Exits.ARRIVE_X, Exits.ARRIVE_Z) < 8) return;
 		int ox = x - sx, oz = z - sz;
-		if (Math.abs(ox) > 2 || Math.abs(oz) > 2) return;
+		if (Math.abs(ox) > 4 || Math.abs(oz) > 4) return;
 		Direction face = Direction.fromHorizontalQuarterTurns((int) (Noise.hash(seed + 12, cx, cz) * 4));
-		// u: across the shoulders (right of the face), v: toward the face
 		int u = face.getAxis() == Direction.Axis.Z ? ox * -face.getOffsetZ() : oz * face.getOffsetX();
 		int v = ox * face.getOffsetX() + oz * face.getOffsetZ();
-		int sink = (int) (Noise.hash(seed + 13, cx, cz) * 4);
+		int sink = (int) (Noise.hash(seed + 13, cx, cz) * 5);
 		int b = ground(seed, sx, sz) - sink;
-		boolean noHead = Noise.hash(seed + 14, cx, cz) < 0.2, noArm = Noise.hash(seed + 15, cx, cz) < 0.3, prayer = Noise.hash(seed + 16, cx, cz) < 0.5;
+		boolean noHead = Noise.hash(seed + 14, cx, cz) < 0.2, noArm = Noise.hash(seed + 15, cx, cz) < 0.3, prayer = Noise.hash(seed + 16, cx, cz) < 0.45;
 		int au = Math.abs(u), av = Math.abs(v);
-		// the plinth: 5x5 base, 3x3 step
-		if (au <= 2 && av <= 2) c.fill(b - 4, b, (au == 2 || av == 2) ? BRICK : P_TUFF);
-		if (au <= 1 && av <= 1) c.set(b + 1, au == 0 && av == 0 ? C_TUFF : BRICK);
-		if (au == 2 && av == 2) c.set(b + 1, Blocks.TUFF_BRICK_SLAB.getDefaultState());
-		int f = b + 2; // feet
-		// the robe: wide at the bottom, falling straight
-		if (au <= 1 && v >= -1 && v <= 0) c.fill(f, f + 4, STATUE);
-		if (au == 1 && v == 1) c.set(f, stair(face.getOpposite(), false)); // hem spreading forward
-		if (au == 0 && v == 1) c.fill(f, f + 1, STATUE);
-		// body and shoulders
-		if (au <= 1 && v == 0) c.fill(f + 5, f + 7, STATUE);
-		if (au <= 1 && v == -1) c.fill(f + 5, f + 6, STATUE);
-		if (au == 2 && v == 0 && !(noArm && u == 2)) {
-			c.set(f + 7, stair(u > 0 ? (face.rotateYCounterclockwise()) : face.rotateYClockwise(), true)); // shoulder
-			if (!prayer) c.fill(f + 3, f + 6, STATUE);   // arms hanging at the sides
+		// the plinth: a broad step, then a narrower one
+		if (au <= 4 && av <= 4) {
+			c.fill(b - 5, b, (au == 4 || av == 4) ? BRICK : P_TUFF);
+			if ((au == 4 || av == 4) && Noise.hash(seed + 17, x, z) < 0.25) c.set(b, C_TUFF);
 		}
-		if (prayer && au <= 1 && v == 1) c.set(f + 5, au == 0 ? STATUE : stair(face.getOpposite(), true)); // hands folded in front
-		// hood and head
-		if (!noHead) {
-			if (au == 0 && v == 0) {
-				c.set(f + 8, Blocks2.STATUE_HEAD.getDefaultState().with(HorizontalFacingBlock.FACING, face));
-				c.set(f + 9, STATUE);
-			}
-			if (au == 1 && v == 0) c.set(f + 8, stair(u > 0 ? face.rotateYCounterclockwise() : face.rotateYClockwise(), false));
-			if (au == 0 && v == -1) c.fill(f + 7, f + 9, STATUE);
-			if (au == 0 && v == 1) c.set(f + 9, Blocks.TUFF_BRICK_SLAB.getDefaultState().with(SlabBlock.TYPE, SlabType.TOP)); // the hood's brim
-		} else if (au == 0 && v == 0) {
-			c.set(f + 8, Blocks.TUFF_BRICK_SLAB.getDefaultState()); // the broken neck
+		if (au <= 3 && av <= 3) c.set(b + 1, (au == 3 || av == 3) ? Blocks.TUFF_BRICK_SLAB.getDefaultState() : BRICK);
+		int f = b + 2;
+		for (int y = 0; y <= 15; y++) {
+			int m = figure(u, v, y, prayer, noHead, noArm);
+			if (m == 1) c.set(f + y, STATUE);
+			else if (m == 2) c.set(f + y, Blocks2.STATUE_HEAD.getDefaultState().with(HorizontalFacingBlock.FACING, face));
+			else if (m == 3) c.set(f + y, Blocks.TUFF_BRICK_SLAB.getDefaultState());
 		}
-		// what fell off lies in the ash in front
-		if (noHead && u == 1 && v == 2) c.set(ground(seed, x, z) + 1, Blocks2.STATUE_HEAD.getDefaultState().with(HorizontalFacingBlock.FACING, face.rotateYClockwise()));
+		// the head that fell, lying in the ash in front
+		if (noHead && u == 2 && v == 4) {
+			int g = ground(seed, x, z);
+			c.set(g + 1, Blocks2.STATUE_HEAD.getDefaultState().with(HorizontalFacingBlock.FACING, face.rotateYClockwise()));
+		}
 	}
 
 	// ------------------------------------------------------------------ ruins

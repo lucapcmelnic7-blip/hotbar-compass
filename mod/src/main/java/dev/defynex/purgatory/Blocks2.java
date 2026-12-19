@@ -100,6 +100,7 @@ public final class Blocks2 {
 	public static final Block ASH = register("ash", s -> new Block(world(s, BlockSoundGroup.SAND)));
 	public static final Block ASH_LAYER = register("ash_layer", s -> new AshLayerBlock(world(s, BlockSoundGroup.SAND).replaceable().nonOpaque()));
 	public static final Block FROZEN_LOG = register("frozen_log", s -> new net.minecraft.block.PillarBlock(world(s, BlockSoundGroup.WOOD)));
+	public static final Block FROZEN_WOOD = register("frozen_wood", s -> new net.minecraft.block.PillarBlock(world(s, BlockSoundGroup.WOOD)));
 	public static final Block STATUE_STONE = register("statue_stone", s -> new Block(world(s, BlockSoundGroup.TUFF)));
 	public static final Block STATUE_HEAD = register("statue_head", s -> new StatueHeadBlock(world(s, BlockSoundGroup.TUFF)));
 	public static final Block SPREAD_ROCK = register("spread_rock", s -> new Block(world(s, BlockSoundGroup.BASALT)));
