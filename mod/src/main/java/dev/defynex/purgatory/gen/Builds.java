@@ -59,7 +59,7 @@ public final class Builds {
 
 	private static final Map<Sector, List<Layer>> LAYERS = Map.of(
 			Sector.LAKE, List.of(new Layer(120, 0.55, Seat.WATER, p("lake/wreck_0", 2, 4), p("lake/wreck_1", 3, 5), p("lake/wreck_2", 3, 6)),
-					new Layer(260, 0.75, Seat.WATER, p("lake/ferryman", 1, 7))),
+					new Layer(260, 0.75, Seat.WATER, p("lake/ferryman", 3, 7), p("lake/drowned_tower", 2, 6))),
 			Sector.MOUNTAIN, List.of(new Layer(170, 0.5, Seat.GROUND, p("ridge/outpost", 2, 12), p("ridge/outpost_ruin", 3, 12), p("ridge/monastery", 4, 10))),
 			Sector.FOREST, List.of(
 					new Layer(110, 0.6, Seat.GROUND, p("forest/frozen_fountain", 2, 1), p("forest/frozen_fountain_ruin", 2, 1),
@@ -76,7 +76,7 @@ public final class Builds {
 							p("ash/obelisk", 4, 1), p("ash/obelisk_broken", 3, 1))),
 					new Layer(380, 0.7, Seat.GROUND, p("ash/dragon_skeleton", 2, 4), p("ash/bone_colossus", 2, 5), p("ash/veiled_watcher", 2, 1), p("ash/ziggurat", 2, 7))),
 			Sector.SKY, List.of(new Layer(120, 0.5, Seat.HANG, p("sky/house_hanging", 3, 1), p("sky/gate_hanging", 2, 1), p("sky/chapel_hanging", 3, 1))),
-			Sector.LAVA, List.of(new Layer(150, 0.45, Seat.LAVA, p("lava/bone_dragon", 2, 6), p("lava/rib_gate", 3, 8), p("lava/great_gate", 4, 6)))
+			Sector.LAVA, List.of(new Layer(150, 0.45, Seat.LAVA, p("lava/bone_dragon", 2, 6), p("lava/rib_gate", 3, 8), p("lava/great_gate", 4, 6), p("lava/throne", 3, 4)))
 	);
 
 	/** The biggest build is about 260 long: sites this far from a chunk can still reach into it. */
@@ -356,7 +356,8 @@ public final class Builds {
 			double d = s.temple ? 9 : Math.min(90, span * 0.85 + 8);
 			double ang = Math.floorMod(s.pos.asLong(), 360) * Math.PI / 180;
 			double x = c.getX() + Math.cos(ang) * d, z = c.getZ() + Math.sin(ang) * d;
-			double y = s.temple ? LavaTerrain.ALTAR_Y + 3 : s.box.getMinY() + s.box.getBlockCountY() * 0.45 + d * 0.3;
+			double y = s.temple ? LavaTerrain.ALTAR_Y + 3 : gen.sector == Sector.SKY ? s.box.getMinY() - 2 - d * 0.15
+					: s.box.getMinY() + s.box.getBlockCountY() * 0.45 + d * 0.3;
 			double ty = s.temple ? LavaTerrain.ALTAR_Y + 1 : s.box.getMinY() + s.box.getBlockCountY() * 0.4;
 			double yaw = Math.toDegrees(Math.atan2(-(c.getX() - x), c.getZ() - z));
 			double pitch = -Math.toDegrees(Math.atan2(ty - y, Math.hypot(c.getX() - x, c.getZ() - z)));

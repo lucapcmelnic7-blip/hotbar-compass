@@ -43,7 +43,7 @@
         "particle": {
           "type": "minecraft:white_ash"
         },
-        "probability": 0.12
+        "probability": 0.05
       }
     ]
   }

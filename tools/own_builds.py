@@ -346,6 +346,116 @@ def great_gate():
     return v
 
 
+# ============================================================ more: a drowned bell tower leaning in the lake
+def drowned_tower():
+    v = Vox(30, 60, 30, 'drowned_tower')
+    c = 12
+    hw = 5
+    body = np.zeros(v.a.shape, bool)
+    lean = 0.16
+    sx = c + lean * v.y  # the tower leans toward +x
+    body = (np.abs(v.x - sx) <= hw) & (np.abs(v.z - c) <= hw) & (v.y < 50)
+    hollow = (np.abs(v.x - sx) <= hw - 2) & (np.abs(v.z - c) <= hw - 2) & (v.y > 0)
+    # buttressed corners
+    corners = (np.abs(np.abs(v.x - sx) - hw) < 1.3) & (np.abs(np.abs(v.z - c) - hw) < 1.3) & (v.y < 46)
+    shell = (body & ~hollow) | corners
+    v.mix(shell, DEEP, scale=7)
+    v.mix(shell & ((v.y % 10) < 1), [('polished_blackstone_bricks', 1)])
+    # tall pointed openings on every face, two storeys
+    for y0 in (14, 30):
+        for d in (-1, 1):
+            u = v.z - c
+            m = (np.abs(u) < 1.6) & (v.y >= y0) & (v.y < y0 + 7) & (np.abs(v.x - (sx + d * (hw - 1))) < 1.3)
+            m |= (np.abs(u) < 0.9) & (v.y >= y0 + 7) & (v.y < y0 + 9) & (np.abs(v.x - (sx + d * (hw - 1))) < 1.3)
+            v.clear(m)
+            m2 = (np.abs(v.x - sx) < 1.6) & (v.y >= y0) & (v.y < y0 + 7) & (np.abs(v.z - (c + d * (hw - 1))) < 1.3)
+            m2 |= (np.abs(v.x - sx) < 0.9) & (v.y >= y0 + 7) & (v.y < y0 + 9) & (np.abs(v.z - (c + d * (hw - 1))) < 1.3)
+            v.clear(m2)
+    # the broken top: ragged, the spire long gone
+    v.clear(body & (v.y > 44 + noise3(v.x, v.y, v.z, 3, 8) * 3.5))
+    v.clear(corners & (v.y > 41 + noise3(v.x, v.y, v.z, 3, 9) * 4))
+    # the bell still hangs in the upper storey
+    bx = int(c + lean * 36)
+    for y in range(37, 44):
+        v.set(bx, y, c, 'iron_chain[axis=y,waterlogged=false]')
+    v.set(bx, 36, c, 'bell[attachment=ceiling,facing=north,powered=false]')
+    v.set(bx, 35, c, 'air')
+    # drowned rubble round the foot
+    rub = (v.y < 3) & ((v.x - c) ** 2 + (v.z - c) ** 2 < 13 ** 2) & (noise3(v.x, v.y * 3, v.z, 3, 10) > 1.0) & ~body
+    v.mix(rub, [('cobbled_deepslate', 2), ('deepslate_tiles', 1), ('mossy_cobblestone', 1)])
+    return v
+
+
+# ============================================================ more: a colossal head toppled into the ash
+def toppled_head():
+    W = 44
+    v = Vox(W, 26, 40, 'toppled_head')
+    # a calm face, eyes closed; it lies on its right cheek, so the "up" of the face is +x
+    cx, cy, cz = 20, 10, 20
+    # local face coords: f (forward = -z), u (up = +x), s (side = y)
+    u = v.x - cx; sd = v.y - cy; f = -(v.z - cz)
+    head = (u / 14) ** 2 + (sd / 11) ** 2 + (f / 12) ** 2 <= 1
+    jaw = ((u + 9) / 8) ** 2 + (sd / 9) ** 2 + ((f - 2) / 10) ** 2 <= 1
+    nose = ((u - 0.5) / 4.5) ** 2 + (sd / 2.2) ** 2 + ((f - 12.2) / 2.2) ** 2 <= 1
+    brow = ((u - 5) / 2.2) ** 2 + (sd / 9.5) ** 2 + ((f - 10) / 2.8) ** 2 <= 1
+    lips = ((u + 6) / 1.2) ** 2 + (sd / 4.2) ** 2 + ((f - 11.2) / 1.6) ** 2 <= 1
+    cheeks = ((u + 1) / 4) ** 2 + ((np.abs(sd) - 5.5) / 3.5) ** 2 + ((f - 8.5) / 3) ** 2 <= 1
+    face = head | jaw | nose | brow | lips | cheeks
+    v.mix(face, CALC + [('bone_block[axis=y]', 0.5)], scale=9)
+    # closed eyes: two shallow grooves under the brow
+    eyes = (np.abs(u - 2.6) < 0.6) & (np.abs(np.abs(sd) - 4.5) < 2.2) & (f > 9.2) & (f < 11.5)
+    v.put(eyes & face, 'polished_tuff')
+    v.put(((np.abs(u + 6) < 0.5) & (np.abs(sd) < 3.5) & (f > 11.5)) & face, 'polished_tuff')
+    # a crown of rays behind the head, some snapped off
+    for k in range(9):
+        a = -1.2 + k * 0.3
+        L = 8 if k % 2 else 11
+        if k in (2, 6):
+            L = 4
+        p0 = (cx + math.cos(a) * 12, cy, cz + 4 + math.sin(a) * 6)
+        p1 = (cx + math.cos(a) * (12 + L), cy, cz + 6 + math.sin(a) * (6 + L * 0.5))
+        v.mix(v.capsule(p0, p1, (2.2, 0.6)), [('gold_block', 2), ('gilded_blackstone', 1), ('raw_gold_block', 1)])
+    # cracks running through, and a broken neck
+    cr = face & (np.abs(noise3(v.x, v.y, v.z, 6, 31)) < 0.06)
+    v.clear(cr & (v.y > 6))
+    v.mix(face & ((u + 15) < 2), [('cracked_stone_bricks', 1), ('tuff', 1)])
+    return v
+
+
+# ============================================================ more: the empty throne in the lava
+def throne():
+    v = Vox(36, 62, 30, 'throne')
+    c = 18
+    # three broad steps rising out of the lava
+    steps = np.zeros(v.a.shape, bool)
+    for i in range(4):
+        steps |= v.box(2 + i * 2, 0, 1 + i * 1.5, 34 - i * 2, 6 + i * 2, 29 - i * 1.5)
+    v.mix(steps, BLACK, scale=5)
+    seat = v.box(c - 7, 14, 8, c + 7, 18, 22)
+    back = v.box(c - 8, 14, 19, c + 8, 48, 24)
+    v.clear(v.box(c - 5, 18, 8, c + 5, 40, 19))
+    arms = (v.box(c - 9, 14, 7, c - 6, 24, 22) | v.box(c + 6, 14, 7, c + 9, 24, 22))
+    # the back narrows into a pointed crest with spikes
+    crest = v.gothic('z', c, 16, 40, 11, 19, 24)
+    spikes = np.zeros_like(steps)
+    for k in range(-3, 4):
+        x = c + k * 2.6
+        top = 58 - abs(k) * 3.5
+        spikes |= v.capsule((x, 44 - abs(k) * 1.5, 21.5), (x, top, 21.5), (1.2, 0.2))
+    body = seat | back | arms | crest | spikes
+    v.mix(body, [('polished_blackstone', 4), ('polished_blackstone_bricks', 2), ('chiseled_polished_blackstone', 1)], scale=6)
+    v.mix(spikes, [('blackstone', 2), ('gilded_blackstone', 1)])
+    # a sunken panel of crying obsidian in the back, and magma where the throne meets the steps
+    v.mix(v.box(c - 4, 24, 18.5, c + 4, 40, 19.5), [('crying_obsidian', 2), ('obsidian', 1)])
+    v.put(v.box(c - 9, 13, 6, c + 9, 14, 23) & (noise3(v.x, v.y, v.z, 3, 2) > 0.3), 'magma_block')
+    # lavafalls pouring from the armrests' lions' mouths are left out (they would flood); soul fire burns there instead
+    for x in (c - 7.5, c + 7.5):
+        v.set(int(x), 24, 8, 'soul_soil'); v.set(int(x), 25, 8, 'soul_fire')
+    # a long carpet of red up the steps to the empty seat
+    v.put(v.box(c - 2, 6, 1, c + 2, 15, 9) & ~np.roll(v.solid(), -1, axis=1) & v.solid(), 'red_wool')
+    return v
+
+
 ALL = {
     'lake/ferryman': (ferryman, None, 4671),
     'forest/cathedral': (cathedral, 'snow', 4671),
@@ -357,6 +467,8 @@ ALL = {
     'ash/ziggurat': (ziggurat, 'ash', 4671),
     'lava/great_gate': (great_gate, None, 4671),
     'sky/chapel_hanging': (lambda: cathedral(True), 'flip', 4671),
+    'lake/drowned_tower': (drowned_tower, None, 4671),
+    'lava/throne': (throne, None, 4671),
 }
 
 if __name__ == '__main__':
