@@ -51,6 +51,9 @@ fabricApi {
 }
 
 loom {
+	runs.matching { it.name == 'clientGameTest' }.configureEach {
+		vmArg "-Dfabric.client.gametest.disableNetworkSynchronizer=true"
+	}
 	runs {
 		smoke {
 			server()

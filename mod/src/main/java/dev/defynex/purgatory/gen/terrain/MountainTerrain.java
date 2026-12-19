@@ -121,7 +121,7 @@ public final class MountainTerrain implements Terrain {
 			} else {
 				c.fill(s - ROPE_LEN - 9, s, STONE); // a solid rim so the shaft has walls
 			}
-			if (x == r[0] && z == r[1]) c.fill(r[2] - ROPE_LEN, r[2] - 1, Blocks2.ROPE.getDefaultState());
+			if (x == r[0] && z == r[1]) c.fill(s - ROPE_LEN - 5, r[2] - 1, Blocks2.ROPE.getDefaultState());
 			// the beam across the shaft, on two posts
 			if (z == r[1] && Math.abs(x - r[0]) <= 3) c.set(r[2], LOG);
 			if (z == r[1] && Math.abs(x - r[0]) == 3) c.fill(s + 1, r[2] - 1, FENCE);
