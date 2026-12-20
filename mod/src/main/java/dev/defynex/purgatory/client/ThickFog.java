@@ -59,6 +59,6 @@ public final class ThickFog {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.world == null) return false;
 		var id = mc.world.getRegistryKey().getValue();
-		return id.getNamespace().equals("purgatory") && (id.getPath().equals("lake") || id.getPath().equals("hollow") || id.getPath().equals("caves"));
+		return id.getNamespace().equals("purgatory") && (id.getPath().equals("hollow") || id.getPath().equals("caves"));
 	}
 }

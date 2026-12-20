@@ -18,6 +18,22 @@ final class Smoke {
 
 	static void run(MinecraftServer server) {
 		boolean ok = true;
+		{
+			// the Ridge: how it meets the abyss. Edges = land next to the abyss; a tall edge is a cliff into nothing.
+			ServerWorld mw = server.getWorld(Sector.MOUNTAIN.key);
+			long seed = mw == null ? 0 : Run.seed(mw);
+			int edges = 0, tall = 0, steep = 0, land = 0;
+			int[] hist = new int[8];
+			for (int x = -300; x < 800; x += 1) for (int z = -300; z < 800; z += 3) {
+				int h = dev.defynex.purgatory.gen.terrain.MountainTerrain.surface(seed, x, z);
+				if (h < 0) continue;
+				land++;
+				int n = dev.defynex.purgatory.gen.terrain.MountainTerrain.surface(seed, x + 1, z);
+				if (n < 0) { edges++; hist[Math.min(7, (h - 147) / 4)]++; if (h > 158) tall++; }
+				else if (Math.abs(n - h) > 3) steep++;
+			}
+			Purgatory.LOGGER.info("SMOKE RIDGE land {} edges {} edgesTallerThan158 {} steepSteps {} edgeHeightHist(147+4k) {}", land, edges, tall, steep, java.util.Arrays.toString(hist));
+		}
 		for (Sector s : Sector.values()) {
 			ServerWorld w = server.getWorld(s.key);
 			if (w == null) { Purgatory.LOGGER.error("SMOKE FAIL {}: dimension missing", s.id); ok = false; continue; }

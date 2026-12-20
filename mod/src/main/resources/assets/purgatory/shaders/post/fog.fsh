@@ -69,7 +69,8 @@ void main() {
     // bright things (beams, lanterns, glowing blocks) shine through the dark
     float lum = dot(col.rgb, vec3(0.3, 0.59, 0.11));
     float fogLum = dot(FogColor.rgb, vec3(0.3, 0.59, 0.11));
-    if (fogLum < 0.5) f *= 1.0 - smoothstep(0.62, 0.92, lum) * 0.8;
+    float sat = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
+    if (fogLum < 0.5) f *= 1.0 - smoothstep(0.86, 0.98, lum + sat * 0.3) * 0.8;
     f *= Range.z;
     fragColor = vec4(mix(col.rgb, FogColor.rgb, f), col.a);
 }

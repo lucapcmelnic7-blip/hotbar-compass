@@ -88,12 +88,12 @@ public final class MountainTerrain implements Terrain {
 		double h = smoothRaw(seed, x + 0.5, z + 0.5);
 		// the arrival: a broad flat-topped shoulder so nobody starts on a knife edge
 		double da = Terrain.dist(x + 0.5, z + 0.5, Exits.ARRIVE_X, Exits.ARRIVE_Z);
-		if (da < 26) h = Math.max(h, 196 - Math.max(0, da - 14) * 1.4);
+		h = Math.max(h, 196 - Math.max(0, da - 14) * 1.1); // and it falls away gently on every side
 		// a lone peak around each exit, with the rope shaft in its top
 		double[] e = Exits.near(seed, x, z);
 		if (e != null) {
 			double de = Terrain.dist(x + 0.5, z + 0.5, e[0], e[1]);
-			if (de < 30) h = Math.max(h, 205 - de * de * 0.06);
+			h = Math.max(h, 205 - Math.min(de * de * 0.06, 18 + de * 1.1));
 		}
 		// below the knee the range doesn't break off: it eases down in long slopes into the cloud sea, and ends under it
 		if (h < EDGE) h = EDGE - (EDGE - h) * 0.28;
