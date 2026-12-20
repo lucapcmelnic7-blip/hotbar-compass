@@ -68,6 +68,27 @@ public final class Blocks2 {
 	public static final Block MIST = register("mist", s -> new Block(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL)
 			.noCollision().suffocates((st, w, p) -> false).blockVision((st, w, p) -> false).pistonBehavior(PistonBehavior.BLOCK)));
 
+	/**
+	 * The Black Lake below its surface: water you can swim and drown in, but it lets no light and no sight through.
+	 * The only water above it is the surface layer.
+	 */
+	public static final class BlackWaterBlock extends Block implements net.minecraft.block.Waterloggable {
+		public static final MapCodec<BlackWaterBlock> CODEC = createCodec(BlackWaterBlock::new);
+		public BlackWaterBlock(AbstractBlock.Settings s) { super(s); }
+		@Override protected MapCodec<? extends Block> getCodec() { return CODEC; }
+		@Override protected net.minecraft.fluid.FluidState getFluidState(BlockState st) { return net.minecraft.fluid.Fluids.WATER.getStill(false); }
+		@Override protected VoxelShape getCollisionShape(BlockState st, BlockView w, BlockPos pos, ShapeContext ctx) {
+			return net.minecraft.util.shape.VoxelShapes.empty();
+		}
+		@Override public boolean tryFillWithFluid(net.minecraft.world.WorldAccess w, BlockPos pos, BlockState st, net.minecraft.fluid.FluidState f) { return false; }
+		@Override public net.minecraft.item.ItemStack tryDrainFluid(net.minecraft.entity.LivingEntity e, net.minecraft.world.WorldAccess w, BlockPos pos, BlockState st) {
+			return net.minecraft.item.ItemStack.EMPTY;
+		}
+	}
+
+	public static final Block BLACK_WATER = register("black_water", s -> new BlackWaterBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WET_GRASS)
+			.noCollision().suffocates((st, w, p) -> false).blockVision((st, w, p) -> true).pistonBehavior(PistonBehavior.BLOCK).dropsNothing()));
+
 	public static final Block ROPE = register("rope", s -> new RopeBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL)
 			.nonOpaque().noCollision().pistonBehavior(PistonBehavior.BLOCK)));
 

@@ -1,13 +1,15 @@
 {
- "required": true,
- "package": "dev.defynex.purgatory.mixin.client",
- "compatibilityLevel": "JAVA_21",
- "client": [
-  "LoadingScreenMixin",
-  "FogMixin",
-  "LightmapMixin"
- ],
- "injectors": {
-  "defaultRequire": 1
- }
+  "required": true,
+  "package": "dev.defynex.purgatory.mixin.client",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "LoadingScreenMixin",
+    "LightmapMixin",
+    "WorldFogMixin",
+    "PostEffectProcessorAccess",
+    "PostEffectPassAccess"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

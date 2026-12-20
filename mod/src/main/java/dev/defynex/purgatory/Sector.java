@@ -20,7 +20,7 @@ import java.util.function.Supplier;
 public enum Sector {
 	LAKE("lake", "I", "The Black Lake", "", false, LakeTerrain::new),
 	MOUNTAIN("mountain", "II", "The Ridge", "", true, MountainTerrain::new),
-	FOREST("forest", "III", "The Frozen Wood", "dread", true, ForestTerrain::new),
+	FOREST("forest", "III", "The Frozen Wood", "dread", false, ForestTerrain::new),
 	HOLLOW("hollow", "IV", "The Hollow", "", false, HollowTerrain::new),
 	CAVES("caves", "V", "The Deep Stone", "", false, CaveTerrain::new),
 	ASH("ash", "VI", "The Ash", "", false, AshTerrain::new),

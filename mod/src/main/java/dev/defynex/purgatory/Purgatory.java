@@ -55,7 +55,6 @@ public class Purgatory implements ModInitializer {
 		Blocks2.init();
 		Net.register();
 		// the book of Null: the prize at the end of Purgatory, with its wormholes, menu and commands
-		new dev.defynex.purgatory.nullbook.NullBookMod().onInitialize();
 
 		ServerLifecycleEvents.SERVER_STARTED.register(s -> {
 			server = s;
@@ -94,11 +93,17 @@ public class Purgatory implements ModInitializer {
 			ServerPlayerEntity p = handler.getPlayer();
 			later(5, () -> {
 				if (p.isDisconnected()) return;
+				Net.send(p, State.get().shrinePacket());
 				Sector sec = Sector.of(p.getEntityWorld().getRegistryKey());
 				if (sec == null && State.get().held.containsKey(p.getUuid())) Run.throwOut(p, null);
 				else if (sec != null) Run.music(p, sec.music);
 			});
 		});
+		// nothing in Purgatory, and nothing of the skull, can be broken: only an admin in Creative can
+		net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, be) ->
+				!guarded(world, pos) || mayEdit(player));
+		net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player, world, hand, pos, dir) ->
+				guarded(world, pos) && !mayEdit(player) ? ActionResult.FAIL : ActionResult.PASS);
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
 			if (!(entity instanceof ServerPlayerEntity p) || !Run.inside(p)) return true;
 			p.setHealth(p.getMaxHealth());
@@ -217,8 +222,16 @@ public class Purgatory implements ModInitializer {
 					var at = p.getBlockPos().add(-pivot.getX(), -2, -pivot.getZ());
 					var data = new net.minecraft.structure.StructurePlacementData().setRotation(rot).setPosition(pivot).setIgnoreEntities(true)
 							.addProcessor(net.minecraft.structure.processor.BlockIgnoreStructureProcessor.IGNORE_STRUCTURE_BLOCKS);
-					t.get().place(sw, at, pivot, data, sw.getRandom(), 2);
 					var box = t.get().calculateBoundingBox(data, at);
+					// the land eased to meet it, the pond before its mouth, then the skull itself
+					var guard = Shrine.shape(sw, box, p.getHorizontalFacing());
+					t.get().place(sw, at, pivot, data, sw.getRandom(), 2);
+					State st = State.get();
+					st.shrineWorld = sw.getRegistryKey().getValue().toString();
+					st.shrine = new int[]{guard.getMinX(), guard.getMinY(), guard.getMinZ(), guard.getMaxX(), guard.getMaxY(), guard.getMaxZ()};
+					st.shrineCentre = new int[]{box.getCenter().getX(), box.getMinY(), box.getCenter().getZ()};
+					State.save(sw.getServer());
+					for (ServerPlayerEntity o : sw.getServer().getPlayerManager().getPlayerList()) Net.send(o, st.shrinePacket());
 					c.getSource().sendFeedback(() -> Text.literal("The skull is built (" + box.getMinX() + " " + box.getMinY() + " " + box.getMinZ() + " to "
 							+ box.getMaxX() + " " + box.getMaxY() + " " + box.getMaxZ() + "). Now mark its mouth with /purgatory entrance pos1 and pos2."), true);
 					return 1;
@@ -265,6 +278,16 @@ public class Purgatory implements ModInitializer {
 					return 1;
 				}))
 		));
+	}
+
+	/** Inside Purgatory, or within the skull's ground. */
+	public static boolean guarded(net.minecraft.world.World world, BlockPos pos) {
+		if (Sector.of(world.getRegistryKey()) != null) return true;
+		return State.get().inShrine(world.getRegistryKey().getValue().toString(), pos);
+	}
+
+	public static boolean mayEdit(net.minecraft.entity.player.PlayerEntity p) {
+		return p.isCreative() && p instanceof ServerPlayerEntity sp && sp.getEntityWorld().getServer().getPlayerManager().isOperator(sp.getPlayerConfigEntry());
 	}
 
 	private static boolean admin(ServerCommandSource src) {

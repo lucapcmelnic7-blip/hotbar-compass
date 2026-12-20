@@ -1,7 +1,0 @@
-{
- "required": true,
- "package": "dev.defynex.purgatory.nullbook.mixin",
- "compatibilityLevel": "JAVA_21",
- "mixins": ["NetherPortalBlockMixin", "PortalStaysMixin"],
- "injectors": {"defaultRequire": 1}
-}

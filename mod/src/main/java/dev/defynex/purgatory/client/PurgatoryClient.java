@@ -20,6 +20,7 @@ public class PurgatoryClient implements ClientModInitializer {
 
 		ClientPlayNetworking.registerGlobalReceiver(MusicPayload.ID, (p, ctx) -> ctx.client().execute(() -> Music.play(p.track())));
 		ClientPlayNetworking.registerGlobalReceiver(Net.Talk.ID, (p, ctx) -> ctx.client().execute(() -> Caption.show(p)));
+		ClientPlayNetworking.registerGlobalReceiver(Net.Shrine.ID, (p, ctx) -> ctx.client().execute(() -> ThickFog.shrine(p)));
 		ClientPlayNetworking.registerGlobalReceiver(Net.Fade.ID, (p, ctx) -> ctx.client().execute(() -> Fade.start(p)));
 		ClientPlayNetworking.registerGlobalReceiver(Net.Ask.ID, (p, ctx) -> ctx.client().execute(() ->
 				ctx.client().setScreen(new ChoiceScreen(p.id(), p.prompt(), p.options().split("\n")))));

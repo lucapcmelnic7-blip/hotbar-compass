@@ -89,7 +89,9 @@ public final class LakeTerrain implements Terrain {
 			c.fill(fl + 1, WATER, PULL_DOWN);
 			return;
 		}
-		c.fill(fl + 1, WATER, WATER_S);
+		// black water below the surface: you see nothing under it, swimming or looking down
+		c.fill(fl + 1, WATER - 1, dev.defynex.purgatory.Blocks2.BLACK_WATER.getDefaultState());
+		c.set(WATER, WATER_S);
 		// jagged rocks standing in a ring around the whirlpool: the only warning you get
 		if (ex != null && de > FUNNEL && de < FUNNEL + 7) {
 			for (int k = 0; k < 9; k++) {

@@ -93,7 +93,6 @@ public final class Run {
 		p.getHungerManager().setFoodLevel(20);
 		p.getInventory().insertStack(new ItemStack(Items.BREAD, 4));
 		p.getInventory().insertStack(new ItemStack(Items.TORCH, 1));
-		p.sendMessage(Text.literal("Nothing comes with you.").formatted(Formatting.DARK_GRAY, Formatting.ITALIC), false);
 		goTo(p, Sector.LAKE);
 	}
 
@@ -127,12 +126,7 @@ public final class Run {
 		if (s != Sector.HOLLOW) removeListener(st);
 		st.pillar = LavaTerrain.NONE;
 		st.windIn = 200 + p.getRandom().nextInt(200);
-		title(p, Text.literal(s.numeral).formatted(Formatting.GRAY), Text.literal(s.title).formatted(Formatting.DARK_GRAY));
 		music(p, s.music);
-		Purgatory.later(70, () -> {
-			if (!p.isDisconnected() && Sector.of(p.getEntityWorld().getRegistryKey()) == s)
-				p.sendMessage(Text.literal(hint(s)).formatted(Formatting.GRAY, Formatting.ITALIC), true);
-		});
 		if (s == Sector.LAKE) {
 			Purgatory.later(3, () -> {
 				if (p.isDisconnected() || Sector.of(p.getEntityWorld().getRegistryKey()) != Sector.LAKE) return;
@@ -205,18 +199,34 @@ public final class Run {
 			if (!p.getInventory().insertStack(weapon)) p.dropItem(weapon, false);
 			st.weaponGiven = true;
 			State.save(server);
-			title(p, Text.literal("WORTHY").formatted(Formatting.DARK_RED), Text.literal("Carry it well.").formatted(Formatting.GRAY));
 			return;
 		}
-		if (why != null) title(p, Text.empty(), Text.literal(why).formatted(Formatting.DARK_GRAY, Formatting.ITALIC));
 	}
 
 	public static ItemStack weapon(MinecraftServer server) {
 		State st = State.get();
 		ItemStack w = st.weapon == null ? ItemStack.EMPTY : State.decode(server, st.weapon);
 		if (!w.isEmpty()) return w.copy();
-		// unless an admin set another prize, it is the book of Null
-		return dev.defynex.purgatory.nullbook.NullBookMod.createBook();
+		// unless an admin set another prize, it is the book of Null, made by the Null Book mod itself
+		try {
+			return (ItemStack) Class.forName("dev.nullbook.NullBookMod").getMethod("createBook").invoke(null);
+		} catch (ReflectiveOperationException | LinkageError e) {
+			Purgatory.LOGGER.warn("The Null Book mod is not installed; the altar gives a plain copy of its book");
+			return nullBook();
+		}
+	}
+
+	/** The same book the Null Book mod makes, for a server without it. */
+	private static ItemStack nullBook() {
+		ItemStack b = new ItemStack(Items.BOOK);
+		b.set(DataComponentTypes.CUSTOM_NAME, Text.literal("Null").styled(st -> st.withItalic(false).withColor(Formatting.DARK_PURPLE).withBold(true)));
+		b.set(DataComponentTypes.LORE, new net.minecraft.component.type.LoreComponent(java.util.List.of(Text.literal("by Null").styled(st -> st.withColor(Formatting.DARK_PURPLE).withItalic(true)))));
+		b.set(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
+		b.set(DataComponentTypes.MAX_STACK_SIZE, 1);
+		net.minecraft.nbt.NbtCompound tag = new net.minecraft.nbt.NbtCompound();
+		tag.putBoolean("nullbook", true);
+		b.set(DataComponentTypes.CUSTOM_DATA, net.minecraft.component.type.NbtComponent.of(tag));
+		return b;
 	}
 
 	// ------------------------------------------------------------------ the win
@@ -226,14 +236,12 @@ public final class Run {
 		State st = State.get();
 		MinecraftServer server = p.getEntityWorld().getServer();
 		if (!st.winner.isEmpty()) {
-			p.sendMessage(Text.literal("The altar is empty. Someone was here before you.").formatted(Formatting.DARK_GRAY, Formatting.ITALIC), true);
 			Purgatory.later(40, () -> { if (inside(p)) throwOut(p, "You left with nothing."); });
 			return;
 		}
 		st.winner = p.getUuidAsString();
 		st.winnerName = p.getGameProfile().name();
 		State.save(server);
-		title(p, Text.literal("WORTHY").formatted(Formatting.DARK_RED), Text.literal("It is yours.").formatted(Formatting.GRAY));
 		// the quiet sign: thunder rolls over the whole world, no name given
 		ServerWorld ow = server.getOverworld();
 		ow.setWeather(0, 20 * 25, true, true);
@@ -498,7 +506,6 @@ public final class Run {
 		boolean sinking = Clouds.sinking(p);
 		if (sinking != ps.sinkSent || p.age % 5 == 0) { ps.sinkSent = sinking; Net.send(p, new Net.Sink(sinking, still)); }
 		if (still >= Clouds.WARN_AT && still < Clouds.SINK_AT && p.isOnGround()) {
-			if (still == Clouds.WARN_AT) p.sendMessage(Text.literal("The cloud is giving way.").formatted(Formatting.GRAY, Formatting.ITALIC), true);
 			w.spawnParticles(ParticleTypes.CLOUD, p.getX(), p.getY(), p.getZ(), 2, 0.4, 0.05, 0.4, 0.01);
 		}
 		double[] e = Exits.near(seed, p.getX(), p.getZ());
@@ -611,7 +618,6 @@ public final class Run {
 		if (pos.getX() != n[0] || pos.getZ() != n[1]) return false;
 		P ps = of(p);
 		if (!ps.notes.add(s)) {
-			p.sendMessage(Text.literal("Nothing more is written here.").formatted(Formatting.DARK_GRAY, Formatting.ITALIC), true);
 			return true;
 		}
 		java.util.List<net.minecraft.text.RawFilteredPair<Text>> pages = new java.util.ArrayList<>();
@@ -621,7 +627,6 @@ public final class Run {
 				net.minecraft.text.RawFilteredPair.of("Draft " + s.numeral), Notes.AUTHOR, 3, pages, true));
 		if (!p.getInventory().insertStack(book)) p.dropItem(book, false);
 		p.getEntityWorld().playSound(null, pos, SoundEvents.ITEM_BOOK_PAGE_TURN, SoundCategory.BLOCKS, 1f, 0.7f);
-		p.sendMessage(Text.literal("Someone left a note.").formatted(Formatting.GRAY, Formatting.ITALIC), true);
 		return true;
 	}
 

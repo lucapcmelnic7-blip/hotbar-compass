@@ -135,7 +135,7 @@ public final class Weather {
 			int a = (int) (stormShown * (s.equals("ash") ? 170 : 150));
 			ctx.fill(0, 0, sw, sh, (a << 24) | (s.equals("ash") ? 0x8A847C : 0xE4EAF0));
 		}
-		boolean cold = s.equals("mountain") || s.equals("forest");
+		boolean cold = s.equals("mountain");
 		if (!cold || mc.player == null || mc.player.isCreative() || mc.player.isSpectator()) return;
 		// the frost bar: a thin ice-blue line over the hunger bar, with a crystal mark; it shakes when full
 		float f = MathHelper.clamp(frostShown / 100f, 0, 1);

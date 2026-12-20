@@ -29,6 +29,10 @@ public final class State {
 	/** The skull cave: walking into this box (in this world) takes you in. */
 	public String entranceWorld = "";
 	public int[] entrance = null; // x1 y1 z1 x2 y2 z2, inclusive, sorted
+	/** The skull's ground (built by /purgatory buildentrance): unbreakable. x1 y1 z1 x2 y2 z2, and its centre. */
+	public String shrineWorld = "";
+	public int[] shrine = null;
+	public int[] shrineCentre = null;
 	/** When the event opens (epoch millis); 0 = as soon as it isn't closed. */
 	public long opensAt = 0;
 	/** Items and game mode of players currently inside, keyed by uuid. */
@@ -58,6 +62,11 @@ public final class State {
 			int[] box = n.getIntArray("entrance").orElse(null);
 			s.entrance = box != null && box.length == 6 ? box : null;
 			s.opensAt = n.getLong("opensAt", 0L);
+			s.shrineWorld = n.getString("shrineWorld", "");
+			int[] sh = n.getIntArray("shrine").orElse(null);
+			s.shrine = sh != null && sh.length == 6 ? sh : null;
+			int[] sc = n.getIntArray("shrineCentre").orElse(null);
+			s.shrineCentre = sc != null && sc.length == 3 ? sc : null;
 			NbtCompound h = n.getCompoundOrEmpty("held");
 			for (String k : h.getKeys()) s.held.put(UUID.fromString(k), h.getCompoundOrEmpty(k));
 		} catch (Exception e) {
@@ -76,6 +85,9 @@ public final class State {
 		n.putString("entranceWorld", s.entranceWorld);
 		if (s.entrance != null) n.putIntArray("entrance", s.entrance);
 		n.putLong("opensAt", s.opensAt);
+		n.putString("shrineWorld", s.shrineWorld);
+		if (s.shrine != null) n.putIntArray("shrine", s.shrine);
+		if (s.shrineCentre != null) n.putIntArray("shrineCentre", s.shrineCentre);
 		NbtCompound h = new NbtCompound();
 		s.held.forEach((k, v) -> h.put(k.toString(), v));
 		n.put("held", h);
@@ -88,6 +100,17 @@ public final class State {
 
 	public boolean isOpen() {
 		return !closed && entrance != null && System.currentTimeMillis() >= opensAt;
+	}
+
+	public boolean inShrine(String world, net.minecraft.util.math.BlockPos pos) {
+		if (shrine == null || !world.equals(shrineWorld)) return false;
+		int[] b = shrine;
+		return pos.getX() >= b[0] && pos.getX() <= b[3] && pos.getY() >= b[1] && pos.getY() <= b[4] && pos.getZ() >= b[2] && pos.getZ() <= b[5];
+	}
+
+	public dev.defynex.purgatory.net.Net.Shrine shrinePacket() {
+		return shrineCentre == null ? new dev.defynex.purgatory.net.Net.Shrine("", 0, 0, 0)
+				: new dev.defynex.purgatory.net.Net.Shrine(shrineWorld, shrineCentre[0], shrineCentre[1], shrineCentre[2]);
 	}
 
 	public boolean inEntrance(ServerPlayerEntity p) {

@@ -80,7 +80,16 @@ public final class Net {
 		@Override public Id<? extends CustomPayload> getId() { return ID; }
 	}
 
+	/** Where the skull stands (world id, centre), for the fog around it. Empty world = none. */
+	public record Shrine(String world, int x, int y, int z) implements CustomPayload {
+		public static final Id<Shrine> ID = key("shrine");
+		public static final PacketCodec<RegistryByteBuf, Shrine> CODEC = PacketCodec.tuple(PacketCodecs.STRING, Shrine::world,
+				PacketCodecs.VAR_INT, Shrine::x, PacketCodecs.VAR_INT, Shrine::y, PacketCodecs.VAR_INT, Shrine::z, Shrine::new);
+		@Override public Id<? extends CustomPayload> getId() { return ID; }
+	}
+
 	public static void register() {
+		PayloadTypeRegistry.playS2C().register(Shrine.ID, Shrine.CODEC);
 		PayloadTypeRegistry.playS2C().register(Sink.ID, Sink.CODEC);
 		PayloadTypeRegistry.playS2C().register(Frost.ID, Frost.CODEC);
 		PayloadTypeRegistry.playS2C().register(Wind.ID, Wind.CODEC);
