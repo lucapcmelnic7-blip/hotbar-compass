@@ -215,9 +215,8 @@ public final class Run {
 		State st = State.get();
 		ItemStack w = st.weapon == null ? ItemStack.EMPTY : State.decode(server, st.weapon);
 		if (!w.isEmpty()) return w.copy();
-		ItemStack def = new ItemStack(Items.WRITABLE_BOOK);
-		def.set(DataComponentTypes.CUSTOM_NAME, Text.literal("The First Page").formatted(Formatting.DARK_RED));
-		return def;
+		// unless an admin set another prize, it is the book of Null
+		return dev.defynex.purgatory.nullbook.NullBookMod.createBook();
 	}
 
 	// ------------------------------------------------------------------ the win

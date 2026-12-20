@@ -54,6 +54,8 @@ public class Purgatory implements ModInitializer {
 		Registry.register(Registries.CHUNK_GENERATOR, Identifier.of(MOD_ID, "sector"), SectorGenerator.CODEC);
 		Blocks2.init();
 		Net.register();
+		// the book of Null: the prize at the end of Purgatory, with its wormholes, menu and commands
+		new dev.defynex.purgatory.nullbook.NullBookMod().onInitialize();
 
 		ServerLifecycleEvents.SERVER_STARTED.register(s -> {
 			server = s;
