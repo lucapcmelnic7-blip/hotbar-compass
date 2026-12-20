@@ -67,7 +67,7 @@ public final class Builds {
 							p("forest/grimspire_gate", 2, 1)),
 					new Layer(330, 0.7, Seat.GROUND, p("forest/iceologer_spire", 2, 2), p("forest/magic_towers", 1, 16),
 							p("forest/cathedral", 3, 1), p("forest/chapel", 2, 1))),
-			Sector.HOLLOW, List.of(new Layer(90, 0.5, Seat.CAVE, p("hollow/rib_gate", 2, 2), p("hollow/giant_hand", 3, 2), p("hollow/chained_head", 2, 4))),
+			Sector.HOLLOW, List.of(new Layer(90, 0.5, Seat.CAVE, p("hollow/rib_gate", 2, 2), p("hollow/giant_hand", 3, 2), p("hollow/chained_head", 2, 4), p("hollow/monolith_ring", 3, 1))),
 			Sector.ASH, List.of(
 					new Layer(52, 0.32, Seat.GROUND, figures()),
 					new Layer(130, 0.6, Seat.GROUND, List.of(p("ash/archway_large", 2, 2), p("ash/archway_large_ruin", 2, 2),
@@ -75,7 +75,7 @@ public final class Builds {
 							p("ash/archway_small_ruin", 2, 2), p("ash/buried_skull", 3, 3), p("ash/giant_hand", 3, 2), p("ash/rib_gate", 3, 2),
 							p("ash/obelisk", 4, 1), p("ash/obelisk_broken", 3, 1))),
 					new Layer(380, 0.7, Seat.GROUND, p("ash/dragon_skeleton", 2, 4), p("ash/bone_colossus", 2, 5), p("ash/veiled_watcher", 2, 1), p("ash/ziggurat", 2, 7))),
-			Sector.SKY, List.of(new Layer(120, 0.5, Seat.HANG, p("sky/house_hanging", 3, 1), p("sky/gate_hanging", 2, 1), p("sky/chapel_hanging", 3, 1))),
+			Sector.SKY, List.of(new Layer(120, 0.5, Seat.HANG, p("sky/house_hanging", 3, 1), p("sky/gate_hanging", 2, 1), p("sky/chapel_hanging", 3, 1), p("sky/monastery_hanging", 2, 12))),
 			Sector.LAVA, List.of(new Layer(150, 0.45, Seat.LAVA, p("lava/bone_dragon", 2, 6), p("lava/rib_gate", 3, 8), p("lava/great_gate", 4, 6), p("lava/throne", 3, 4)))
 	);
 

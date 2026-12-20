@@ -461,6 +461,42 @@ def throne():
     return v
 
 
+# ============================================================ IV. a ring of monoliths round a black altar, deep in the Hollow
+def monolith_ring():
+    v = Vox(41, 26, 41, 'monolith_ring')
+    c = 20.5
+    floor = ((v.x - c) ** 2 + (v.z - c) ** 2 <= 16.5 ** 2) & (v.y < 1)
+    v.mix(floor, [('deepslate_tiles', 3), ('cracked_deepslate_tiles', 2), ('polished_deepslate', 1)], scale=4)
+    v.mix(floor & (np.abs(np.hypot(v.x - c, v.z - c) - 8) < 0.7), [('chiseled_deepslate', 1)])
+    for k in range(8):
+        a = k * math.pi / 4 + 0.2
+        px, pz = c + math.cos(a) * 13.5, c + math.sin(a) * 13.5
+        h = 15 + (k * 7 % 5) * 2 - (6 if k == 3 else 0)
+        # each stone leans a little inward, like it is listening to the middle
+        lean = 0.07
+        u = v.x - (px - math.cos(a) * lean * v.y)
+        w = v.z - (pz - math.sin(a) * lean * v.y)
+        ca, sa = math.cos(a), math.sin(a)
+        r_ = u * ca + w * sa
+        t_ = -u * sa + w * ca
+        stone = (np.abs(r_) <= 1.4) & (np.abs(t_) <= 2.6 - v.y * 0.03) & (v.y >= 0) & (v.y < h)
+        v.mix(stone, [('deepslate_bricks', 3), ('polished_deepslate', 2), ('cobbled_deepslate', 1)], scale=5)
+        # a groove of glowing lichen-free sculk veins down the inner face
+        v.mix(stone & (np.abs(t_) < 0.5) & (r_ < -0.9), [('sculk', 1)])
+        # a capstone lintel on every other pair
+        v.set(int(px), h, int(pz), 'chiseled_deepslate')
+    # the altar and its candles
+    v.mix(v.box(c - 2.5, 1, c - 1.5, c + 2.5, 3, c + 1.5), [('polished_blackstone', 2), ('chiseled_polished_blackstone', 1)])
+    v.set(int(c), 3, int(c), 'sculk_catalyst')
+    for (dx, dz) in ((-2, -1), (2, 1), (-2, 1), (2, -1)):
+        v.set(int(c + dx), 3, int(c + dz), 'black_candle[candles=3,lit=true,waterlogged=false]')
+    # bones scattered round the floor
+    for i in range(14):
+        a = v.rng.uniform(0, 6.28); r = v.rng.uniform(4, 15)
+        v.set(int(c + math.cos(a) * r), 1, int(c + math.sin(a) * r), 'bone_block[axis=x]' if i % 2 else 'bone_block[axis=z]')
+    return v
+
+
 ALL = {
     'lake/ferryman': (ferryman, None, 4671),
     'forest/cathedral': (cathedral, 'snow', 4671),
@@ -474,6 +510,8 @@ ALL = {
     'sky/chapel_hanging': (lambda: cathedral(True), 'flip', 4671),
     'lake/drowned_tower': (drowned_tower, None, 4671),
     'lava/throne': (throne, None, 4671),
+    'hollow/monolith_ring': (monolith_ring, None, 4671),
+    'sky/monastery_hanging': (monastery, 'flip', 4671),
 }
 
 if __name__ == '__main__':
