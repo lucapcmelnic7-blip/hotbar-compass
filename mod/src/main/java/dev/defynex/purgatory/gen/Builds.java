@@ -60,7 +60,7 @@ public final class Builds {
 	private static final Map<Sector, List<Layer>> LAYERS = Map.of(
 			Sector.LAKE, List.of(new Layer(120, 0.55, Seat.WATER, p("lake/wreck_0", 2, 4), p("lake/wreck_1", 3, 5), p("lake/wreck_2", 3, 6)),
 					new Layer(260, 0.75, Seat.WATER, p("lake/ferryman", 3, 7), p("lake/drowned_tower", 2, 6))),
-			Sector.MOUNTAIN, List.of(new Layer(170, 0.5, Seat.GROUND, p("ridge/outpost", 2, 12), p("ridge/outpost_ruin", 3, 12), p("ridge/monastery", 4, 10))),
+			Sector.MOUNTAIN, List.of(new Layer(170, 0.5, Seat.GROUND, p("ridge/outpost", 2, 12), p("ridge/outpost_ruin", 3, 12), p("ridge/monastery", 4, 10), p("ridge/giant_sword", 3, 14))),
 			Sector.FOREST, List.of(
 					new Layer(110, 0.6, Seat.GROUND, p("forest/frozen_fountain", 2, 1), p("forest/frozen_fountain_ruin", 2, 1),
 							p("forest/ice_portal", 2, 1), p("forest/dark_house", 3, 1), p("forest/dark_house_ruin", 3, 1),
@@ -73,7 +73,7 @@ public final class Builds {
 					new Layer(130, 0.6, Seat.GROUND, List.of(p("ash/archway_large", 2, 2), p("ash/archway_large_ruin", 2, 2),
 							p("ash/archway_medium", 2, 2), p("ash/archway_medium_ruin", 2, 2), p("ash/archway_small", 2, 2),
 							p("ash/archway_small_ruin", 2, 2), p("ash/buried_skull", 3, 3), p("ash/giant_hand", 3, 2), p("ash/rib_gate", 3, 2),
-							p("ash/obelisk", 4, 1), p("ash/obelisk_broken", 3, 1))),
+							p("ash/obelisk", 4, 1), p("ash/obelisk_broken", 3, 1), p("ash/giant_sword", 2, 12))),
 					new Layer(380, 0.7, Seat.GROUND, p("ash/dragon_skeleton", 2, 4), p("ash/bone_colossus", 2, 5), p("ash/veiled_watcher", 2, 1), p("ash/ziggurat", 2, 7))),
 			Sector.SKY, List.of(new Layer(120, 0.5, Seat.HANG, p("sky/house_hanging", 3, 1), p("sky/gate_hanging", 2, 1), p("sky/chapel_hanging", 3, 1), p("sky/monastery_hanging", 2, 12))),
 			Sector.LAVA, List.of(new Layer(LavaTerrain.POOL_CELL, 1.0, Seat.LAVA, p("lava/bone_dragon", 2, 6), p("lava/rib_gate", 3, 8), p("lava/great_gate", 4, 6), p("lava/throne", 3, 4)))

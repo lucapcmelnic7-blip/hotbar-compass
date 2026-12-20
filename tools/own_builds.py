@@ -497,6 +497,42 @@ def monolith_ring():
     return v
 
 
+# ============================================================ a colossal sword driven into the ground
+def giant_sword(rusted=False):
+    v = Vox(30, 66, 22, 'giant_sword_rust' if rusted else 'giant_sword')
+    c, cz = 15, 11
+    tilt = 0.2  # leans toward +x as it rises
+    X = v.x - (c + tilt * v.y)
+    Z = v.z - cz
+    tip = 0
+    guard_y = 44
+    # the blade: diamond section, narrowing to a point at the bottom, with a dark fuller
+    half_w = np.clip(3.3 - np.maximum(0, 10 - v.y) * 0.3, 0, None)
+    blade = (np.abs(X) <= half_w) & (np.abs(Z) <= 2.1 - np.abs(X) / max(1e-6, 3.3) * 1.3) & (v.y < guard_y)
+    edge = blade & (np.abs(X) > half_w - 1.0)
+    fuller = blade & (np.abs(X) < 0.7) & (v.y > 10) & (v.y < guard_y - 3)
+    if rusted:
+        v.mix(blade, [('weathered_copper', 2), ('oxidized_copper', 1), ('exposed_copper', 1), ('tuff', 1)], scale=5)
+        v.mix(edge, [('weathered_copper', 1), ('tuff', 1)])
+    else:
+        v.mix(blade, [('iron_block', 4), ('smooth_stone', 1)], scale=6)
+        v.mix(edge, [('smooth_quartz', 2), ('calcite', 1)])
+    v.mix(fuller, [('polished_andesite', 1)] if not rusted else [('polished_tuff', 1)])
+    # the crossguard, swept down at the ends
+    guard = (np.abs(X) <= 11) & (np.abs(Z) <= 1.6) & (v.y >= guard_y - (np.abs(X) > 7) * (np.abs(X) - 7) * 0.6) & (v.y < guard_y + 2.4 - (np.abs(X) > 7) * (np.abs(X) - 7) * 0.6)
+    v.mix(guard, [('polished_blackstone', 3), ('polished_blackstone_bricks', 1)])
+    v.put(guard & (np.abs(X) > 10.2), 'gold_block')
+    v.put((np.abs(X) <= 1.6) & (np.abs(Z) <= 1.8) & (v.y >= guard_y) & (v.y < guard_y + 3), 'gilded_blackstone')
+    # the grip wrapped in dark leather, and a heavy pommel
+    grip = (np.abs(X) <= 1.2) & (np.abs(Z) <= 1.2) & (v.y >= guard_y + 2) & (v.y < guard_y + 15)
+    v.mix(grip, [('dark_oak_wood[axis=y]', 3), ('stripped_dark_oak_wood[axis=y]', 1)])
+    v.put(grip & ((v.y.astype(int) % 3) == 0), 'black_wool')
+    pom = ((X) ** 2 / 6.0 + (v.y - (guard_y + 17)) ** 2 / 5.5 + Z ** 2 / 3.2) <= 1
+    v.put(pom, 'gold_block' if not rusted else 'raw_gold_block')
+    v.set(int(c + tilt * (guard_y + 17)), guard_y + 17, cz - 2, 'redstone_block' if not rusted else 'crying_obsidian')
+    return v
+
+
 ALL = {
     'lake/ferryman': (ferryman, None, 4671),
     'forest/cathedral': (cathedral, 'snow', 4671),
@@ -511,6 +547,8 @@ ALL = {
     'lake/drowned_tower': (drowned_tower, None, 4671),
     'lava/throne': (throne, None, 4671),
     'hollow/monolith_ring': (monolith_ring, None, 4671),
+    'ridge/giant_sword': (giant_sword, 'snow', 4671),
+    'ash/giant_sword': (lambda: giant_sword(True), 'ash', 4671),
     'sky/monastery_hanging': (monastery, 'flip', 4671),
 }
 
