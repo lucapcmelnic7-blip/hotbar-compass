@@ -2,7 +2,7 @@
   "carvers": [],
   "downfall": 0.0,
   "effects": {
-    "water_color": "#0b0d12"
+    "water_color": "#000000"
   },
   "features": [
     [],
@@ -18,10 +18,7 @@
     ],
     [],
     [],
-    [
-      "minecraft:seagrass_deep_cold",
-      "minecraft:kelp_cold"
-    ],
+    [],
     []
   ],
   "has_precipitation": false,
@@ -38,9 +35,9 @@
   },
   "temperature": 0.2,
   "attributes": {
-    "minecraft:visual/sky_color": "#030304",
-    "minecraft:visual/fog_color": "#050507",
-    "minecraft:visual/water_fog_color": "#020203",
+    "minecraft:visual/sky_color": "#000000",
+    "minecraft:visual/fog_color": "#000000",
+    "minecraft:visual/water_fog_color": "#000000",
     "minecraft:audio/background_music": {},
     "minecraft:audio/music_volume": 0.0
   }

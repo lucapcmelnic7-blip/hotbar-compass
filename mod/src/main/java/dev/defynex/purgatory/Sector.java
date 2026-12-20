@@ -2,6 +2,7 @@ package dev.defynex.purgatory;
 
 import dev.defynex.purgatory.gen.Terrain;
 import dev.defynex.purgatory.gen.terrain.AshTerrain;
+import dev.defynex.purgatory.gen.terrain.CaveTerrain;
 import dev.defynex.purgatory.gen.terrain.ForestTerrain;
 import dev.defynex.purgatory.gen.terrain.HollowTerrain;
 import dev.defynex.purgatory.gen.terrain.LakeTerrain;
@@ -17,13 +18,14 @@ import java.util.function.Supplier;
 
 /** The sectors of Purgatory, in the order a run goes through them. */
 public enum Sector {
-	LAKE("lake", "I", "The Black Lake", "", true, LakeTerrain::new),
+	LAKE("lake", "I", "The Black Lake", "", false, LakeTerrain::new),
 	MOUNTAIN("mountain", "II", "The Ridge", "", true, MountainTerrain::new),
 	FOREST("forest", "III", "The Frozen Wood", "dread", true, ForestTerrain::new),
 	HOLLOW("hollow", "IV", "The Hollow", "", false, HollowTerrain::new),
-	ASH("ash", "V", "The Ash", "", false, AshTerrain::new),
-	SKY("sky", "VI", "The Inverted Sky", "", false, SkyTerrain::new),
-	LAVA("lava", "VII", "The Spread", "spread", false, LavaTerrain::new);
+	CAVES("caves", "V", "The Deep Stone", "", false, CaveTerrain::new),
+	ASH("ash", "VI", "The Ash", "", false, AshTerrain::new),
+	SKY("sky", "VII", "The Inverted Sky", "", false, SkyTerrain::new),
+	LAVA("lava", "VIII", "The Spread", "spread", false, LavaTerrain::new);
 
 	public final String id, numeral, title, music;
 	/** Cold here: the frost bar fills. */

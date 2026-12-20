@@ -40,7 +40,7 @@ public final class Blocks2 {
 
 	/**
 	 * Cloud: solid while you keep moving. Stand still for 1.5 seconds and it lets you through.
-	 * Both sides work it out from the same movement (see {@link Clouds}), so it doesn't rubber-band.
+	 * The server decides when, and tells the client (see {@link Clouds}), so both always agree.
 	 */
 	public static final class CloudBlock extends Block {
 		public static final MapCodec<CloudBlock> CODEC = createCodec(CloudBlock::new);
@@ -52,14 +52,21 @@ public final class Blocks2 {
 		@Override
 		protected VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext ctx) {
 			if (ctx instanceof net.minecraft.block.EntityShapeContext ec && ec.getEntity() instanceof net.minecraft.entity.player.PlayerEntity p
-					&& Clouds.sinking(p) && Math.abs(pos.getX() - dev.defynex.purgatory.gen.Exits.ARRIVE_X) > 7
-					&& Math.abs(pos.getZ() - dev.defynex.purgatory.gen.Exits.ARRIVE_Z) > 7) return net.minecraft.util.shape.VoxelShapes.empty();
+					&& Clouds.sinking(p)) return net.minecraft.util.shape.VoxelShapes.empty();
 			return net.minecraft.util.shape.VoxelShapes.fullCube();
 		}
 	}
 
 	public static final Block CLOUD = register("cloud", s -> new CloudBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL)
 			.pistonBehavior(PistonBehavior.BLOCK).dynamicBounds()));
+
+	/** The darker underside of a cloud: the same cloud, only in its own shadow. */
+	public static final Block CLOUD_SHADE = register("cloud_shade", s -> new CloudBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL)
+			.pistonBehavior(PistonBehavior.BLOCK).dynamicBounds()));
+
+	/** The sea of cloud below the Ridge: it looks solid and holds nothing. */
+	public static final Block MIST = register("mist", s -> new Block(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL)
+			.noCollision().suffocates((st, w, p) -> false).blockVision((st, w, p) -> false).pistonBehavior(PistonBehavior.BLOCK)));
 
 	public static final Block ROPE = register("rope", s -> new RopeBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL)
 			.nonOpaque().noCollision().pistonBehavior(PistonBehavior.BLOCK)));

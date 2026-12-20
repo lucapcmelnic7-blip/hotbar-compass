@@ -145,7 +145,7 @@ public final class LavaTerrain implements Terrain {
 	public static final int GATE_X = Exits.ARRIVE_X, GATE_Z = Exits.ARRIVE_Z - 54;
 
 	/** Open pools of lava, one in some of every 150x150 block cells, kept free of rock so a great build can rise out of them. */
-	public static final int POOL_CELL = 150, POOL_R = 24;
+	public static final int POOL_CELL = 240, POOL_R = 24;
 
 	public static double[] pool(long seed, int cx, int cz) {
 		if (Noise.hash(seed + 77, cx, cz) > 0.55) return null;

@@ -30,13 +30,16 @@ public final class Notes {
 			case HOLLOW -> new String[]{
 					"I could not decide what lives down here, so I left something that only exists when you are loud.\n\nBe quiet and it is not there.",
 					"I am not sure that is true."};
+			case CAVES -> new String[]{
+					"Under every draft there is rock. I never bothered to finish it, so it goes on.\n\nThe miners in draft two dug for something I forgot to put there.",
+					"They left their lamps. Follow the light up. I always leave one way up."};
 			case ASH -> new String[]{
 					"These are the ones from the earlier drafts. I keep them because erasing a person leaves a shape.\n\nDon't look at their faces. I never finished the faces."};
 			case SKY -> new String[]{
 					"I wrote this one upside down to see if anyone would notice.\n\nThe clouds only hold what keeps going. So do I."};
 			case LAVA -> new String[]{
 					"Whoever reaches the end of this one gets a page of mine.\n\nUse it well. In a month I erase it, the same way I erase everything.",
-					"Seven drafts. One of them will be the last. I have not decided which."};
+					"Eight rooms in this draft. One of them will be the last. I have not decided which."};
 		};
 	}
 }

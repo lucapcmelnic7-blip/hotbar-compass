@@ -58,25 +58,36 @@ public final class Builds {
 	}
 
 	private static final Map<Sector, List<Layer>> LAYERS = Map.of(
-			Sector.LAKE, List.of(new Layer(120, 0.55, Seat.WATER, p("lake/wreck_0", 2, 4), p("lake/wreck_1", 3, 5), p("lake/wreck_2", 3, 6)),
-					new Layer(260, 0.75, Seat.WATER, p("lake/ferryman", 3, 7), p("lake/drowned_tower", 2, 6))),
-			Sector.MOUNTAIN, List.of(new Layer(170, 0.5, Seat.GROUND, p("ridge/outpost", 2, 12), p("ridge/outpost_ruin", 3, 12), p("ridge/monastery", 4, 10), p("ridge/giant_sword", 3, 14))),
+			Sector.LAKE, List.of(
+					new Layer(260, 0.4, Seat.WATER, p("lake/wreck_0", 2, 4), p("lake/wreck_1", 3, 5), p("lake/wreck_2", 3, 6), p("lake/pier0", 2, 8), p("lake/pier1", 2, 8)),
+					new Layer(560, 0.6, Seat.WATER, p("lake/ferryman0", 2, 7), p("lake/ferryman1", 2, 7), p("lake/ferryman2", 2, 7),
+							p("lake/drowned_tower0", 2, 6), p("lake/drowned_tower1", 2, 6), p("lake/drowned_tower2", 2, 6))),
+			Sector.MOUNTAIN, List.of(new Layer(300, 0.55, Seat.GROUND, p("ridge/outpost", 2, 12), p("ridge/outpost_ruin", 2, 12),
+					p("ridge/monastery0", 2, 10), p("ridge/monastery1", 2, 10), p("ridge/monastery2", 2, 10),
+					p("ridge/giant_sword0", 2, 14), p("ridge/giant_sword1", 2, 14), p("ridge/giant_sword2", 1, 6))),
 			Sector.FOREST, List.of(
-					new Layer(110, 0.6, Seat.GROUND, p("forest/frozen_fountain", 2, 1), p("forest/frozen_fountain_ruin", 2, 1),
-							p("forest/ice_portal", 2, 1), p("forest/dark_house", 3, 1), p("forest/dark_house_ruin", 3, 1),
-							p("forest/grimspire_gate", 2, 1)),
-					new Layer(330, 0.7, Seat.GROUND, p("forest/iceologer_spire", 2, 2), p("forest/magic_towers", 1, 16),
-							p("forest/cathedral", 3, 1), p("forest/chapel", 2, 1))),
-			Sector.HOLLOW, List.of(new Layer(90, 0.5, Seat.CAVE, p("hollow/rib_gate", 2, 2), p("hollow/giant_hand", 3, 2), p("hollow/chained_head", 2, 4), p("hollow/monolith_ring", 3, 1))),
+					new Layer(230, 0.45, Seat.GROUND, p("forest/frozen_fountain", 2, 1), p("forest/frozen_fountain_ruin", 2, 1),
+							p("forest/ice_portal", 2, 1), p("forest/dark_house", 2, 1), p("forest/dark_house_ruin", 2, 1),
+							p("forest/grimspire_gate", 2, 1), p("forest/chapel0", 2, 1), p("forest/chapel1", 2, 1)),
+					new Layer(560, 0.6, Seat.GROUND, p("forest/iceologer_spire", 2, 2), p("forest/magic_towers", 1, 16),
+							p("forest/cathedral0", 2, 1), p("forest/cathedral1", 2, 1), p("forest/cathedral2", 2, 1))),
+			Sector.HOLLOW, List.of(new Layer(170, 0.45, Seat.CAVE, p("hollow/rib_gate", 2, 2), p("hollow/giant_hand", 2, 2),
+					p("hollow/chained_head", 1, 4), p("hollow/monolith_ring", 2, 1))),
+			Sector.CAVES, List.of(
+					new Layer(150, 0.45, Seat.CAVE, p("caves/miner_camp0", 2, 1), p("caves/miner_camp1", 2, 1), p("caves/miner_camp2", 2, 1),
+							p("caves/mine_gallery0", 2, 1), p("caves/mine_gallery1", 2, 1)),
+					new Layer(420, 0.55, Seat.CAVE, p("caves/monolith_ring", 2, 1), p("caves/chained_head", 1, 4))),
 			Sector.ASH, List.of(
-					new Layer(52, 0.32, Seat.GROUND, figures()),
-					new Layer(130, 0.6, Seat.GROUND, List.of(p("ash/archway_large", 2, 2), p("ash/archway_large_ruin", 2, 2),
+					new Layer(90, 0.3, Seat.GROUND, figures()),
+					new Layer(250, 0.5, Seat.GROUND, List.of(p("ash/archway_large", 2, 2), p("ash/archway_large_ruin", 2, 2),
 							p("ash/archway_medium", 2, 2), p("ash/archway_medium_ruin", 2, 2), p("ash/archway_small", 2, 2),
-							p("ash/archway_small_ruin", 2, 2), p("ash/buried_skull", 3, 3), p("ash/giant_hand", 3, 2), p("ash/rib_gate", 3, 2),
-							p("ash/obelisk", 4, 1), p("ash/obelisk_broken", 3, 1), p("ash/giant_sword", 2, 12))),
-					new Layer(380, 0.7, Seat.GROUND, p("ash/dragon_skeleton", 2, 4), p("ash/bone_colossus", 2, 5), p("ash/veiled_watcher", 2, 1), p("ash/ziggurat", 2, 7))),
-			Sector.SKY, List.of(new Layer(120, 0.5, Seat.HANG, p("sky/house_hanging", 3, 1), p("sky/gate_hanging", 2, 1), p("sky/chapel_hanging", 3, 1), p("sky/monastery_hanging", 2, 12))),
-			Sector.LAVA, List.of(new Layer(LavaTerrain.POOL_CELL, 1.0, Seat.LAVA, p("lava/bone_dragon", 2, 6), p("lava/rib_gate", 3, 8), p("lava/great_gate", 4, 6), p("lava/throne", 3, 4)))
+							p("ash/archway_small_ruin", 2, 2), p("ash/buried_skull", 2, 3), p("ash/giant_hand", 2, 2), p("ash/rib_gate", 2, 2),
+							p("ash/obelisk0", 2, 1), p("ash/obelisk1", 2, 1), p("ash/obelisk2", 2, 1), p("ash/obelisk_broken0", 2, 1), p("ash/obelisk_broken1", 2, 1),
+							p("ash/giant_sword0", 1, 12), p("ash/giant_sword1", 1, 12), p("ash/giant_sword2", 1, 5))),
+					new Layer(620, 0.65, Seat.GROUND, p("ash/dragon_skeleton", 2, 4), p("ash/bone_colossus", 2, 5), p("ash/veiled_watcher", 2, 1), p("ash/ziggurat", 2, 7))),
+			Sector.SKY, List.of(new Layer(250, 0.45, Seat.HANG, p("sky/house_hanging", 2, 1), p("sky/gate_hanging", 2, 1),
+					p("sky/chapel_hanging0", 2, 1), p("sky/chapel_hanging1", 2, 1), p("sky/monastery_hanging0", 2, 12), p("sky/monastery_hanging1", 2, 12))),
+			Sector.LAVA, List.of(new Layer(LavaTerrain.POOL_CELL, 1.0, Seat.LAVA, p("lava/bone_dragon", 2, 6), p("lava/rib_gate", 2, 8), p("lava/great_gate", 3, 6), p("lava/throne", 3, 4)))
 	);
 
 	/** The biggest build is about 260 long: sites this far from a chunk can still reach into it. */
@@ -115,13 +126,13 @@ public final class Builds {
 			}
 		}
 		{
-			Optional<Site> lm = SITES.computeIfAbsent((9L << 60) | gen.sector.ordinal(), k -> Optional.ofNullable(landmark(m, gen)));
+			Optional<Site> lm = SITES.computeIfAbsent((14L << 60) | gen.sector.ordinal(), k -> Optional.ofNullable(landmark(m, gen)));
 			if (lm.isPresent() && lm.get().box.intersects(cbox)) here.add(lm.get());
 		}
 		if (gen.sector == Sector.LAVA) {
 			for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
 				int cx = Math.floorDiv(cp.getStartX(), Exits.CELL) + dx, cz = Math.floorDiv(cp.getStartZ(), Exits.CELL) + dz;
-				long key = (7L << 60) ^ (((long) cx & 0xFFFFFFFL) << 28) ^ ((long) cz & 0xFFFFFFFL);
+				long key = (15L << 60) ^ (((long) cx & 0xFFFFFFFL) << 28) ^ ((long) cz & 0xFFFFFFFL);
 				final int fcx = cx, fcz = cz;
 				Optional<Site> s = SITES.computeIfAbsent(key, k -> Optional.ofNullable(temple(m, gen, fcx, fcz)));
 				if (s.isPresent() && s.get().box.intersects(cbox)) here.add(s.get());
@@ -225,7 +236,10 @@ public final class Builds {
 			case HANG -> {
 				int u = gen.underside(x, z);
 				if (u < 0) return null;
-				for (int[] q : pts) if (gen.underside(x + q[0] / 2, z + q[1] / 2) < 0) return null;
+				for (int[] q : pts) {
+					int qx = x + q[0] / 2, qz = z + q[1] / 2;
+					if (SkyTerrain.hole(gen.seed, qx, qz) || SkyTerrain.spike(gen.seed, qx, qz) > 3) return null;
+				}
 				return u + piece.sink;
 			}
 			case LAVA -> { return LavaTerrain.LAVA - piece.sink; }
@@ -274,7 +288,7 @@ public final class Builds {
 						if (w.getBlockState(p.set(x, y, z)).isAir()) w.setBlockState(p, water, 2);
 				}
 				// builds on uneven ground: their bottom row is carried down to the ground, so nothing floats
-				case ASH, FOREST, MOUNTAIN, HOLLOW -> foundation(w, gen, s, x, z, p);
+				case ASH, FOREST, MOUNTAIN, HOLLOW, CAVES -> foundation(w, gen, s, x, z, p);
 				default -> {}
 			}
 		}
@@ -302,7 +316,7 @@ public final class Builds {
 	}
 
 	private static void foundation(StructureWorldAccess w, SectorGenerator gen, Site s, int x, int z, BlockPos.Mutable p) {
-		int g = gen.sector == Sector.HOLLOW ? s.base - 8 : w.getTopY(Heightmap.Type.OCEAN_FLOOR_WG, x, z) - 1;
+		int g = gen.sector == Sector.HOLLOW || gen.sector == Sector.CAVES ? s.base - 8 : w.getTopY(Heightmap.Type.OCEAN_FLOOR_WG, x, z) - 1;
 		int yb = -1;
 		BlockState bottom = null;
 		for (int y = s.base; y <= s.base + 3; y++) {
@@ -345,16 +359,17 @@ public final class Builds {
 
 	/** One great build within sight of each sector's arrival, its face turned toward you: {build, sink, distance}. */
 	private static final Map<Sector, Object[]> LANDMARK = Map.of(
-			Sector.LAKE, new Object[]{"lake/ferryman", 7, 40},
-			Sector.MOUNTAIN, new Object[]{"ridge/monastery", 10, 75},
-			Sector.FOREST, new Object[]{"forest/cathedral", 1, 48},
+			Sector.LAKE, new Object[]{"lake/ferryman0", 7, 40},
+			Sector.MOUNTAIN, new Object[]{"ridge/monastery0", 10, 75},
+			Sector.FOREST, new Object[]{"forest/cathedral1", 1, 48},
 			Sector.HOLLOW, new Object[]{"hollow/chained_head", 4, 34},
+			Sector.CAVES, new Object[]{"caves/monolith_ring", 1, 36},
 			Sector.ASH, new Object[]{"ash/veiled_watcher", 1, 80},
-			Sector.SKY, new Object[]{"sky/chapel_hanging", 1, 42},
+			Sector.SKY, new Object[]{"sky/chapel_hanging0", 1, 42},
 			Sector.LAVA, new Object[]{"lava/great_gate", 6, 46});
 
 	private static final Map<Sector, Seat> SEAT = Map.of(Sector.LAKE, Seat.WATER, Sector.MOUNTAIN, Seat.GROUND, Sector.FOREST, Seat.GROUND,
-			Sector.HOLLOW, Seat.CAVE, Sector.ASH, Seat.GROUND, Sector.SKY, Seat.HANG, Sector.LAVA, Seat.LAVA);
+			Sector.HOLLOW, Seat.CAVE, Sector.CAVES, Seat.CAVE, Sector.ASH, Seat.GROUND, Sector.SKY, Seat.HANG, Sector.LAVA, Seat.LAVA);
 
 	private static Site landmark(StructureTemplateManager m, SectorGenerator gen) {
 		Object[] spec = LANDMARK.get(gen.sector);

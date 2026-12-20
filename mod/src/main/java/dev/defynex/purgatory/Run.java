@@ -62,7 +62,8 @@ public final class Run {
 		/** Lava: the pillar under you and how long you've stood on it. */
 		long pillar = LavaTerrain.NONE;
 		int stood;
-		boolean fallingUp;
+		boolean fallingUp, sinkSent;
+		int safe;
 		final Set<Sector> notes = new HashSet<>();
 	}
 
@@ -118,13 +119,20 @@ public final class Run {
 		Vec3d at = spawn(s, seed);
 		p.teleport(w, at.x, at.y, at.z, Set.of(), 0f, 0f, true);
 		p.fallDistance = 0;
+		// arriving never hurts: a moment of slow falling, and no fall counted until you have landed
+		p.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOW_FALLING, 100, 0, false, false));
 		P st = of(p);
+		st.safe = 100;
 		st.gust = st.warn = 0;
 		if (s != Sector.HOLLOW) removeListener(st);
 		st.pillar = LavaTerrain.NONE;
 		st.windIn = 200 + p.getRandom().nextInt(200);
 		title(p, Text.literal(s.numeral).formatted(Formatting.GRAY), Text.literal(s.title).formatted(Formatting.DARK_GRAY));
 		music(p, s.music);
+		Purgatory.later(70, () -> {
+			if (!p.isDisconnected() && Sector.of(p.getEntityWorld().getRegistryKey()) == s)
+				p.sendMessage(Text.literal(hint(s)).formatted(Formatting.GRAY, Formatting.ITALIC), true);
+		});
 		if (s == Sector.LAKE) {
 			Purgatory.later(3, () -> {
 				if (p.isDisconnected() || Sector.of(p.getEntityWorld().getRegistryKey()) != Sector.LAKE) return;
@@ -137,6 +145,20 @@ public final class Run {
 		}
 	}
 
+	/** One line, shown a few seconds after you arrive, so nobody is left wondering what the way out looks like. */
+	public static String hint(Sector s) {
+		return switch (s) {
+			case LAKE -> "Somewhere the water turns. Let it take you down.";
+			case MOUNTAIN -> "Find the lone peak with the rope. Climb down it.";
+			case FOREST -> "A stone arch sinks into a hill. Go down into the dark under it.";
+			case HOLLOW -> "Make no sound. A crack in the floor glows red. Drop through it.";
+			case CAVES -> "A light comes down a chimney somewhere. Climb its ladder to the top.";
+			case ASH -> "A lone door stands in the ash. Open it and walk through.";
+			case SKY -> "Keep moving. Find the round gap in the clouds and fall into it.";
+			case LAVA -> "The altar waits under the ray of light. Touch it.";
+		};
+	}
+
 	/** Where you arrive in each sector (the middle of the arrival cell). */
 	public static Vec3d spawn(Sector s, long seed) {
 		int x = Exits.ARRIVE_X, z = Exits.ARRIVE_Z;
@@ -145,6 +167,7 @@ public final class Run {
 			case MOUNTAIN -> new Vec3d(x + 0.5, MountainTerrain.surface(seed, x, z) + 1, z + 0.5);
 			case FOREST -> new Vec3d(x + 0.5, ForestTerrain.ground(seed, x, z) + 1, z + 0.5);
 			case HOLLOW -> new Vec3d(x + 0.5, HollowTerrain.FLOOR + 2, z + 0.5);
+			case CAVES -> new Vec3d(x + 0.5, dev.defynex.purgatory.gen.terrain.CaveTerrain.Y0 + 1, z + 0.5);
 			case ASH -> new Vec3d(x + 0.5, AshTerrain.ground(seed, x, z) + 1, z + 0.5);
 			case SKY -> new Vec3d(x + 0.5, SkyTerrain.CLOUD + 1.2, z + 0.5);
 			case LAVA -> new Vec3d(x + 0.5, LavaTerrain.TOP + 1.2, z + 0.5);
@@ -239,16 +262,19 @@ public final class Run {
 			ServerWorld w = p.getEntityWorld();
 			long seed = seed(w);
 			P ps = of(p);
+			if (ps.safe > 0) { ps.safe--; p.fallDistance = 0; }
 			switch (s) {
 				case LAKE -> lake(p, seed);
 				case MOUNTAIN -> mountain(p, ps, seed);
 				case FOREST -> forest(p, seed);
 				case HOLLOW -> hollow(p, ps, seed);
+				case CAVES -> caves(p, seed);
 				case ASH -> ash(p, seed);
 				case SKY -> sky(p, ps, seed);
 				case LAVA -> lava(p, ps, seed);
 			}
 			if (Sector.of(p.getEntityWorld().getRegistryKey()) == s && s.cold) frost(p, ps, s);
+			if (p.age % 10 == 0 && Sector.of(p.getEntityWorld().getRegistryKey()) == s) exitBeam(p, s, seed);
 		}
 	}
 
@@ -272,6 +298,46 @@ public final class Run {
 			if (d < LakeTerrain.PULL + 1 && p.getY() < LakeTerrain.WATER - 10) { advance(p, Sector.LAKE); return; }
 		}
 		if (p.getY() < 4) throwOut(p, "The lake kept you.");
+	}
+
+	/** The Deep Stone: climb the lit chimney to its top. */
+	private static void caves(ServerPlayerEntity p, long seed) {
+		double[] e = Exits.near(seed, p.getX(), p.getZ());
+		if (e != null && Math.hypot(p.getX() - e[0], p.getZ() - e[1]) < 4.5 && p.getY() > dev.defynex.purgatory.gen.terrain.CaveTerrain.TOP - 4) {
+			advance(p, Sector.CAVES);
+			return;
+		}
+		if (e != null && p.age % 10 == 0) beam(p.getEntityWorld(), e[0], dev.defynex.purgatory.gen.terrain.CaveTerrain.poi(seed, e[0], e[1])[2] + 2, e[1], p, 60);
+	}
+
+	/** The light over each sector's way out (the Hollow keeps its dark; the Spread has its own ray). */
+	private static void exitBeam(ServerPlayerEntity p, Sector s, long seed) {
+		double[] e = Exits.near(seed, p.getX(), p.getZ());
+		if (e == null) return;
+		ServerWorld w = p.getEntityWorld();
+		switch (s) {
+			case LAKE -> beam(w, e[0], LakeTerrain.WATER + 1, e[1], p, 50);
+			case MOUNTAIN -> beam(w, e[0], MountainTerrain.rope(seed, e)[2] + 2, e[1], p, 70);
+			case FOREST -> beam(w, e[0], ForestTerrain.ground(seed, (int) e[0], (int) e[1]) + 2, e[1], p, 70);
+			case ASH -> beam(w, e[0], AshTerrain.ground(seed, (int) e[0], (int) e[1]) + 2, e[1], p, 80);
+			case SKY -> beam(w, e[0], SkyTerrain.CLOUD - 8, e[1], p, 70);
+			default -> {}
+		}
+	}
+
+	/**
+	 * The way out shows itself from afar: a faint column of light rising over it, seen by whoever is near enough.
+	 * Only the player it is sent to sees it, so it costs nothing for anyone else.
+	 */
+	public static void beam(ServerWorld w, double x, double y0, double z, ServerPlayerEntity p, int height) {
+		double d = Math.hypot(p.getX() - x, p.getZ() - z);
+		if (d > 220) return;
+		var dust = new net.minecraft.particle.DustParticleEffect(0xF4F1E0, 2.2f);
+		for (int i = 0; i < 10; i++) {
+			double y = y0 + p.getRandom().nextDouble() * height;
+			w.spawnParticles(p, dust, true, true, x + (p.getRandom().nextDouble() - 0.5) * 1.2, y, z + (p.getRandom().nextDouble() - 0.5) * 1.2, 1, 0, 0, 0, 0);
+		}
+		if (d < 120) w.spawnParticles(p, ParticleTypes.END_ROD, true, true, x, y0 + p.getRandom().nextDouble() * height * 0.6, z, 1, 0.3, 0.5, 0.3, 0.01);
 	}
 
 	private static void mountain(ServerPlayerEntity p, P ps, long seed) {
@@ -430,6 +496,8 @@ public final class Run {
 	private static void sky(ServerPlayerEntity p, P ps, long seed) {
 		ServerWorld w = p.getEntityWorld();
 		int still = Clouds.track(p);
+		boolean sinking = Clouds.sinking(p);
+		if (sinking != ps.sinkSent || p.age % 5 == 0) { ps.sinkSent = sinking; Net.send(p, new Net.Sink(sinking, still)); }
 		if (still >= Clouds.WARN_AT && still < Clouds.SINK_AT && p.isOnGround()) {
 			if (still == Clouds.WARN_AT) p.sendMessage(Text.literal("The cloud is giving way.").formatted(Formatting.GRAY, Formatting.ITALIC), true);
 			w.spawnParticles(ParticleTypes.CLOUD, p.getX(), p.getY(), p.getZ(), 2, 0.4, 0.05, 0.4, 0.01);

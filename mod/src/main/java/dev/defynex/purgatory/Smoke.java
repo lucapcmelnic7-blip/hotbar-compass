@@ -43,6 +43,7 @@ final class Smoke {
 					case LAKE -> col.contains("magma_block") || col.contains("bubble_column");
 					case MOUNTAIN -> col.contains("rope");
 					case FOREST, HOLLOW, SKY -> true;
+					case CAVES -> col.contains("glowstone");
 					case ASH -> col.contains("dark_oak_door");
 					case LAVA -> col.contains("chiseled_polished_blackstone");
 				};

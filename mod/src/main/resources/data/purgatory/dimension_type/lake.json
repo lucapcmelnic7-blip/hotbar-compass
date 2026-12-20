@@ -1,10 +1,10 @@
 {
-  "ambient_light": 0.04,
+  "ambient_light": 0.0,
   "attributes": {
-    "minecraft:visual/fog_color": "#050507",
-    "minecraft:visual/sky_color": "#030304",
-    "minecraft:visual/fog_start_distance": 6.0,
-    "minecraft:visual/fog_end_distance": 52.0,
+    "minecraft:visual/fog_color": "#000000",
+    "minecraft:visual/sky_color": "#000000",
+    "minecraft:visual/fog_start_distance": 0.0,
+    "minecraft:visual/fog_end_distance": 16.0,
     "minecraft:gameplay/bed_rule": {
       "can_set_spawn": "never",
       "can_sleep": "never",
@@ -12,7 +12,7 @@
     },
     "minecraft:gameplay/respawn_anchor_works": false,
     "minecraft:visual/star_brightness": 0.0,
-    "minecraft:visual/sky_light_factor": 0.05,
+    "minecraft:visual/sky_light_factor": 0.0,
     "minecraft:visual/sun_angle": 180.0,
     "minecraft:visual/moon_angle": 0.0,
     "minecraft:visual/cloud_height": 600.0

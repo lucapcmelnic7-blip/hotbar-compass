@@ -38,8 +38,8 @@
   },
   "temperature": -0.5,
   "attributes": {
-    "minecraft:visual/sky_color": "#8fa0b3",
-    "minecraft:visual/fog_color": "#b9c2cc",
+    "minecraft:visual/sky_color": "#c9d3dc",
+    "minecraft:visual/fog_color": "#e9eef2",
     "minecraft:visual/water_fog_color": "#20304a",
     "minecraft:audio/background_music": {},
     "minecraft:audio/music_volume": 0.0

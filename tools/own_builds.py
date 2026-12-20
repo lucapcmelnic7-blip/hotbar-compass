@@ -20,8 +20,8 @@ def angle(v, cx, cz):
 
 
 # ============================================================ I. the Ferryman, knee-deep in the Black Lake
-def ferryman():
-    v = Vox(36, 58, 36, 'ferryman')
+def ferryman(k=0):
+    v = Vox(36, 62, 36, 'ferryman%d' % k)
     cx, cz = 18, 19
     th = angle(v, cx, cz)
     # the robe: a long bell of cloth with deep folds, flaring at the hem
@@ -29,15 +29,19 @@ def ferryman():
     r = (6.9 - 3.0 * t + np.where(v.y < 6, (6 - v.y) * 0.4, 0) + np.where(v.y > 17, -0.6, 0)) * (1 + 0.095 * np.sin(9 * th + v.y * 0.07))
     robe = ((v.x - cx) ** 2 + (v.z - cz) ** 2 <= r * r) & (v.y < 31)
     shoulders = v.ell(cx, 31, cz, 6.8, 3.6, 4.6)
-    hood = v.ell(cx, 37.5, cz - 0.6, 4.4, 5.8, 4.8) | v.cone(cx, cz + 2.2, 2.4, 0.3, 40, 46)
+    hood = v.ell(cx, 37.5, cz - 0.6, 4.4, 5.8, 4.8) | v.cone(cx, cz + 2.2, 2.4, 0.3, 40, 46 + (5 if k == 2 else 0))
     face = v.ell(cx, 36.6, cz - 4.3, 2.7, 3.4, 2.9)
     # right arm forward, holding the staff; left arm hanging in its sleeve
-    sleeve_r = v.capsule((cx + 5.2, 31, cz), (cx + 6.2, 24.5, cz - 6.4), (2.7, 1.9))
+    # k=0: holding the staff planted in the water; k=1: the lantern raised high; k=2: no staff, the lantern hanging from one hand
+    hy, hz = (24.5, -6.4) if k == 0 else (34.5, -6.0) if k == 1 else (16.5, -2.0)
+    sleeve_r = v.capsule((cx + 5.2, 31, cz), (cx + 6.2, hy, cz + hz), (2.7, 1.9))
     sleeve_l = v.capsule((cx - 5.4, 31, cz), (cx - 6.6, 19, cz + 0.5), (2.8, 2.2))
-    hand = v.ell(cx + 6.2, 24.2, cz - 7.4, 1.4, 1.6, 1.4)
-    sx, sz = cx + 6.4, cz - 7.6
-    staff = v.capsule((sx, 0, sz), (sx, 51, sz), 0.75)
-    crook = v.capsule((sx, 51, sz), (sx, 54, sz - 1.5), 0.75) | v.capsule((sx, 54, sz - 1.5), (sx, 53.5, sz - 4.5), 0.75) | v.capsule((sx, 53.5, sz - 4.5), (sx, 51.5, sz - 5.5), 0.7)
+    hand = v.ell(cx + 6.2, hy - 0.3, cz + hz - 1.0, 1.4, 1.6, 1.4)
+    sx, sz = cx + 6.4, cz + hz - 1.2
+    staff = v.capsule((sx, 0 if k == 0 else 12, sz), (sx, 51 if k == 0 else 58, sz), 0.75) if k != 2 else np.zeros(v.a.shape, bool)
+    st = 51 if k == 0 else 58
+    crook = (v.capsule((sx, st, sz), (sx, st + 3, sz - 1.5), 0.75) | v.capsule((sx, st + 3, sz - 1.5), (sx, st + 2.5, sz - 4.5), 0.75)
+             | v.capsule((sx, st + 2.5, sz - 4.5), (sx, st + 0.5, sz - 5.5), 0.7)) if k != 2 else np.zeros(v.a.shape, bool)
     body = robe | shoulders | hood | sleeve_r | sleeve_l
     v.mix(body, DEEP, scale=9)
     # the hem's band of polished stone, worn where the water has risen and fallen
@@ -60,14 +64,19 @@ def ferryman():
     v.mix(hand, [('bone_block[axis=y]', 1)])
     v.put(staff | crook, 'dark_oak_wood[axis=y]')
     # the lantern on the crook
-    lx, lz = int(sx), int(sz - 5.5)
-    for y in range(47, 51):
-        v.set(lx, y, lz, 'iron_chain[axis=y,waterlogged=false]')
-    v.set(lx, 46, lz, 'soul_lantern[hanging=true,waterlogged=false]')
+    if k == 2:
+        lx, lz, ly = int(sx), int(sz - 1), int(hy - 5)
+        for y in range(ly + 1, int(hy) - 1):
+            v.set(lx, y, lz, 'iron_chain[axis=y,waterlogged=false]')
+    else:
+        lx, lz, ly = int(sx), int(sz - 5.5), st - 5
+        for y in range(ly + 1, st):
+            v.set(lx, y, lz, 'iron_chain[axis=y,waterlogged=false]')
+    v.set(lx, ly, lz, 'soul_lantern[hanging=true,waterlogged=false]')
     v.clear(v.box(0, 0, 0, 36, 0.01, 36))
     # hidden lights, so the figure stands out of the black fog: a cold glow on its front and round the lantern
     glow = 'light[level=15,waterlogged=false]'
-    pts = [(lx, 44, lz), (lx, 41, lz - 1), (cx, 37, int(cz - 6)), (cx, 41, int(cz - 5))]
+    pts = [(lx, ly - 2, lz), (lx, ly - 5, lz - 1), (cx, 37, int(cz - 6)), (cx, 41, int(cz - 5))]
     # a curtain of light just in front of and beside the figure, every few blocks up its height
     for y in range(8, 46, 5):
         for (dx, dz) in ((0, -1), (-1, -0.4), (1, -0.4), (-1, 0.6), (1, 0.6)):
@@ -86,10 +95,11 @@ def ferryman():
 
 
 # ============================================================ III. a frozen cathedral, roof fallen in
-def cathedral(small=False):
-    W, L = (17, 34) if small else (25, 58)
-    H = 46 if small else 74
-    v = Vox(W + 10, H, L + 6, 'chapel' if small else 'cathedral')
+def cathedral(small=False, k=0):
+    # k=0: the roof half fallen in; k=1: longer, narrower, its roof whole and its spire taller; k=2: a ruin, the tower snapped off
+    W, L = (17, 34) if small else ((21, 66) if k == 1 else (25, 58))
+    H = (46 if small else 74) + (8 if k == 1 else 0)
+    v = Vox(W + 10, H, L + 6, ('chapel%d' if small else 'cathedral%d') % k)
     x0, z0 = 5, 3
     x1, z1 = x0 + W, z0 + L
     wall_h = 13 if small else 20
@@ -162,16 +172,22 @@ def cathedral(small=False):
         tip = (px + v.rng.uniform(-1.5, 1.5), hgt, pz + v.rng.uniform(-1.5, 1.5))
         v.mix(v.capsule((px, 0.5, pz), tip, (1.4, 0.3)), [('packed_ice', 2), ('blue_ice', 1), ('ice', 1)])
     # the roof has fallen in over half the nave: knock out a ragged hole and leave rubble below
-    hole = roof & (noise3(v.x, v.y, v.z, 9, 7) + (v.z - z0) / L * 1.6 > 1.6)
-    v.clear(hole)
+    if k != 1:
+        hole = roof & (noise3(v.x, v.y, v.z, 9, 7) + (v.z - z0) / L * 1.6 > (1.6 if k == 0 else 0.6))
+        v.clear(hole)
+    if k == 2:
+        # the tower broke two thirds of the way up; the top lies somewhere in the snow
+        v.clear((v.z < z0 - 2 + tower_w + 1) & (v.y > th * 0.62 + noise3(v.x, v.y, v.z, 3, 12) * 2.5))
+        v.clear((v.y > wall_h * 0.55 + noise3(v.x * 0.5, v.y, v.z * 0.5, 6, 13) * 6) & (v.z > z0 + L * 0.5))
     rub = v.box(x0 + 2, 1, z0 + 2, x1 - 2, 3, z1 - 2) & (noise3(v.x, v.y * 3, v.z, 4, 9) > 1.2)
     v.mix(rub, [('cobblestone', 2), ('deepslate_tiles', 1), ('cracked_stone_bricks', 1)])
     return v
 
 
 # ============================================================ II. a mountain monastery spire
-def monastery():
-    v = Vox(34, 62, 34, 'monastery')
+def monastery(k=0):
+    # k=0: spruce roof; k=1: taller, dark slate roof, no hall; k=2: short and squat, a second smaller tower beside it
+    v = Vox(34, 70, 34, 'monastery%d' % k)
     c = 17
     # a crag of rock it stands on (the Ridge carries it down to the slope)
     rock = v.ell(c, 6, c, 15, 12, 14) & (v.y < 12) & (noise3(v.x, v.y, v.z, 6, 3) > -0.8)
@@ -179,17 +195,18 @@ def monastery():
     v.put(rock & (v.y >= 10.5), 'snow_block')
     # the tower: square, tapering, with a lantern room and a needle roof
     t0 = 11
+    T = 46 + (8 if k == 1 else -10 if k == 2 else 0)
     tower = np.zeros_like(rock)
-    for y in range(t0, 46):
+    for y in range(t0, T):
         hw = 4.5 - (y - t0) * 0.03
         tower |= (np.abs(v.x - c) <= hw) & (np.abs(v.z - c) <= hw) & (v.y >= y) & (v.y < y + 1)
-    hollow = (np.abs(v.x - c) <= 2.6) & (np.abs(v.z - c) <= 2.6) & (v.y > t0) & (v.y < 46)
+    hollow = (np.abs(v.x - c) <= 2.6) & (np.abs(v.z - c) <= 2.6) & (v.y > t0) & (v.y < T)
     v.mix(tower & ~hollow, STONE, scale=6)
     v.mix(tower & ~hollow & ((v.y % 9) < 1), CALC)
     # corner quoins of darker stone
     v.mix(tower & ~hollow & (np.abs(np.abs(v.x - c) - 4.3) < 0.7) & (np.abs(np.abs(v.z - c) - 4.3) < 0.7), [('polished_andesite', 1), ('deepslate_bricks', 1)])
     # narrow windows up the shaft
-    for y in range(t0 + 4, 40, 8):
+    for y in range(t0 + 4, T - 6, 8):
         for ax in ('x', 'z'):
             for d in (-1, 1):
                 if ax == 'x':
@@ -197,20 +214,24 @@ def monastery():
                 else:
                     v.clear((np.abs(v.x - c) < 0.6) & (v.y >= y) & (v.y < y + 3) & (np.abs(v.z - (c + d * 4)) < 1.2))
     # the bell room: open arches, a wooden balcony round it, and the bell
-    br = (np.abs(v.x - c) <= 4.5) & (np.abs(v.z - c) <= 4.5) & (v.y >= 46) & (v.y < 52)
+    br = (np.abs(v.x - c) <= 4.5) & (np.abs(v.z - c) <= 4.5) & (v.y >= T) & (v.y < T + 6)
     pillars = br & (np.abs(np.abs(v.x - c) - 3.8) < 0.8) & (np.abs(np.abs(v.z - c) - 3.8) < 0.8)
     v.mix(pillars, [('polished_andesite', 1)])
-    v.mix((np.abs(v.x - c) <= 6.5) & (np.abs(v.z - c) <= 6.5) & (v.y >= 45) & (v.y < 46), [('spruce_planks', 1)])
-    rail = (np.abs(v.x - c) <= 6.5) & (np.abs(v.z - c) <= 6.5) & ((np.abs(v.x - c) > 5.6) | (np.abs(v.z - c) > 5.6)) & (v.y >= 46) & (v.y < 47)
+    v.mix((np.abs(v.x - c) <= 6.5) & (np.abs(v.z - c) <= 6.5) & (v.y >= T - 1) & (v.y < T), [('spruce_planks', 1)])
+    rail = (np.abs(v.x - c) <= 6.5) & (np.abs(v.z - c) <= 6.5) & ((np.abs(v.x - c) > 5.6) | (np.abs(v.z - c) > 5.6)) & (v.y >= T) & (v.y < T + 1)
     v.put(rail, 'spruce_fence')
-    v.set(c, 49, c, 'bell[attachment=ceiling,facing=north,powered=false]')
-    v.set(c, 46, c, 'soul_campfire[facing=north,lit=true,signal_fire=false,waterlogged=false]')
+    v.set(c, T + 3, c, 'bell[attachment=ceiling,facing=north,powered=false]')
+    v.set(c, T, c, 'soul_campfire[facing=north,lit=true,signal_fire=false,waterlogged=false]')
     # a steep pyramid roof with a long needle
-    for y in range(52, 61):
-        hw = 6.3 - (y - 52) * 0.75
-        v.mix((np.abs(v.x - c) <= hw) & (np.abs(v.z - c) <= hw) & (v.y >= y) & (v.y < y + 1) & ((np.abs(v.x - c) > hw - 1.3) | (np.abs(v.z - c) > hw - 1.3) | (y > 58)), [('dark_oak_planks', 3), ('spruce_planks', 1)])
-    v.put(v.cyl(c, c, 0.5, 60, 62), 'lightning_rod[facing=up,powered=false,waterlogged=false]')
+    roofmat = [('dark_oak_planks', 3), ('spruce_planks', 1)] if k != 1 else [('deepslate_tiles', 3), ('polished_deepslate', 1)]
+    for y in range(T + 6, T + 15):
+        hw = 6.3 - (y - T - 6) * 0.75
+        v.mix((np.abs(v.x - c) <= hw) & (np.abs(v.z - c) <= hw) & (v.y >= y) & (v.y < y + 1) & ((np.abs(v.x - c) > hw - 1.3) | (np.abs(v.z - c) > hw - 1.3) | (y > T + 12)), roofmat)
+    v.put(v.cyl(c, c, 0.5, T + 14, T + 16), 'lightning_rod[facing=up,powered=false,waterlogged=false]')
     # a low hall against the tower with a lean roof, snow will cover it
+    if k == 1:
+        v.clear(v.box(c - 5, t0 + 1, c - 1, c - 3, t0 + 4, c + 1))
+        return v
     hall = v.box(c + 4, t0, c - 4, c + 13, t0 + 6, c + 5)
     v.mix(hall & ~v.box(c + 5, t0 + 1, c - 3, c + 12, t0 + 6, c + 4), STONE, scale=5)
     lean = v.box(c + 3, t0 + 6, c - 5, c + 14, t0 + 9, c + 6) & (v.y < t0 + 9 - (v.x - (c + 3)) * 0.27) & (v.y >= t0 + 8 - (v.x - (c + 3)) * 0.27)
@@ -219,6 +240,13 @@ def monastery():
     v.set(c + 12, t0 + 4, c, 'lantern[hanging=false,waterlogged=false]')
     # the door into the tower
     v.clear(v.box(c - 5, t0 + 1, c - 1, c - 3, t0 + 4, c + 1))
+    if k == 2:
+        # a little round watch-tower beside the big one, with a pointed cap
+        wx, wz = c - 9, c + 8
+        wt = v.cyl(wx, wz, 2.6, 8, 30) & ~v.cyl(wx, wz, 1.4, 9, 30)
+        v.mix(wt, STONE, scale=4)
+        v.mix(v.cone(wx, wz, 3.4, 0.3, 30, 38), roofmat)
+        v.clear((np.abs(v.x - wx) < 0.6) & (v.y >= 22) & (v.y < 25) & (v.z < wz))
     return v
 
 
@@ -273,25 +301,30 @@ def chained_head():
 
 
 # ============================================================ V. the Ash: an obelisk, and a buried step pyramid
-def obelisk(fallen=False):
-    v = Vox(17, 52, 17, 'obelisk_fallen' if fallen else 'obelisk')
+def obelisk(fallen=False, k=0):
+    # k=0: gold cap; k=1: taller, slimmer, a black cap; k=2: short and broad with rings of carving
+    v = Vox(17, 64, 17, ('obelisk_fallen%d' if fallen else 'obelisk%d') % k)
+    TOP = (44, 54, 34)[k]
+    W0 = (3.1, 2.6, 3.6)[k]
     c = 8.5
     steps = np.zeros(v.a.shape, bool)
     for i, hw in enumerate((8, 7, 6)):
         steps |= (np.abs(v.x - c) <= hw) & (np.abs(v.z - c) <= hw) & (v.y >= i) & (v.y < i + 1)
     v.mix(steps, TUFF, scale=4)
     shaft = np.zeros_like(steps)
-    for y in range(3, 44):
-        hw = 3.1 - (y - 3) * 0.022
+    for y in range(3, TOP):
+        hw = W0 - (y - 3) * 0.022
         shaft |= (np.abs(v.x - c) <= hw) & (np.abs(v.z - c) <= hw) & (v.y >= y) & (v.y < y + 1)
     v.mix(shaft, [('polished_tuff', 3), ('tuff_bricks', 1)], scale=6)
     v.mix(shaft & ((v.y % 7) < 1), [('chiseled_tuff', 1)])
-    v.mix(shaft & (np.abs(v.y - 30) < 2.5) & ((np.abs(np.abs(v.x - c) - 2.6) < 0.6) | (np.abs(np.abs(v.z - c) - 2.6) < 0.6)), [('chiseled_tuff_bricks', 1)])
+    if k == 2:
+        v.mix(shaft & (((v.y - 3) % 6) < 1.5), [('chiseled_tuff_bricks', 1), ('chiseled_tuff', 1)])
+    v.mix(shaft & (np.abs(v.y - TOP * 0.68) < 2.5) & ((np.abs(np.abs(v.x - c) - 2.6) < 0.6) | (np.abs(np.abs(v.z - c) - 2.6) < 0.6)), [('chiseled_tuff_bricks', 1)])
     pyr = np.zeros_like(steps)
-    for y in range(44, 49):
-        hw = 2.4 - (y - 44) * 0.55
+    for y in range(TOP, TOP + 5):
+        hw = W0 - 0.7 - (y - TOP) * 0.55
         pyr |= (np.abs(v.x - c) <= hw) & (np.abs(v.z - c) <= hw) & (v.y >= y) & (v.y < y + 1)
-    v.put(pyr, 'gold_block')
+    v.put(pyr, 'gold_block' if k != 1 else 'polished_blackstone')
     v.mix(pyr & (v.rng.random(v.a.shape) < 0.15), [('gilded_blackstone', 1)])
     if fallen:
         # broken off a third of the way up; the top lies in the ash nearby (as its own blocks)
@@ -364,22 +397,24 @@ def great_gate():
 
 
 # ============================================================ more: a drowned bell tower leaning in the lake
-def drowned_tower():
-    v = Vox(30, 60, 30, 'drowned_tower')
+def drowned_tower(k=0):
+    # k=0: leaning, broken; k=1: upright and taller, its spire still on; k=2: squat, leaning hard, nearly gone
+    v = Vox(34, 70, 34, 'drowned_tower%d' % k)
     c = 12
-    hw = 5
+    hw = (5, 4, 6)[k]
     body = np.zeros(v.a.shape, bool)
-    lean = 0.16
+    lean = (0.16, 0.03, 0.27)[k]
     sx = c + lean * v.y  # the tower leans toward +x
-    body = (np.abs(v.x - sx) <= hw) & (np.abs(v.z - c) <= hw) & (v.y < 50)
+    TOPY = (50, 56, 34)[k]
+    body = (np.abs(v.x - sx) <= hw) & (np.abs(v.z - c) <= hw) & (v.y < TOPY)
     hollow = (np.abs(v.x - sx) <= hw - 2) & (np.abs(v.z - c) <= hw - 2) & (v.y > 0)
     # buttressed corners
-    corners = (np.abs(np.abs(v.x - sx) - hw) < 1.3) & (np.abs(np.abs(v.z - c) - hw) < 1.3) & (v.y < 46)
+    corners = (np.abs(np.abs(v.x - sx) - hw) < 1.3) & (np.abs(np.abs(v.z - c) - hw) < 1.3) & (v.y < TOPY - 4)
     shell = (body & ~hollow) | corners
     v.mix(shell, DEEP, scale=7)
     v.mix(shell & ((v.y % 10) < 1), [('polished_blackstone_bricks', 1)])
     # tall pointed openings on every face, two storeys
-    for y0 in (14, 30):
+    for y0 in ((14, 30), (14, 30, 44), (14,))[k]:
         for d in (-1, 1):
             u = v.z - c
             m = (np.abs(u) < 1.6) & (v.y >= y0) & (v.y < y0 + 7) & (np.abs(v.x - (sx + d * (hw - 1))) < 1.3)
@@ -389,14 +424,19 @@ def drowned_tower():
             m2 |= (np.abs(v.x - sx) < 0.9) & (v.y >= y0 + 7) & (v.y < y0 + 9) & (np.abs(v.z - (c + d * (hw - 1))) < 1.3)
             v.clear(m2)
     # the broken top: ragged, the spire long gone
-    v.clear(body & (v.y > 44 + noise3(v.x, v.y, v.z, 3, 8) * 3.5))
-    v.clear(corners & (v.y > 41 + noise3(v.x, v.y, v.z, 3, 9) * 4))
+    if k != 1:
+        v.clear(body & (v.y > TOPY - 6 + noise3(v.x, v.y, v.z, 3, 8) * 3.5))
+        v.clear(corners & (v.y > TOPY - 9 + noise3(v.x, v.y, v.z, 3, 9) * 4))
+    else:
+        # the spire: a slate cone, and a little iron cross on top
+        v.mix(v.cone(c + lean * TOPY, c, hw + 1.2, 0.3, TOPY, TOPY + 12), [('deepslate_tiles', 3), ('cracked_deepslate_tiles', 1)])
+        v.set(int(c + lean * TOPY), TOPY + 12, c, 'iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]')
     # the bell still hangs in the upper storey
-    bx = int(c + lean * 36)
-    for y in range(37, 44):
-        v.set(bx, y, c, 'iron_chain[axis=y,waterlogged=false]')
-    v.set(bx, 36, c, 'bell[attachment=ceiling,facing=north,powered=false]')
-    v.set(bx, 35, c, 'air')
+    if k != 2:
+        bx = int(c + lean * 36)
+        for y in range(37, 44):
+            v.set(bx, y, c, 'iron_chain[axis=y,waterlogged=false]')
+        v.set(bx, 36, c, 'bell[attachment=ceiling,facing=north,powered=false]')
     # drowned rubble round the foot
     rub = (v.y < 3) & ((v.x - c) ** 2 + (v.z - c) ** 2 < 13 ** 2) & (noise3(v.x, v.y * 3, v.z, 3, 10) > 1.0) & ~body
     v.mix(rub, [('cobbled_deepslate', 2), ('deepslate_tiles', 1), ('mossy_cobblestone', 1)])
@@ -474,11 +514,16 @@ def throne():
 
 
 # ============================================================ IV. a ring of monoliths round a black altar, deep in the Hollow
-def monolith_ring():
-    v = Vox(41, 26, 41, 'monolith_ring')
+def monolith_ring(k=0):
+    # k=0: deepslate and sculk (the Hollow); k=1: mossy stone and lanterns (the Deep Stone)
+    v = Vox(41, 26, 41, 'monolith_ring%d' % k)
+    if k == 1:
+        pass
+    mat_floor = [('deepslate_tiles', 3), ('cracked_deepslate_tiles', 2), ('polished_deepslate', 1)] if k == 0 else [('stone_bricks', 3), ('mossy_stone_bricks', 2), ('cracked_stone_bricks', 1)]
+    mat_stone = [('deepslate_bricks', 3), ('polished_deepslate', 2), ('cobbled_deepslate', 1)] if k == 0 else [('stone', 3), ('mossy_cobblestone', 2), ('andesite', 1)]
     c = 20.5
     floor = ((v.x - c) ** 2 + (v.z - c) ** 2 <= 16.5 ** 2) & (v.y < 1)
-    v.mix(floor, [('deepslate_tiles', 3), ('cracked_deepslate_tiles', 2), ('polished_deepslate', 1)], scale=4)
+    v.mix(floor, mat_floor, scale=4)
     v.mix(floor & (np.abs(np.hypot(v.x - c, v.z - c) - 8) < 0.7), [('chiseled_deepslate', 1)])
     for k in range(8):
         a = k * math.pi / 4 + 0.2
@@ -492,14 +537,13 @@ def monolith_ring():
         r_ = u * ca + w * sa
         t_ = -u * sa + w * ca
         stone = (np.abs(r_) <= 1.4) & (np.abs(t_) <= 2.6 - v.y * 0.03) & (v.y >= 0) & (v.y < h)
-        v.mix(stone, [('deepslate_bricks', 3), ('polished_deepslate', 2), ('cobbled_deepslate', 1)], scale=5)
-        # a groove of glowing lichen-free sculk veins down the inner face
-        v.mix(stone & (np.abs(t_) < 0.5) & (r_ < -0.9), [('sculk', 1)])
-        # a capstone lintel on every other pair
-        v.set(int(px), h, int(pz), 'chiseled_deepslate')
+        v.mix(stone, mat_stone, scale=5)
+        # a groove down the inner face: sculk in the Hollow, moss in the Deep Stone
+        v.mix(stone & (np.abs(t_) < 0.5) & (r_ < -0.9), [('sculk', 1)] if k == 0 else [('moss_block', 1)])
+        v.set(int(px), h, int(pz), 'chiseled_deepslate' if k == 0 else 'lantern[hanging=false,waterlogged=false]')
     # the altar and its candles
     v.mix(v.box(c - 2.5, 1, c - 1.5, c + 2.5, 3, c + 1.5), [('polished_blackstone', 2), ('chiseled_polished_blackstone', 1)])
-    v.set(int(c), 3, int(c), 'sculk_catalyst')
+    v.set(int(c), 3, int(c), 'sculk_catalyst' if k == 0 else 'lodestone')
     for (dx, dz) in ((-2, -1), (2, 1), (-2, 1), (2, -1)):
         v.set(int(c + dx), 3, int(c + dz), 'black_candle[candles=3,lit=true,waterlogged=false]')
     # bones scattered round the floor
@@ -510,11 +554,12 @@ def monolith_ring():
 
 
 # ============================================================ a colossal sword driven into the ground
-def giant_sword(rusted=False):
-    v = Vox(30, 66, 22, 'giant_sword_rust' if rusted else 'giant_sword')
+def giant_sword(rusted=False, k=0):
+    # k=0: a straight blade; k=1: a curved, single-edged blade, leaning hard; k=2: snapped, only the stump of the blade left
+    v = Vox(34, 66, 22, ('giant_sword_rust%d' if rusted else 'giant_sword%d') % k)
     c, cz = 15, 11
-    tilt = 0.2  # leans toward +x as it rises
-    X = v.x - (c + tilt * v.y)
+    tilt = (0.2, 0.34, 0.1)[k]  # leans toward +x as it rises
+    X = v.x - (c + tilt * v.y + (np.sin(v.y / 44 * math.pi) * 3.2 if k == 1 else 0))
     Z = v.z - cz
     tip = 0
     guard_y = 44
@@ -542,27 +587,121 @@ def giant_sword(rusted=False):
     pom = ((X) ** 2 / 6.0 + (v.y - (guard_y + 17)) ** 2 / 5.5 + Z ** 2 / 3.2) <= 1
     v.put(pom, 'gold_block' if not rusted else 'raw_gold_block')
     v.set(int(c + tilt * (guard_y + 17)), guard_y + 17, cz - 2, 'redstone_block' if not rusted else 'crying_obsidian')
+    if k == 2:
+        # the blade snapped: the hilt half is gone, only the jagged stump stands in the ground
+        v.clear(v.y > 20 + noise3(v.x * 2, v.y, v.z * 2, 2, 31) * 2.5)
     return v
 
 
-ALL = {
-    'lake/ferryman': (ferryman, None, 4671),
-    'forest/cathedral': (cathedral, 'snow', 4671),
-    'forest/chapel': (lambda: cathedral(True), 'snow', 4671),
-    'ridge/monastery': (monastery, 'snow', 4671),
-    'hollow/chained_head': (chained_head, None, 4671),
-    'ash/obelisk': (obelisk, 'ash', 4671),
-    'ash/obelisk_broken': (lambda: obelisk(True), 'ash', 4671),
-    'ash/ziggurat': (ziggurat, 'ash', 4671),
-    'lava/great_gate': (great_gate, None, 4671),
-    'sky/chapel_hanging': (lambda: cathedral(True), 'flip', 4671),
-    'lake/drowned_tower': (drowned_tower, None, 4671),
-    'lava/throne': (throne, None, 4671),
-    'hollow/monolith_ring': (monolith_ring, None, 4671),
-    'ridge/giant_sword': (giant_sword, 'snow', 4671),
-    'ash/giant_sword': (lambda: giant_sword(True), 'ash', 4671),
-    'sky/monastery_hanging': (monastery, 'flip', 4671),
-}
+# ============================================================ I. a rotten pier running out into the black water, lanterns on its posts
+def pier(k=0):
+    L = (34, 24)[k]
+    v = Vox(11, 18, L + 2, 'pier%d' % k)
+    c = 5
+    for z in range(0, L, 4):
+        for side in (-1, 1):
+            if v.rng.random() < (0.15 if k == 0 else 0.35):
+                continue
+            hgt = 12 + v.rng.integers(-2, 3)
+            v.mix(v.cyl(c + side * 3, z + 0.5, 0.6, 0, hgt), [('dark_oak_log[axis=y]', 3), ('stripped_dark_oak_log[axis=y]', 1)])
+            if z % 8 == 0:
+                v.set(c + side * 3, hgt, z, 'iron_chain[axis=y,waterlogged=false]')
+                v.set(c + side * 3, hgt - 1, z, 'soul_lantern[hanging=true,waterlogged=false]')
+    deck = v.box(c - 3.5, 9, 0, c + 3.5, 10, L)
+    deck &= noise3(v.x * 2, v.y, v.z, 3, 7 + k) < (1.0 if k == 0 else 0.3)  # planks fallen through
+    v.mix(deck, [('dark_oak_planks', 3), ('spruce_planks', 1), ('dark_oak_slab[type=top,waterlogged=false]', 1)])
+    # a rail on one side, a moored skeleton of a boat at the end
+    v.put(v.box(c + 3, 10, 0, c + 4, 11, L) & (noise3(v.x, v.y, v.z * 2, 3, 3) < 0.6), 'dark_oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]')
+    v.set(c, 10, L - 2, 'barrel[facing=up,open=false]')
+    v.set(c - 1, 10, L - 2, 'barrel[facing=up,open=false]')
+    return v
+
+
+# ============================================================ V. a miners' camp in a cavern: a tent, a cart, lamps, a barrel of food
+def miner_camp(k=0):
+    v = Vox(23, 10, 23, 'miner_camp%d' % k)
+    c = 11
+    v.mix(v.box(1, 0, 1, 22, 1, 22) & (noise3(v.x, v.y, v.z, 4, 2 + k) < 1.3), [('gravel', 2), ('cobblestone', 2), ('dirt_path', 1), ('stone', 2)])
+    # the tent: a wool ridge tent on a frame of fence posts
+    tx, tz = c - 3, c - 4
+    tent = (v.z >= tz) & (v.z < tz + 8) & (v.y >= 1) & (v.y < 5.5 - np.abs(v.x - tx) * 1.1) & (np.abs(v.x - tx) <= 4)
+    shell = tent & ~((v.z >= tz + 1) & (v.y < 4.5 - np.abs(v.x - tx) * 1.1) & (np.abs(v.x - tx) <= 3))
+    v.mix(shell, [('white_wool', 2), ('light_gray_wool', 2), ('brown_wool', 1)] if k != 1 else [('brown_wool', 2), ('green_wool', 1), ('light_gray_wool', 1)])
+    v.clear((np.abs(v.x - tx) <= 1) & (v.z < tz + 1) & (v.y < 4))
+    v.set(tx, 1, tz + 5, 'light_gray_carpet')
+    v.set(tx + 1, 1, tz + 6, 'barrel[facing=up,open=false]')
+    # the fire, logs round it, a cooking pot
+    fx, fz = c + 3, c + 2
+    v.set(fx, 1, fz, 'campfire[facing=north,lit=true,signal_fire=false,waterlogged=false]')
+    for (dx, dz, ax) in ((0, -2, 'x'), (2, 0, 'z'), (0, 2, 'x')):
+        v.set(fx + dx, 1, fz + dz, 'stripped_spruce_log[axis=%s]' % ax)
+    v.set(fx - 2, 1, fz, 'cauldron')
+    # a rail line with a cart-full of ore, a pile of rubble, pickaxe racks
+    for z in range(2, 21):
+        v.set(c + 7, 1, z, 'rail[shape=north_south,waterlogged=false]')
+    v.set(c + 7, 1, 8, 'air')
+    v.mix(v.box(c + 6, 1, 7, c + 9, 3, 10), [('coal_ore', 2), ('iron_ore', 2), ('stone', 2), ('copper_ore', 1)])
+    for (px, pz) in ((2, 2), (20, 3), (3, 19), (19, 19)):
+        v.put(v.cyl(px, pz, 0.6, 1, 5), 'spruce_fence[east=false,north=false,south=false,waterlogged=false,west=false]')
+        v.set(px, 5, pz, 'lantern[hanging=false,waterlogged=false]')
+    v.set(c - 7, 1, c + 6, 'barrel[facing=up,open=false]')
+    v.set(c - 7, 2, c + 6, 'lantern[hanging=false,waterlogged=false]')
+    v.set(c - 6, 1, c + 6, 'chest[facing=north,type=single,waterlogged=false]')
+    if k == 2:
+        # a second, collapsed tent and a crate stack
+        v.mix(v.box(c + 1, 1, c - 9, c + 6, 2, c - 5), [('white_wool', 1), ('light_gray_wool', 1)])
+        v.mix(v.box(c - 9, 1, c - 9, c - 6, 3, c - 7), [('barrel[facing=up,open=false]', 1), ('spruce_planks', 2)])
+    return v
+
+
+# ============================================================ V. a stretch of old mine gallery: timber frames, rails, lanterns, a cave-in
+def mine_gallery(k=0):
+    L = 30
+    v = Vox(9, 9, L, 'mine_gallery%d' % k)
+    c = 4
+    for z in range(0, L, 5):
+        if k == 1 and z > 18:
+            break
+        v.put(v.box(c - 3, 0, z, c - 2, 6, z + 1), 'dark_oak_log[axis=y]')
+        v.put(v.box(c + 2, 0, z, c + 3, 6, z + 1), 'dark_oak_log[axis=y]')
+        v.put(v.box(c - 3, 6, z, c + 3, 7, z + 1), 'dark_oak_log[axis=x]')
+        v.set(c, 5, z, 'iron_chain[axis=y,waterlogged=false]') if z % 10 == 0 else None
+        if z % 10 == 0:
+            v.set(c, 4, z, 'lantern[hanging=true,waterlogged=false]')
+    for z in range(L if k == 0 else 20):
+        v.set(c, 0, z, 'rail[shape=north_south,waterlogged=false]' if (z * 7) % 11 else 'air')
+    if k == 1:
+        # the cave-in: the roof came down and filled the far end
+        heap = v.box(0, 0, 19, 9, 8, L) & (v.y < 8 - (v.z - 19) * -0.2 - np.abs(v.x - c) * 0.6 + noise3(v.x, v.y, v.z, 2, 4) * 1.5)
+        v.mix(heap, [('cobblestone', 3), ('gravel', 2), ('stone', 2), ('dark_oak_planks', 1)])
+    v.set(c - 1, 0, 3, 'barrel[facing=up,open=false]')
+    return v
+
+
+ALL = {}
+for k in range(3):
+    ALL['lake/ferryman%d' % k] = (lambda k=k: ferryman(k), None, 4671)
+    ALL['lake/drowned_tower%d' % k] = (lambda k=k: drowned_tower(k), None, 4671)
+    ALL['forest/cathedral%d' % k] = (lambda k=k: cathedral(False, k), 'snow', 4671)
+    ALL['ridge/monastery%d' % k] = (lambda k=k: monastery(k), 'snow', 4671)
+    ALL['ash/obelisk%d' % k] = (lambda k=k: obelisk(False, k), 'ash', 4671)
+    ALL['ridge/giant_sword%d' % k] = (lambda k=k: giant_sword(False, k), 'snow', 4671)
+    ALL['ash/giant_sword%d' % k] = (lambda k=k: giant_sword(True, k), 'ash', 4671)
+    ALL['caves/miner_camp%d' % k] = (lambda k=k: miner_camp(k), None, 4671)
+for k in range(2):
+    ALL['forest/chapel%d' % k] = (lambda k=k: cathedral(True, k * 2), 'snow', 4671)
+    ALL['sky/chapel_hanging%d' % k] = (lambda k=k: cathedral(True, k), 'flip', 4671)
+    ALL['sky/monastery_hanging%d' % k] = (lambda k=k: monastery(k), 'flip', 4671)
+    ALL['ash/obelisk_broken%d' % k] = (lambda k=k: obelisk(True, k), 'ash', 4671)
+    ALL['lake/pier%d' % k] = (lambda k=k: pier(k), None, 4671)
+    ALL['caves/mine_gallery%d' % k] = (lambda k=k: mine_gallery(k), None, 4671)
+ALL['hollow/monolith_ring'] = (lambda: monolith_ring(0), None, 4671)
+ALL['caves/monolith_ring'] = (lambda: monolith_ring(1), None, 4671)
+ALL['hollow/chained_head'] = (chained_head, None, 4671)
+ALL['caves/chained_head'] = (chained_head, None, 4671)
+ALL['ash/ziggurat'] = (ziggurat, 'ash', 4671)
+ALL['lava/great_gate'] = (great_gate, None, 4671)
+ALL['lava/throne'] = (throne, None, 4671)
 
 if __name__ == '__main__':
     import pipeline as pl

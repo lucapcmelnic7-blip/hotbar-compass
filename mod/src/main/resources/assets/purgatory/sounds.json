@@ -24,7 +24,8 @@
   "sounds": [
    {
     "name": "purgatory:spread",
-    "stream": true
+    "stream": true,
+    "volume": 0.3
    }
   ]
  }

@@ -58,6 +58,8 @@ def remap(b, fn):
 
 def clean(s):
     n = base(s)
+    if ':' in n:  # a block from some other mod
+        return None
     if n in NEVER:
         return None
     if n == 'water':  # keep water out of everything (it would flow): sectors add their own
@@ -270,8 +272,30 @@ def load_legacy(path):
 
 
 # ---------------------------------------------------------------- write structure files
-def write(b, name, dv, keep_inner_air=True, lights=False):
+def unfloat(b, hang=False, small=80):
+    """Drop little bits of a build that float in the air with nothing holding them (crumbled roofs, stray rubble)."""
+    from scipy import ndimage
+    air = list(b.air_ids()) + [i for i, s in enumerate(b.palette) if base(s) == 'light']
+    solid = ~np.isin(b.blocks, air)
+    lab, n = ndimage.label(solid, structure=np.ones((3, 3, 3)))
+    if n == 0:
+        return b
+    sizes = np.bincount(lab.ravel())
+    anchor = set(np.unique(lab[-1] if hang else lab[0])) | set(np.unique(lab[-2] if hang else lab[1]))
+    drop = [i for i in range(1, n + 1) if i not in anchor and sizes[i] < small]
+    if not drop:
+        return b
+    pal = list(b.palette)
+    if 'minecraft:air' not in pal:
+        pal.append('minecraft:air')
+    out = b.blocks.copy()
+    out[np.isin(lab, drop)] = pal.index('minecraft:air')
+    return S.Build(out, pal, b.name)
+
+
+def write(b, name, dv, keep_inner_air=True, lights=False, hang=False):
     b = remap(b, (lambda s: s if base(s) == 'light' else clean(s)) if lights else clean).trim()
+    b = unfloat(b, hang=hang or name.startswith('sky/')).trim()
     air = b.air_ids()
     H, L, Wd = b.blocks.shape
     solid = ~np.isin(b.blocks, list(air))

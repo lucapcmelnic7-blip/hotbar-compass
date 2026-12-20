@@ -106,15 +106,25 @@ public final class MountainTerrain implements Terrain {
 		return true;
 	}
 
+	/** The sea of cloud the range rises out of: it looks like a floor and holds nothing. */
+	public static final int SEA = 132;
+
+	private static void sea(Col c, long seed, int x, int z, int below) {
+		double hill = Noise.fbm2(seed + 14, x, z, 16, 2) * 3.5 + Noise.fbm2(seed + 15, x, z, 60, 2) * 4 - 3;
+		int top = SEA + (int) Math.round(hill), bot = SEA - 7 - (int) (Noise.fbm2(seed + 16, x, z, 9, 2) * 4);
+		for (int y = bot; y <= Math.min(top, below - 1); y++) c.set(y, Blocks2.MIST.getDefaultState());
+	}
+
 	@Override
 	public void column(Col c, long seed, int x, int z) {
 		int s = surface(seed, x, z);
-		if (s < 0) return; // the abyss
+		if (s < 0) { sea(c, seed, x, z, 256); return; } // the abyss, and the cloud below it
 		double[] e = Exits.near(seed, x, z);
 		double de = e == null ? 1e9 : Terrain.dist(x + 0.5, z + 0.5, e[0], e[1]);
 
 		// rock down to a ragged underside, so cliffs look like they go down forever
 		int bottom = Math.max(DEATH_Y + 8, s - 90 - (int) (Noise.fbm2(seed + 9, x, z, 30, 2) * 50));
+		if (bottom > SEA - 12) sea(c, seed, x, z, bottom);
 		for (int y = bottom; y <= s; y++) {
 			double band = Noise.fbm2(seed + 10, x * 0.2 + y * 1.7, z * 0.2, 9, 1);
 			BlockState b = band < 0.3 ? ANDESITE : band < 0.38 ? TUFF : band > 0.78 ? CALCITE : y < s - 40 ? DEEP : STONE;
@@ -169,6 +179,10 @@ public final class MountainTerrain implements Terrain {
 				else if (oz == -2 && Math.abs(ox) <= 1) c.set(fs + 1, LOG);
 				else if (ox == 2 && Math.abs(oz) <= 1) c.set(fs + 1, LOG_Z);
 				else if (ox == -2 && oz == 2) { c.set(fs + 1, PLANK); c.set(fs + 2, Blocks.LANTERN.getDefaultState()); }
+				// firewood stacked by the fire, and a pot hung to boil
+				else if (ox == -3 && (oz == -1 || oz == 0)) { c.set(fs + 1, LOG_Z); if (oz == 0) c.set(fs + 2, LOG_Z); }
+				else if (ox == 2 && oz == -2) { c.set(fs + 1, Blocks.CAULDRON.getDefaultState()); }
+				else if (ox == 3 && oz == -3) { c.fill(fs + 1, fs + 2, FENCE); c.set(fs + 3, Blocks.LANTERN.getDefaultState()); }
 			}
 			// a lean-to behind the fire: a plank wall, a sloped roof, a bedroll, a pack
 			if (oz >= 3 && oz <= 4 && Math.abs(ox) <= 2) {
@@ -181,7 +195,7 @@ public final class MountainTerrain implements Terrain {
 					c.set(fs + 3, Blocks.SPRUCE_STAIRS.getDefaultState().with(net.minecraft.block.StairsBlock.FACING, Direction.SOUTH));
 					c.set(fs + 4, Blocks.SNOW.getDefaultState());
 					if (ox == 0 || ox == 1) c.set(fs + 1, Blocks.LIGHT_GRAY_CARPET.getDefaultState());
-					if (ox == -2) c.set(fs + 1, Blocks.BARREL.getDefaultState());
+					if (ox == -2) { c.set(fs + 1, Blocks.BARREL.getDefaultState()); c.set(fs + 2, Blocks.LANTERN.getDefaultState()); }
 					if (ox == 2) c.fill(fs + 1, fs + 2, FENCE);
 				}
 			}

@@ -36,7 +36,7 @@ public final class Weather {
 		return id.getNamespace().equals(Purgatory.MOD_ID) ? id.getPath() : "";
 	}
 
-	public static void reset() { frost = frostShown = storm = stormShown = 0; warn = gust = 0; Echo.clear(); }
+	public static void reset() { frost = frostShown = storm = stormShown = 0; warn = gust = 0; Echo.clear(); WindLines.clear(); }
 
 	public static void tick(MinecraftClient mc) {
 		String s = sector(mc);
@@ -60,6 +60,7 @@ public final class Weather {
 			}
 			case "mountain" -> {
 				if (warn > 0) warn--; else if (gust > 0) gust--;
+				WindLines.tick(w, p, windX, windZ, gust > 0 ? 0.9 : warn > 0 ? 0.5 : 0.22, R);
 				// the wind you can see: streaks of snow and ice running with it, thick before and during a gust
 				int n = gust > 0 ? 26 : warn > 0 ? 14 : 5;
 				double sp = gust > 0 ? 1.6 : warn > 0 ? 0.9 : 0.45;
@@ -91,7 +92,8 @@ public final class Weather {
 				}
 			}
 			case "sky" -> {
-				int still = dev.defynex.purgatory.Clouds.track(p);
+				WindLines.tick(w, p, 0.8, 0.3, 0.12, R);
+				int still = dev.defynex.purgatory.Clouds.still(p);
 				if (still >= dev.defynex.purgatory.Clouds.WARN_AT && p.isOnGround() && R.nextInt(2) == 0)
 					w.addParticleClient(ParticleTypes.CLOUD, p.getX() + (R.nextDouble() - 0.5), p.getY() + 0.1, p.getZ() + (R.nextDouble() - 0.5), 0, -0.05, 0);
 				if (R.nextInt(4) == 0) w.addParticleClient(ParticleTypes.CLOUD, p.getX() + (R.nextDouble() - 0.5) * 40, p.getY() - 1 + R.nextDouble() * 3,
@@ -133,7 +135,7 @@ public final class Weather {
 			int a = (int) (stormShown * (s.equals("ash") ? 170 : 150));
 			ctx.fill(0, 0, sw, sh, (a << 24) | (s.equals("ash") ? 0x8A847C : 0xE4EAF0));
 		}
-		boolean cold = s.equals("lake") || s.equals("mountain") || s.equals("forest");
+		boolean cold = s.equals("mountain") || s.equals("forest");
 		if (!cold || mc.player == null || mc.player.isCreative() || mc.player.isSpectator()) return;
 		// the frost bar: a thin ice-blue line over the hunger bar, with a crystal mark; it shakes when full
 		float f = MathHelper.clamp(frostShown / 100f, 0, 1);

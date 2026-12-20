@@ -73,7 +73,15 @@ public final class Net {
 		@Override public Id<? extends CustomPayload> getId() { return ID; }
 	}
 
+	/** The Inverted Sky: whether the clouds have stopped holding you (the server decides; the client only follows). */
+	public record Sink(boolean sinking, int still) implements CustomPayload {
+		public static final Id<Sink> ID = key("sink");
+		public static final PacketCodec<RegistryByteBuf, Sink> CODEC = PacketCodec.tuple(PacketCodecs.BOOLEAN, Sink::sinking, PacketCodecs.VAR_INT, Sink::still, Sink::new);
+		@Override public Id<? extends CustomPayload> getId() { return ID; }
+	}
+
 	public static void register() {
+		PayloadTypeRegistry.playS2C().register(Sink.ID, Sink.CODEC);
 		PayloadTypeRegistry.playS2C().register(Frost.ID, Frost.CODEC);
 		PayloadTypeRegistry.playS2C().register(Wind.ID, Wind.CODEC);
 		PayloadTypeRegistry.playS2C().register(Storm.ID, Storm.CODEC);

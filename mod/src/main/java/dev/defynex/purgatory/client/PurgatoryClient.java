@@ -15,6 +15,7 @@ public class PurgatoryClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		ClientPlayNetworking.registerGlobalReceiver(Net.Frost.ID, (p, ctx) -> ctx.client().execute(() -> Weather.frost(p)));
 		ClientPlayNetworking.registerGlobalReceiver(Net.Wind.ID, (p, ctx) -> ctx.client().execute(() -> Weather.wind(p)));
+		ClientPlayNetworking.registerGlobalReceiver(Net.Sink.ID, (p, ctx) -> ctx.client().execute(() -> dev.defynex.purgatory.Clouds.sync(p.sinking(), p.still())));
 		ClientPlayNetworking.registerGlobalReceiver(Net.Storm.ID, (p, ctx) -> ctx.client().execute(() -> Weather.storm(p)));
 
 		ClientPlayNetworking.registerGlobalReceiver(MusicPayload.ID, (p, ctx) -> ctx.client().execute(() -> Music.play(p.track())));

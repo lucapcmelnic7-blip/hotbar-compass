@@ -1,7 +1,13 @@
 {
-	"required": true,
-	"package": "dev.defynex.purgatory.mixin.client",
-	"compatibilityLevel": "JAVA_21",
-	"client": ["LoadingScreenMixin"],
-	"injectors": {"defaultRequire": 1}
+ "required": true,
+ "package": "dev.defynex.purgatory.mixin.client",
+ "compatibilityLevel": "JAVA_21",
+ "client": [
+  "LoadingScreenMixin",
+  "FogMixin",
+  "LightmapMixin"
+ ],
+ "injectors": {
+  "defaultRequire": 1
+ }
 }

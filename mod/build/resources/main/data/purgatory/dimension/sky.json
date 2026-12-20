@@ -1,0 +1,11 @@
+{
+  "type": "purgatory:sky",
+  "generator": {
+    "type": "purgatory:sector",
+    "sector": "sky",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "purgatory:sky"
+    }
+  }
+}

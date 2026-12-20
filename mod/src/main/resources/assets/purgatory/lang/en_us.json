@@ -1,5 +1,7 @@
 {
  "block.purgatory.rope": "Rope",
  "block.purgatory.cloud": "Cloud",
- "block.purgatory.ash_layer": "Ash"
+ "block.purgatory.ash_layer": "Ash",
+ "block.purgatory.cloud_shade": "Cloud",
+ "block.purgatory.mist": "Mist"
 }
