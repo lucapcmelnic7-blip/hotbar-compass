@@ -429,7 +429,7 @@ def toppled_head():
 
 # ============================================================ more: the empty throne in the lava
 def throne():
-    v = Vox(36, 62, 30, 'throne')
+    v = Vox(36, 66, 30, 'throne')
     c = 18
     # three broad steps rising out of the lava
     steps = np.zeros(v.a.shape, bool)
@@ -441,12 +441,12 @@ def throne():
     v.clear(v.box(c - 5, 18, 8, c + 5, 40, 19))
     arms = (v.box(c - 9, 14, 7, c - 6, 24, 22) | v.box(c + 6, 14, 7, c + 9, 24, 22))
     # the back narrows into a pointed crest with spikes
-    crest = v.gothic('z', c, 16, 40, 11, 19, 24)
+    crest = v.gothic('z', c, 16, 40, 16, 19, 24)
     spikes = np.zeros_like(steps)
     for k in range(-3, 4):
         x = c + k * 2.6
-        top = 58 - abs(k) * 3.5
-        spikes |= v.capsule((x, 44 - abs(k) * 1.5, 21.5), (x, top, 21.5), (1.2, 0.2))
+        top = 64 - abs(k) * 2.8
+        spikes |= v.capsule((x, 46 - abs(k) * 1.5, 21.5), (x + (k * 0.6), top, 21.5), (1.5, 0.3))
     body = seat | back | arms | crest | spikes
     v.mix(body, [('polished_blackstone', 4), ('polished_blackstone_bricks', 2), ('chiseled_polished_blackstone', 1)], scale=6)
     v.mix(spikes, [('blackstone', 2), ('gilded_blackstone', 1)])
