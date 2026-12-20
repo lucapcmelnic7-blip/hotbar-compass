@@ -13,12 +13,15 @@ public class BookTour implements FabricClientGameTest {
 			sp.getServer().runCommand("gamerule doDaylightCycle false");
 			sp.getServer().runCommand("time set 18000");
 			sp.getServer().runCommand("xp add @p 100 levels");
-			sp.getServer().runCommand("nullbook");
+			sp.getServer().runCommand("execute as @p run nullbook");
 			context.waitTicks(40);
 			try { sp.getClientWorld().waitForChunksRender(); } catch (Throwable t) { context.waitTicks(60); }
 			context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
 			context.waitTicks(40);
+			context.runOnClient(mc -> mc.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT));
+			context.waitTicks(20);
 			context.takeScreenshot("nb_0_held");
+			context.runOnClient(mc -> mc.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON));
 			context.runOnClient(mc -> mc.setScreen(new NullScreen()));
 			context.waitTicks(30);
 			context.takeScreenshot("nb_1_menu");

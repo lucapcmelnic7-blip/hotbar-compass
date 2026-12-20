@@ -145,7 +145,7 @@ public class NullScreen extends Screen {
 	}
 
 	private void voidBackground(DrawContext ctx, int cx, int cy, float t, float dt, float in) {
-		ctx.fillGradient(0, 0, width, height, argb(0.82f * in, 0x05000A), argb(0.94f * in, 0x12002A));
+		ctx.fillGradient(0, 0, width, height, argb(0.95f * in, 0x05000A), argb(0.985f * in, 0x12002A));
 		// stars, drawn slowly inward on a spiral, brighter as they near the heart
 		float reach = (float) Math.hypot(width, height) / 2;
 		for (int i = 0; i < stars.size(); i++) {
@@ -164,7 +164,7 @@ public class NullScreen extends Screen {
 
 	/** The heart of the book: three rings of motes turning against each other around a dark eye that breathes. */
 	private void vortex(DrawContext ctx, int cx, int cy, float t, float in) {
-		float grow = 0.6f + 0.4f * in + pulse * 0.35f;
+		float grow = (0.6f + 0.4f * in + pulse * 0.35f) * MathHelper.clamp(Math.min(width, height) / 260f, 1f, 2.2f);
 		int[] count = {48, 36, 24};
 		float[] radius = {92, 66, 42}, speed = {0.25f, -0.4f, 0.7f};
 		for (int ring = 0; ring < 3; ring++) {
