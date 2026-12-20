@@ -188,6 +188,30 @@ def upside_down(b):
     return out
 
 
+RAMP = [('deepslate_tiles', 45), ('tuff', 95), ('polished_andesite', 125), ('andesite', 135), ('smooth_stone', 160), ('polished_diorite', 185), ('calcite', 215), ('bone_block[axis=y]', 230)]
+SHAPED = ('stairs', 'slab', 'wall', 'fence', 'pane', 'door', 'trapdoor', 'button', 'pressure', 'carpet', 'sign', 'lantern', 'torch', 'chain', 'bars', 'rod', 'candle', 'pot', 'head', 'skull', 'banner', 'bed', 'leaves', 'vine')
+WOODS = ('oak', 'spruce', 'birch', 'jungle', 'acacia', 'dark_oak', 'mangrove', 'cherry', 'pale_oak', 'crimson', 'warped', 'bamboo', 'mud_brick', 'brick', 'red_sandstone', 'sandstone', 'cut_copper', 'exposed_cut_copper', 'weathered_cut_copper', 'oxidized_cut_copper', 'granite', 'polished_granite')
+
+
+def mono(s):
+    """Any colourful build turned to ash-grey stone, keeping its light and shade (block by block, by texture brightness)."""
+    n = base(s); p = props(s)
+    if n in VOID:
+        return s
+    if 'leaves' in n or 'vine' in n or 'moss_carpet' in n:
+        return None
+    for kind, rep in (('_stairs', 'andesite_stairs'), ('_slab', 'andesite_slab')):
+        if n.endswith(kind) and any(n == w + kind or n == w + 's' + kind or n.startswith(w + '_') for w in WOODS):
+            return make(rep, p)
+    if any(k in n for k in SHAPED):
+        return s
+    c = S._tex_color(n)
+    if c is None:
+        return s
+    L = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+    return 'minecraft:' + min(RAMP, key=lambda r: abs(r[1] - L))[0]
+
+
 # ---------------------------------------------------------------- legacy (1.12) schematics
 LEG_STAIRS = {53: 'oak', 67: 'cobblestone', 108: 'brick', 109: 'stone_brick', 134: 'spruce', 156: 'quartz', 114: 'nether_brick', 128: 'sandstone', 180: 'red_sandstone', 135: 'birch', 136: 'jungle', 163: 'acacia', 164: 'dark_oak', 203: 'purpur'}
 STAIR_FACING = ['east', 'west', 'south', 'north']
@@ -325,7 +349,7 @@ if __name__ == '__main__':
 
     # V. Ash: everything grey and dusted with ash
     go(remap(B2['dragon-skeleton-ruins'], ashen), 'ash/dragon_skeleton', 4671)
-    go(remap(strip_ground_plate(WB['bone-colossus']), ashen), 'ash/bone_colossus', 3955)
+    go(remap(strip_ground_plate(WB['bone-colossus']), mono), 'ash/bone_colossus', 3955)
     go(remap(strip_ground_plate(B2['holy-nun']), ashen), 'ash/veiled_watcher', 3105)
     go(remap(bam['Triceratops Skull - Buried'], ashen), 'ash/buried_skull', 5023)
     go(remap(bam["Giant's Hand from the Ground - Mossy"], ashen), 'ash/giant_hand', 5023)
