@@ -40,9 +40,9 @@ public class SectorTour implements FabricClientGameTest {
 		context.waitTicks(40);
 		for (int k = 0; k < 4; k++) {
 			double a = k * Math.PI / 2;
-			double x = Math.sin(a) * -112, z = Math.cos(a) * 112;
+			double x = Math.sin(a) * -58, z = Math.cos(a) * 58;
 			float yaw = (float) Math.toDegrees(Math.atan2(x, -z));
-			sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @p %.1f %d %.1f %.0f 10", x, y + 55, z, yaw));
+			sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @p %.1f %d %.1f %.0f 18", x, y + 24, z, yaw));
 			context.waitTicks(40);
 			waitChunks(context, sp);
 			context.waitTicks(20);
