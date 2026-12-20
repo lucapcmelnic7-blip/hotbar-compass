@@ -22,7 +22,7 @@ public final class ThickFog {
 	private static Look sector(String path) {
 		return switch (path) {
 			// a lake of ink: nothing past a dozen blocks
-			case "lake" -> new Look(0f, 0f, 0f, 1f, 0f, 13f, 1f, 0.12f, 0, 0, 0);
+			case "lake" -> new Look(0f, 0f, 0f, 1f, 5f, 36f, 0.97f, 0.15f, 0, 0, 0);
 			// the Ridge drowns in white: wisps blow through it
 			case "mountain" -> new Look(0.91f, 0.93f, 0.95f, 0.9f, 3f, 46f, 1f, 0.45f, 150f, 40f, 0.25f);
 			case "forest" -> new Look(0.55f, 0.6f, 0.66f, 0.75f, 2f, 38f, 1f, 0.3f, 0, 0, 0);

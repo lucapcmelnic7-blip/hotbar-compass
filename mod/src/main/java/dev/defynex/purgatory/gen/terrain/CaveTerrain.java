@@ -129,7 +129,7 @@ public final class CaveTerrain implements Terrain {
 		int floor = -1;
 		for (int y = LAVA_Y + 2; y < TOP - 12; y++) {
 			BlockState s = c.get(y);
-			if (s.isAir() || !s.getFluidState().isEmpty()) continue;
+			if (s.isAir() || !s.getFluidState().isEmpty() || !s.isOpaque()) continue;
 			boolean airUp = c.get(y + 1).isAir(), airDown = c.get(y - 1).isAir();
 			if (!airUp && !airDown) {
 				// a shell under the surface, like the inside of a geode
@@ -141,7 +141,7 @@ public final class CaveTerrain implements Terrain {
 			double h = Noise.hash3(seed + 304, x, y, z);
 			if (airUp) {
 				if (floor < 0) floor = y;
-				if (h < 0.14 * m) c.set(y + 1, cluster(Direction.UP, h));
+				if (h < 0.14 * m) { c.set(y + 1, cluster(Direction.UP, h)); y++; }
 			} else if (h < 0.12 * m) c.set(y - 1, cluster(Direction.DOWN, h));
 		}
 		if (floor < 0) return;

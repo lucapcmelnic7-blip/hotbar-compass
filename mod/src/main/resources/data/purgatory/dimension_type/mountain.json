@@ -16,7 +16,7 @@
     "minecraft:visual/sun_angle": 70.0,
     "minecraft:visual/moon_angle": 0.0,
     "minecraft:visual/cloud_height": 125.0,
-    "minecraft:visual/cloud_color": "#f0f4f8ff"
+    "minecraft:visual/cloud_color": "#00ffffff"
   },
   "coordinate_scale": 1.0,
   "has_ceiling": false,

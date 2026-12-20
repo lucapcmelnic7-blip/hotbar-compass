@@ -24,7 +24,7 @@ public final class CloudPuffs {
 	private CloudPuffs() {}
 
 	private static final Identifier TEX = Identifier.of(Purgatory.MOD_ID, "textures/misc/puff.png");
-	private static final int STEP = 3, RADIUS = 72, MAX = 2600;
+	private static final int MAX = 7000;
 
 	/** x, y, z, size, tile, brightness. */
 	private static final List<float[]> puffs = new ArrayList<>();
@@ -44,6 +44,8 @@ public final class CloudPuffs {
 		if (d.equals(dim) && Math.abs(px - cx) < 10 && Math.abs(pz - cz) < 10 && age % 60 != 0) return;
 		dim = d; cx = px; cz = pz;
 		boolean sky = d.equals("purgatory:sky");
+		// the Ridge's cloud sea is wide and flat: fewer, bigger puffs reaching much further
+		int STEP = sky ? 3 : 4, RADIUS = sky ? 72 : 136;
 		// where the clouds lie in each world
 		int hi = sky ? 140 : 162, lo = sky ? 88 : 130;
 		puffs.clear();
@@ -64,6 +66,13 @@ public final class CloudPuffs {
 			float tile = (h >> 3) & 3;
 			float jitter = ((h >> 8) & 255) / 255f;
 			// the top surface: puffs a little above the blocks, so their soft edges cover the block edges
+			if (!sky) {
+				// out over the sea the puffs grow, so the far cloud reads as one soft floor
+				float far = (float) Math.sqrt((x - px) * (x - px) + (z - pz) * (z - pz)) / RADIUS;
+				puffs.add(new float[]{x + 0.5f, top + 0.2f + jitter * 0.8f, z + 0.5f, 7.5f + jitter * 2f + far * 5f, tile, 0.97f});
+				if (puffs.size() >= MAX) break;
+				continue;
+			}
 			puffs.add(new float[]{x + 0.5f, top + 0.55f + jitter * 0.5f, z + 0.5f, 4.6f + jitter * 1.6f, tile, 1f});
 			// tall heaps get puffs down their sides too, darker lower down
 			for (int y = top - 3; y > bottom + 1; y -= 3)

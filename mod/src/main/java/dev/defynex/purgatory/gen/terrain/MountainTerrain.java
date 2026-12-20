@@ -41,9 +41,51 @@ public final class MountainTerrain implements Terrain {
 		return 60 + r * 190;
 	}
 
+	// ------------------------------------------------------------------ the slopes
+
+	/** Grid spacing of the smoothed heights (interpolated in between). */
+	private static final int CELL = 4;
+	private static final ThreadLocal<java.util.HashMap<Long, Double>> CACHE = ThreadLocal.withInitial(java.util.HashMap::new);
+	private static final double[][] RING;
+	static {
+		java.util.List<double[]> l = new java.util.ArrayList<>();
+		for (int r : new int[]{6, 12, 18, 26, 34, 44, 56}) {
+			int n = r < 20 ? 8 : 12;
+			for (int k = 0; k < n; k++) { double a = (k + (r % 2) * 0.5) * Math.PI * 2 / n; l.add(new double[]{Math.cos(a) * r, Math.sin(a) * r, r}); }
+		}
+		RING = l.toArray(new double[0][]);
+	}
+
+	/**
+	 * The ground with every cliff given an apron: no slope anywhere falls faster than one block down per block out,
+	 * so the range spreads out at its feet instead of breaking off.
+	 */
+	private static double apron(long seed, int gx, int gz) {
+		var cache = CACHE.get();
+		long key = ((long) gx << 32) ^ (gz & 0xffffffffL) ^ (seed * 31);
+		Double v = cache.get(key);
+		if (v != null) return v;
+		double x = gx * CELL, z = gz * CELL;
+		double h = raw(seed, x, z);
+		for (double[] d : RING) h = Math.max(h, raw(seed, x + d[0], z + d[1]) - d[2] * 1.05);
+		if (cache.size() > 200_000) cache.clear();
+		cache.put(key, h);
+		return h;
+	}
+
+	static double smoothRaw(long seed, double x, double z) {
+		double fx = x / CELL, fz = z / CELL;
+		int gx = (int) Math.floor(fx), gz = (int) Math.floor(fz);
+		double tx = fx - gx, tz = fz - gz;
+		double a = apron(seed, gx, gz), b = apron(seed, gx + 1, gz), c = apron(seed, gx, gz + 1), d = apron(seed, gx + 1, gz + 1);
+		double interp = (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
+		// keep the crests sharp: the real height wins where it is higher
+		return Math.max(interp, raw(seed, x, z));
+	}
+
 	/** Surface height, or -1 for the abyss. */
 	public static int surface(long seed, int x, int z) {
-		double h = raw(seed, x + 0.5, z + 0.5);
+		double h = smoothRaw(seed, x + 0.5, z + 0.5);
 		// the arrival: a broad flat-topped shoulder so nobody starts on a knife edge
 		double da = Terrain.dist(x + 0.5, z + 0.5, Exits.ARRIVE_X, Exits.ARRIVE_Z);
 		if (da < 26) h = Math.max(h, 196 - Math.max(0, da - 14) * 1.4);
@@ -54,7 +96,7 @@ public final class MountainTerrain implements Terrain {
 			if (de < 30) h = Math.max(h, 205 - de * de * 0.06);
 		}
 		// below the knee the range doesn't break off: it eases down in long slopes into the cloud sea, and ends under it
-		if (h < EDGE) h = EDGE - (EDGE - h) * 0.3;
+		if (h < EDGE) h = EDGE - (EDGE - h) * 0.28;
 		return h < SEA - 3 ? -1 : (int) h;
 	}
 
