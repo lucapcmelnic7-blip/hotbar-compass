@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "nullbook",
+  "version": "${version}",
+  "name": "Null Book",
+  "description": "A book named Null, by Null. Opens wormhole nether portals to players or coordinates. Put it on the server; put it on your client too for the full Null menu.",
+  "authors": ["Null"],
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": { "main": ["dev.nullbook.NullBookMod"], "client": ["dev.nullbook.client.NullBookClient"] },
+  "mixins": ["nullbook.mixins.json"],
+  "depends": { "fabricloader": ">=0.16.0", "minecraft": "~1.21.11", "java": ">=21", "fabric-api": "*" }
+}
