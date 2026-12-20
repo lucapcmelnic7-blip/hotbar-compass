@@ -387,10 +387,22 @@ public final class Builds {
 			StructurePlacementData pd = new StructurePlacementData().setRotation(rot).setPosition(pivot);
 			BlockBox box = t.get().calculateBoundingBox(pd, pos);
 			if (Terrain.dist(Exits.ARRIVE_X, Exits.ARRIVE_Z, box.getCenter().getX(), box.getCenter().getZ()) < radius + 8) continue;
+			if ((gen.sector == Sector.MOUNTAIN || gen.sector == Sector.ASH) && !seen(gen, x, z, y + size.getY() * 0.6)) continue;
 			if (gen.sector == Sector.FOREST) box = box.expand(16);
 			return new Site(id, pos, pivot, rot, BlockMirror.NONE, box, y, false, true);
 		}
 		return null;
+	}
+
+	/** Can you see this point from the arrival, over the ground in between? */
+	private static boolean seen(SectorGenerator gen, int x, int z, double ty) {
+		double ey = gen.ground(Exits.ARRIVE_X, Exits.ARRIVE_Z) + 1.6;
+		for (int i = 1; i < 20; i++) {
+			double t = i / 20.0;
+			int px = (int) Math.round(Exits.ARRIVE_X + (x - Exits.ARRIVE_X) * t), pz = (int) Math.round(Exits.ARRIVE_Z + (z - Exits.ARRIVE_Z) * t);
+			if (gen.ground(px, pz) > ey + (ty - ey) * t + 1) return false;
+		}
+		return true;
 	}
 
 	/** For the tour: a camera at the arrival looking at the landmark. */
@@ -403,6 +415,7 @@ public final class Builds {
 		if (gen.sector == Sector.HOLLOW) y = gen.caveFloor(Exits.ARRIVE_X, Exits.ARRIVE_Z) + 1.6;
 		if (gen.sector == Sector.SKY) y = SkyTerrain.CLOUD + 2.6;
 		if (gen.sector == Sector.LAKE) y = LakeTerrain.WATER + 2.2;
+		if (gen.sector == Sector.LAVA) y = LavaTerrain.TOP + 2.6;
 		return look(Exits.ARRIVE_X + 0.5, y, Exits.ARRIVE_Z + 0.5, c.getX(), s.box.getMinY() + s.box.getBlockCountY() * 0.55, c.getZ());
 	}
 
