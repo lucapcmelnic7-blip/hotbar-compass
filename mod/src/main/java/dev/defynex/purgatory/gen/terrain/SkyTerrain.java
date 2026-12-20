@@ -79,10 +79,11 @@ public final class SkyTerrain implements Terrain {
 		} else if (t > 0) {
 			// a fluffy cloud: soft hills on top that thin out toward the edges, a billowing grey underside
 			double edge = Math.min(1, (t - 1) / 4.0);
-			double hill = (Noise.fbm2(seed + 3, x, z, 11, 2) * 2.6 + Noise.fbm2(seed + 8, x, z, 30, 2) * 3.2 - 2.4) * edge;
+			// heaped like cumulus: small billows on bigger mounds, the tops bright, the sides and underside in shade
+			double hill = (Noise.fbm2(seed + 3, x, z, 9, 2) * 3.0 + Noise.fbm2(seed + 8, x, z, 26, 2) * 5.5 - 4.2) * edge;
 			int top = CLOUD + Math.max(0, (int) Math.round(hill));
 			int bottom = CLOUD - t - (int) Math.round(Noise.fbm2(seed + 9, x, z, 7, 2) * 3 * edge);
-			for (int y = bottom; y <= top; y++) c.set(y, y <= bottom + 1 && t > 3 ? SHADE : C);
+			for (int y = bottom; y <= top; y++) c.set(y, y >= top - 1 ? C : SHADE);
 		}
 		land(c, seed, x, z);
 	}
@@ -125,7 +126,7 @@ public final class SkyTerrain implements Terrain {
 			if (d > lump) continue;
 			double hgt = Math.sqrt(1 - d / lump) * (2 + rx * 0.45);
 			int y0 = (int) Math.round(py - hgt * 0.45), y1 = (int) Math.round(py + hgt);
-			for (int y = y0; y <= y1; y++) c.set(y, y == y0 && y1 - y0 > 2 ? SHADE : C);
+			for (int y = y0; y <= y1; y++) c.set(y, y >= y1 - 1 ? C : SHADE);
 		}
 	}
 
@@ -153,8 +154,8 @@ public final class SkyTerrain implements Terrain {
 		double edge = r * (0.75 + lump * 0.5);
 		if (d > edge) return;
 		int h = (int) (Math.sqrt(1 - d / edge) * (4 + Noise.hash(seed + 35, gx, gz) * 9));
-		c.fill(CLOUD - 3, CLOUD - 2, SHADE);
-		c.fill(CLOUD - 1, CLOUD + h, C);
+		c.fill(CLOUD - 3, CLOUD + h - 2, SHADE);
+		c.fill(CLOUD + h - 1, CLOUD + h, C);
 	}
 
 	/**

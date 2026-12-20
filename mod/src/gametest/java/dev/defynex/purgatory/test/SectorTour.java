@@ -73,7 +73,7 @@ public class SectorTour implements FabricClientGameTest {
 			double back = 14, y;
 			double pitch = 25;
 			switch (s) {
-				case LAKE -> y = 72;
+				case LAKE -> { y = dev.defynex.purgatory.gen.terrain.LakeTerrain.WATER + 6; back = 6; pitch = 50; }
 				case MOUNTAIN -> { y = MountainTerrain.rope(seed, e)[2] + 9; pitch = 40; }
 				case FOREST -> y = ForestTerrain.ground(seed, ex, ez) + 8;
 				case HOLLOW -> { y = HollowTerrain.FLOOR + 7; back = 7; pitch = 45; }
@@ -82,13 +82,17 @@ public class SectorTour implements FabricClientGameTest {
 				case SKY -> y = SkyTerrain.CLOUD + 7;
 				default -> y = LavaTerrain.TOP + 7;
 			}
-			return new double[]{e[0], y, e[1] + back, pitch};
+			if (s == Sector.LAVA) {
+				double[] d = dev.defynex.purgatory.gen.Builds.templeDoor(w);
+				if (d != null) return new double[]{d[0], d[1], d[2], d[4], d[3]};
+			}
+			return new double[]{e[0], y, e[1] + back, pitch, 180};
 		});
 		sp.getServer().runCommand("gamemode spectator @p");
 		// the dark sectors' exits are shot with night vision, so the photo shows what to look for
 		if (s == Sector.LAKE || s == Sector.HOLLOW || s == Sector.CAVES) sp.getServer().runCommand("effect give @p night_vision 600 0 true");
-		sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "execute in %s run tp @p %.1f %.1f %.1f 180 %.0f",
-				s.key.getValue(), v[0], v[1], v[2], v[3]));
+		sp.getServer().runCommand(String.format(java.util.Locale.ROOT, "execute in %s run tp @p %.1f %.1f %.1f %.0f %.0f",
+				s.key.getValue(), v[0], v[1], v[2], v[4], v[3]));
 		context.waitTicks(40);
 		waitChunks(context, sp);
 		context.waitTicks(30);

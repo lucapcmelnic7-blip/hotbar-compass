@@ -58,11 +58,11 @@ public final class Blocks2 {
 	}
 
 	public static final Block CLOUD = register("cloud", s -> new CloudBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL)
-			.pistonBehavior(PistonBehavior.BLOCK).dynamicBounds()));
+			.luminance(st -> 13).pistonBehavior(PistonBehavior.BLOCK).dynamicBounds()));
 
 	/** The darker underside of a cloud: the same cloud, only in its own shadow. */
 	public static final Block CLOUD_SHADE = register("cloud_shade", s -> new CloudBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL)
-			.pistonBehavior(PistonBehavior.BLOCK).dynamicBounds()));
+			.luminance(st -> 8).pistonBehavior(PistonBehavior.BLOCK).dynamicBounds()));
 
 	/** The sea of cloud below the Ridge: it looks solid and holds nothing. */
 	public static final Block MIST = register("mist", s -> new Block(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL)

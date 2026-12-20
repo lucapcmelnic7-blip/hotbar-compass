@@ -360,7 +360,7 @@ public final class Builds {
 	/** One great build within sight of each sector's arrival, its face turned toward you: {build, sink, distance}. */
 	private static final Map<Sector, Object[]> LANDMARK = Map.of(
 			Sector.LAKE, new Object[]{"lake/ferryman0", 7, 40},
-			Sector.MOUNTAIN, new Object[]{"ridge/monastery0", 10, 75},
+			Sector.MOUNTAIN, new Object[]{"ridge/monastery0", 10, 46},
 			Sector.FOREST, new Object[]{"forest/cathedral1", 1, 48},
 			Sector.HOLLOW, new Object[]{"hollow/chained_head", 4, 34},
 			Sector.CAVES, new Object[]{"caves/monolith_ring", 1, 36},
@@ -424,6 +424,17 @@ public final class Builds {
 			if (gen.ground(px, pz) > ey + (ty - ey) * t + 1) return false;
 		}
 		return true;
+	}
+
+	/** For the tour: in the temple's doorway, looking at the altar under its ray of light. */
+	public static double[] templeDoor(net.minecraft.server.world.ServerWorld w) {
+		if (!(w.getChunkManager().getChunkGenerator() instanceof SectorGenerator gen)) return null;
+		double[] e = Exits.nearest(gen.seed, Exits.ARRIVE_X, Exits.ARRIVE_Z);
+		Site s = temple(w.getStructureTemplateManager(), gen, Math.floorDiv((int) e[0], Exits.CELL), Math.floorDiv((int) e[1], Exits.CELL));
+		if (s == null) return null;
+		BlockPos a = s.pos.add(s.pivot.getX(), 0, s.pivot.getZ());
+		BlockPos door = StructureTemplate.transformAround(new BlockPos(16, 0, 21), BlockMirror.NONE, s.rot, s.pivot).add(s.pos.getX(), 0, s.pos.getZ());
+		return look(door.getX() + 0.5, LavaTerrain.ALTAR_Y + 2.5, door.getZ() + 0.5, a.getX() + 0.5, LavaTerrain.ALTAR_Y + 1, a.getZ() + 0.5);
 	}
 
 	/** For the tour: a camera at the arrival looking at the landmark. */
