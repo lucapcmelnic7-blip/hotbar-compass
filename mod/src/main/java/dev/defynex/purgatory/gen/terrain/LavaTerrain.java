@@ -144,7 +144,30 @@ public final class LavaTerrain implements Terrain {
 	/** The great gate stands in open lava in sight of the landing: no rocks there. */
 	public static final int GATE_X = Exits.ARRIVE_X, GATE_Z = Exits.ARRIVE_Z - 54;
 
+	/** Open pools of lava, one in some of every 150x150 block cells, kept free of rock so a great build can rise out of them. */
+	public static final int POOL_CELL = 150, POOL_R = 24;
+
+	public static double[] pool(long seed, int cx, int cz) {
+		if (Noise.hash(seed + 77, cx, cz) > 0.55) return null;
+		double x = cx * POOL_CELL + 35 + Noise.hash(seed + 78, cx, cz) * (POOL_CELL - 70);
+		double z = cz * POOL_CELL + 35 + Noise.hash(seed + 79, cx, cz) * (POOL_CELL - 70);
+		if (Terrain.dist(x, z, Exits.ARRIVE_X, Exits.ARRIVE_Z) < 70) return null;
+		double[] e = Exits.nearest(seed, x, z);
+		if (e != null && Terrain.dist(x, z, e[0], e[1]) < SHRINE + 40) return null;
+		return new double[]{Math.floor(x), Math.floor(z)};
+	}
+
+	private static boolean inPool(long seed, int x, int z) {
+		int cx = Math.floorDiv(x, POOL_CELL), cz = Math.floorDiv(z, POOL_CELL);
+		for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+			double[] p = pool(seed, cx + dx, cz + dz);
+			if (p != null && Math.abs(x - p[0]) < POOL_R && Math.abs(z - p[1]) < POOL_R) return true;
+		}
+		return false;
+	}
+
 	private static boolean platform(long seed, int x, int z) {
+		if (inPool(seed, x, z)) return true;
 		if (Terrain.dist(x + 0.5, z + 0.5, Exits.ARRIVE_X, Exits.ARRIVE_Z) < LANDING + 0.5) return true;
 		if (Math.abs(x - GATE_X) < 26 && Math.abs(z - GATE_Z) < 11) return true;
 		double[] e = Exits.near(seed, x, z);

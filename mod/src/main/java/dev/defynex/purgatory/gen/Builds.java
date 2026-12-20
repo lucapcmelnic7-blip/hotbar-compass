@@ -76,7 +76,7 @@ public final class Builds {
 							p("ash/obelisk", 4, 1), p("ash/obelisk_broken", 3, 1))),
 					new Layer(380, 0.7, Seat.GROUND, p("ash/dragon_skeleton", 2, 4), p("ash/bone_colossus", 2, 5), p("ash/veiled_watcher", 2, 1), p("ash/ziggurat", 2, 7))),
 			Sector.SKY, List.of(new Layer(120, 0.5, Seat.HANG, p("sky/house_hanging", 3, 1), p("sky/gate_hanging", 2, 1), p("sky/chapel_hanging", 3, 1), p("sky/monastery_hanging", 2, 12))),
-			Sector.LAVA, List.of(new Layer(150, 0.45, Seat.LAVA, p("lava/bone_dragon", 2, 6), p("lava/rib_gate", 3, 8), p("lava/great_gate", 4, 6), p("lava/throne", 3, 4)))
+			Sector.LAVA, List.of(new Layer(LavaTerrain.POOL_CELL, 1.0, Seat.LAVA, p("lava/bone_dragon", 2, 6), p("lava/rib_gate", 3, 8), p("lava/great_gate", 4, 6), p("lava/throne", 3, 4)))
 	);
 
 	/** The biggest build is about 260 long: sites this far from a chunk can still reach into it. */
@@ -163,6 +163,12 @@ public final class Builds {
 		int x = cx * layer.cell + margin + r.nextInt(Math.max(1, layer.cell - 2 * margin));
 		int z = cz * layer.cell + margin + r.nextInt(Math.max(1, layer.cell - 2 * margin));
 		double radius = Math.hypot(size.getX(), size.getZ()) / 2;
+		if (layer.seat == Seat.LAVA) {
+			// the Spread's builds rise from the open pools kept free of rock
+			double[] pool = LavaTerrain.pool(gen.seed, cx, cz);
+			if (pool == null) return null;
+			x = (int) pool[0]; z = (int) pool[1];
+		}
 		if (!clear(gen, x, z, radius)) return null;
 		Integer base = base(gen, layer.seat, piece, x, z, size, radius);
 		if (base == null) return null;
@@ -464,8 +470,11 @@ public final class Builds {
 			double d = s.temple ? 9 : Math.min(90, span * 0.85 + 8);
 			double ang = Math.floorMod(s.pos.asLong(), 360) * Math.PI / 180;
 			double x = c.getX() + Math.cos(ang) * d, z = c.getZ() + Math.sin(ang) * d;
+			if (gen.sector == Sector.HOLLOW) d = Math.min(d, span * 0.55 + 5);
 			double y = s.temple ? LavaTerrain.ALTAR_Y + 3 : gen.sector == Sector.SKY ? s.box.getMinY() - 2 - d * 0.15
+					: gen.sector == Sector.HOLLOW ? s.base + 5
 					: s.box.getMinY() + s.box.getBlockCountY() * 0.45 + d * 0.3;
+			if (gen.sector == Sector.LAKE) y = Math.max(y, LakeTerrain.WATER + 4);
 			double ty = s.temple ? LavaTerrain.ALTAR_Y + 1 : s.box.getMinY() + s.box.getBlockCountY() * 0.4;
 			double yaw = Math.toDegrees(Math.atan2(-(c.getX() - x), c.getZ() - z));
 			double pitch = -Math.toDegrees(Math.atan2(ty - y, Math.hypot(c.getX() - x, c.getZ() - z)));
