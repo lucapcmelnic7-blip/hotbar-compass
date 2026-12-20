@@ -50,7 +50,9 @@ public final class Shrine {
 					for (int y = top + 1; y <= ground; y++) w.setBlockState(m.set(x, y, z), y == ground ? surface : Blocks.DIRT.getDefaultState(), 2);
 					continue;
 				}
-				double t = Math.min(1, out / reach);
+				// a ragged edge, so the reshaped ground has no straight seams
+				double wob = (Math.sin(x * 0.31 + z * 0.17) + Math.sin(x * 0.13 - z * 0.29)) * 2.2;
+				double t = Math.max(0, Math.min(1, (out + wob) / reach));
 				t = t * t * (3 - 2 * t);
 				int h = (int) Math.round(ground + (top - ground) * t);
 				// clear everything above the new ground near the skull (trees, overhangs); further out only what sits too high
