@@ -111,7 +111,73 @@ public final class CaveTerrain implements Terrain {
 			c.set(y, rock(seed, x, y, z));
 		}
 		if (arrive) c.set(Y0, Terrain.dist(x, z, Exits.ARRIVE_X, Exits.ARRIVE_Z) < 2 ? MOSSY : COBBLE);
+		boolean keep = arrive || (er != null && er[1] > -6) || (nr != null && nr[1] > -6) || (e != null && Terrain.dist(x + 0.5, z + 0.5, e[0], e[1]) < 18);
+		if (!keep) {
+			crystals(c, seed, x, z);
+			lakes(c, seed, x, z);
+		}
 		if (ep != null) shaft(c, seed, x, z, ep);
+	}
+
+	private static double smooth(double a, double b, double v) { double t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }
+
+	/** Halls of crystal: the rock goes to amethyst and calcite, clusters grow from floor and roof, and great crystals stand up. */
+	private static void crystals(Col c, long seed, int x, int z) {
+		double m = smooth(0.6, 0.7, Noise.fbm2(seed + 300, x, z, 220, 2));
+		if (m <= 0) return;
+		BlockState am = Blocks.AMETHYST_BLOCK.getDefaultState(), calc = Blocks.CALCITE.getDefaultState(), basalt = Blocks.SMOOTH_BASALT.getDefaultState();
+		int floor = -1;
+		for (int y = LAVA_Y + 2; y < TOP - 12; y++) {
+			BlockState s = c.get(y);
+			if (s.isAir() || !s.getFluidState().isEmpty()) continue;
+			boolean airUp = c.get(y + 1).isAir(), airDown = c.get(y - 1).isAir();
+			if (!airUp && !airDown) {
+				// a shell under the surface, like the inside of a geode
+				if ((c.get(y + 2).isAir() || c.get(y - 2).isAir()) && Noise.hash3(seed + 301, x, y, z) < m) c.set(y, calc);
+				else if ((c.get(y + 3).isAir() || c.get(y - 3).isAir()) && Noise.hash3(seed + 302, x, y, z) < m * 0.8) c.set(y, basalt);
+				continue;
+			}
+			if (Noise.hash3(seed + 303, x, y, z) < m) c.set(y, am);
+			double h = Noise.hash3(seed + 304, x, y, z);
+			if (airUp) {
+				if (floor < 0) floor = y;
+				if (h < 0.14 * m) c.set(y + 1, cluster(Direction.UP, h));
+			} else if (h < 0.12 * m) c.set(y - 1, cluster(Direction.DOWN, h));
+		}
+		if (floor < 0) return;
+		// great crystals standing on the lowest floor
+		int gx = Math.floorDiv(x, 15), gz = Math.floorDiv(z, 15);
+		for (int ax = -1; ax <= 1; ax++) for (int az = -1; az <= 1; az++) {
+			int hx = gx + ax, hz = gz + az;
+			if (Noise.hash(seed + 305, hx, hz) > 0.5 * m) continue;
+			double px = hx * 15 + 3 + Noise.hash(seed + 306, hx, hz) * 9, pz = hz * 15 + 3 + Noise.hash(seed + 307, hx, hz) * 9;
+			double r = 1.2 + Noise.hash(seed + 308, hx, hz) * 1.4, d = Terrain.dist(x + 0.5, z + 0.5, px, pz);
+			if (d > r) continue;
+			int hgt = (int) ((5 + Noise.hash(seed + 309, hx, hz) * 13) * (1 - d / (r + 0.6)));
+			for (int y = floor + 1; y <= floor + hgt; y++) {
+				if (!c.get(y).isAir()) break;
+				c.set(y, d < r * 0.45 ? am : Blocks.PURPLE_STAINED_GLASS.getDefaultState());
+			}
+			if (hgt > 0 && c.get(floor + hgt + 1).isAir()) c.set(floor + hgt + 1, cluster(Direction.UP, 0.01));
+		}
+	}
+
+	private static BlockState cluster(Direction dir, double h) {
+		var b = h < 0.03 ? Blocks.AMETHYST_CLUSTER : h < 0.07 ? Blocks.LARGE_AMETHYST_BUD : Blocks.MEDIUM_AMETHYST_BUD;
+		return b.getDefaultState().with(net.minecraft.block.AmethystClusterBlock.FACING, dir);
+	}
+
+	/** Still black lakes in the bottoms of the caverns (the waterfalls that feed them come from the biome's springs). */
+	private static void lakes(Col c, long seed, int x, int z) {
+		double m = smooth(0.6, 0.7, Noise.fbm2(seed + 310, x, z, 170, 2));
+		if (m <= 0) return;
+		int level = 24 + (int) (Noise.fbm2(seed + 311, x, z, 500, 2) * 30) - (int) ((1 - m) * 30);
+		BlockState water = Blocks.WATER.getDefaultState();
+		for (int y = LAVA_Y + 1; y <= level; y++) {
+			BlockState s = c.get(y);
+			if (s.isAir()) c.set(y, water);
+			else if (s.isOf(Blocks.LAVA)) c.set(y, Blocks.OBSIDIAN.getDefaultState());
+		}
 	}
 
 	/** Great open caverns, and thin winding passages between. */

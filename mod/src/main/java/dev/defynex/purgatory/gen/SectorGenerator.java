@@ -133,6 +133,22 @@ public final class SectorGenerator extends ChunkGenerator {
 			}
 			Builds.place(world, chunk, this);
 			Supplies.fill(world, chunk, seed);
+			if (sector == Sector.FOREST) {
+				Settle.chunk(world, chunk);
+				// the arrival is always a small clearing: nothing grows where you appear
+				var cp = chunk.getPos();
+				var m = new net.minecraft.util.math.BlockPos.Mutable();
+				for (int x = cp.getStartX(); x < cp.getStartX() + 16; x++) for (int z = cp.getStartZ(); z < cp.getStartZ() + 16; z++) {
+					if (Terrain.dist(x + 0.5, z + 0.5, Exits.ARRIVE_X + 0.5, Exits.ARRIVE_Z + 0.5) > 4.5) continue;
+					int g = dev.defynex.purgatory.gen.terrain.ForestTerrain.ground(seed, x, z);
+					for (int y = g + 1; y <= g + 40; y++) {
+						var st = world.getBlockState(m.set(x, y, z));
+						if (st.isIn(net.minecraft.registry.tag.BlockTags.LOGS) || st.isIn(net.minecraft.registry.tag.BlockTags.LEAVES)
+								|| st.isOf(net.minecraft.block.Blocks.PALE_HANGING_MOSS) || st.isOf(net.minecraft.block.Blocks.CREAKING_HEART))
+							world.setBlockState(m, net.minecraft.block.Blocks.AIR.getDefaultState(), 2);
+					}
+				}
+			}
 		} catch (RuntimeException ex) {
 			dev.defynex.purgatory.Purgatory.LOGGER.error("Purgatory: builds failed in {}", chunk.getPos(), ex);
 		}

@@ -55,21 +55,106 @@ public final class AshTerrain implements Terrain {
 		double[] e = Exits.near(seed, x, z);
 		if (e != null && Terrain.dist(x + 0.5, z + 0.5, e[0], e[1]) < 7) { gate(c, seed, x, z, e); return; }
 		if (Terrain.dist(x + 0.5, z + 0.5, Exits.ARRIVE_X, Exits.ARRIVE_Z) < 4) return;
-		int cx = Math.floorDiv(x, 37), cz = Math.floorDiv(z, 37);
+		boolean clear = Terrain.dist(x + 0.5, z + 0.5, Exits.ARRIVE_X, Exits.ARRIVE_Z) < 12 || (e != null && Terrain.dist(x + 0.5, z + 0.5, e[0], e[1]) < 16);
+		if (!clear) {
+			if (ridge(c, seed, x, z, g)) return;
+			boulders(c, seed, x, z, g);
+			ruin(c, seed, x, z, g);
+		}
+		int cx = Math.floorDiv(x, 61), cz = Math.floorDiv(z, 61);
 		for (int ax = -1; ax <= 1; ax++) for (int az = -1; az <= 1; az++) statue(c, seed, x, z, cx + ax, cz + az);
 		colonnade(c, seed, x, z);
 	}
 
 	@Override
 	public double[] showcase(long seed) {
-		for (int cx = 5; cx < 12; cx++) for (int cz = 5; cz < 12; cz++) {
-			if (Noise.hash(seed + 9, cx, cz) >= 0.5 || Noise.hash(seed + 14, cx, cz) < 0.2) continue;
-			int sx = cx * 37 + 7 + (int) (Noise.hash(seed + 10, cx, cz) * 23), sz = cz * 37 + 7 + (int) (Noise.hash(seed + 11, cx, cz) * 23);
+		for (int cx = 3; cx < 9; cx++) for (int cz = 3; cz < 9; cz++) {
+			if (Noise.hash(seed + 9, cx, cz) >= 0.3 || Noise.hash(seed + 14, cx, cz) < 0.2) continue;
+			int sx = cx * 61 + 10 + (int) (Noise.hash(seed + 10, cx, cz) * 41), sz = cz * 61 + 10 + (int) (Noise.hash(seed + 11, cx, cz) * 41);
 			Direction face = Direction.fromHorizontalQuarterTurns((int) (Noise.hash(seed + 12, cx, cz) * 4));
 			double camX = sx + 0.5 + face.getOffsetX() * 13, camZ = sz + 0.5 + face.getOffsetZ() * 13;
 			return new double[]{camX, ground(seed, sx, sz) + 9, camZ, face.getOpposite().getPositiveHorizontalDegrees(), 5};
 		}
 		return null;
+	}
+
+	// ------------------------------------------------------------------ rock
+
+	private static double smooth(double a, double b, double v) { double t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }
+
+	/** Dark rock: basalt, blackstone and deepslate in streaks. */
+	private static BlockState dark(long seed, int x, int y, int z) {
+		double n = Noise.fbm2(seed + 130, x * 0.6 + y * 1.3, z * 0.6 - y * 0.7, 7, 2);
+		if (n < 0.3) return Blocks.BLACKSTONE.getDefaultState();
+		if (n < 0.45) return Blocks.BASALT.getDefaultState();
+		if (n < 0.62) return Blocks.DEEPSLATE.getDefaultState();
+		if (n < 0.74) return Blocks.SMOOTH_BASALT.getDefaultState();
+		if (n < 0.86) return Blocks.COBBLED_DEEPSLATE.getDefaultState();
+		return Blocks.TUFF.getDefaultState();
+	}
+
+	/** Long ridges of dark rock breaking out of the dunes, with stepped cliffs. Returns true if this column is rock. */
+	private static boolean ridge(Col c, long seed, int x, int z, int g) {
+		double mask = smooth(0.48, 0.6, Noise.fbm2(seed + 121, x, z, 380, 2));
+		if (mask <= 0) return false;
+		double wx = x + (Noise.fbm2(seed + 122, x, z, 60, 2) - 0.5) * 40;
+		double r = Noise.ridge2(seed + 120, wx, z, 150, 3);
+		double k = (r - 0.7) / 0.3;
+		if (k <= 0) return false;
+		double rise = Math.pow(k, 0.8) * 30 * mask;
+		// cliffs in steps of three, with ledges
+		int top = g + (int) (Math.floor(rise / 3) * 3 + Math.min(2, (rise % 3) * 0.4));
+		if (top <= g + 1) return false;
+		for (int y = g - 2; y <= top; y++) c.set(y, dark(seed, x, y, z));
+		// ash settles on the ledges
+		if (Noise.hash(seed + 123, x, z) < 0.7) c.set(top + 1, layer(1 + (int) (Noise.hash(seed + 124, x, z) * 3)));
+		return true;
+	}
+
+	/** Boulders lying half sunk in the ash. */
+	private static void boulders(Col c, long seed, int x, int z, int g) {
+		int gx = Math.floorDiv(x, 19), gz = Math.floorDiv(z, 19);
+		for (int ax = -1; ax <= 1; ax++) for (int az = -1; az <= 1; az++) {
+			int hx = gx + ax, hz = gz + az;
+			if (Noise.hash(seed + 140, hx, hz) > 0.3) continue;
+			double px = hx * 19 + 3 + Noise.hash(seed + 141, hx, hz) * 13, pz = hz * 19 + 3 + Noise.hash(seed + 142, hx, hz) * 13;
+			double rad = 1.4 + Math.pow(Noise.hash(seed + 143, hx, hz), 2) * 4.2;
+			double sq = 0.6 + Noise.hash(seed + 144, hx, hz) * 0.8;
+			double dx = (x + 0.5 - px), dz = (z + 0.5 - pz) * sq;
+			double lump = 0.8 + Noise.fbm2(seed + 145, x, z, 3, 1) * 0.4;
+			double d = Math.sqrt(dx * dx + dz * dz) / (rad * lump);
+			if (d >= 1) continue;
+			int base = ground(seed, (int) px, (int) pz);
+			int h = (int) Math.round(Math.sqrt(1 - d * d) * rad * 0.85);
+			for (int y = base - 2; y <= base + h - 1; y++) c.set(y, dark(seed, x, y, z));
+			if (h >= 2 && Noise.hash(seed + 146, x, z) < 0.3) c.set(base + h, layer(1));
+		}
+	}
+
+	/** Old walls, mostly buried: the outline of rooms that stood here in an earlier draft. */
+	private static void ruin(Col c, long seed, int x, int z, int g) {
+		int gx = Math.floorDiv(x, 53), gz = Math.floorDiv(z, 53);
+		if (Noise.hash(seed + 150, gx, gz) > 0.32) return;
+		int w = 7 + (int) (Noise.hash(seed + 151, gx, gz) * 8), d = 5 + (int) (Noise.hash(seed + 152, gx, gz) * 6);
+		int ox = gx * 53 + 8 + (int) (Noise.hash(seed + 153, gx, gz) * 25), oz = gz * 53 + 8 + (int) (Noise.hash(seed + 154, gx, gz) * 25);
+		int u = x - ox, v = z - oz;
+		if (u < 0 || u > w || v < 0 || v > d) return;
+		boolean wall = u == 0 || u == w || v == 0 || v == d || (u == w / 2 && v > 1 && v < d - 1 && Noise.hash(seed + 155, gx, gz) < 0.5);
+		int base = ground(seed, ox + w / 2, oz + d / 2);
+		if (!wall) {
+			// the floor inside, half drifted over
+			if (Noise.hash(seed + 156, x, z) < 0.45) c.set(Math.max(base - 1, g - 1), Blocks.POLISHED_BLACKSTONE_BRICKS.getDefaultState());
+			return;
+		}
+		boolean door = (v == 0 && u == w / 2) || (u == 0 && v == d / 2);
+		if (door) return;
+		int h = (int) Math.round(Noise.fbm2(seed + 157, x, z, 4, 2) * 6) - 1;
+		for (int y = base - 2; y <= base + h; y++) {
+			double q = Noise.hash3(seed + 158, x, y, z);
+			c.set(y, q < 0.35 ? Blocks.CRACKED_STONE_BRICKS.getDefaultState() : q < 0.6 ? Blocks.STONE_BRICKS.getDefaultState()
+					: q < 0.8 ? Blocks.DEEPSLATE_BRICKS.getDefaultState() : Blocks.CRACKED_DEEPSLATE_BRICKS.getDefaultState());
+		}
+		if (h >= 1 && Noise.hash(seed + 159, x, z) < 0.4) c.set(base + h + 1, layer(2));
 	}
 
 	// ------------------------------------------------------------------ statues
@@ -116,8 +201,8 @@ public final class AshTerrain implements Terrain {
 	 * Some have their hands folded; some have lost an arm or their head, which lies in the ash at their feet.
 	 */
 	private static void statue(Col c, long seed, int x, int z, int cx, int cz) {
-		if (Noise.hash(seed + 9, cx, cz) >= 0.5) return;
-		int sx = cx * 37 + 7 + (int) (Noise.hash(seed + 10, cx, cz) * 23), sz = cz * 37 + 7 + (int) (Noise.hash(seed + 11, cx, cz) * 23);
+		if (Noise.hash(seed + 9, cx, cz) >= 0.3) return;
+		int sx = cx * 61 + 10 + (int) (Noise.hash(seed + 10, cx, cz) * 41), sz = cz * 61 + 10 + (int) (Noise.hash(seed + 11, cx, cz) * 41);
 		if (Terrain.dist(sx, sz, Exits.ARRIVE_X, Exits.ARRIVE_Z) < 8) return;
 		int ox = x - sx, oz = z - sz;
 		if (Math.abs(ox) > 4 || Math.abs(oz) > 4) return;
@@ -153,7 +238,7 @@ public final class AshTerrain implements Terrain {
 	/** Rows of broken columns, mostly buried. */
 	private static void colonnade(Col c, long seed, int x, int z) {
 		int gx = Math.floorDiv(x, 71), gz = Math.floorDiv(z, 71);
-		if (Noise.hash(seed + 50, gx, gz) > 0.4) return;
+		if (Noise.hash(seed + 50, gx, gz) > 0.25) return;
 		boolean alongX = Noise.hash(seed + 51, gx, gz) < 0.5;
 		int ox = gx * 71 + 15 + (int) (Noise.hash(seed + 52, gx, gz) * 25), oz = gz * 71 + 15 + (int) (Noise.hash(seed + 53, gx, gz) * 25);
 		int u = alongX ? x - ox : z - oz, v = alongX ? z - oz : x - ox;

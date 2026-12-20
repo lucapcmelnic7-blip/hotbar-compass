@@ -55,17 +55,28 @@ public final class Blocks2 {
 					&& Clouds.sinking(p)) return net.minecraft.util.shape.VoxelShapes.empty();
 			return net.minecraft.util.shape.VoxelShapes.fullCube();
 		}
+
+		/** Drawn by the client as soft puffs instead (see client.CloudPuffs). */
+		@Override protected net.minecraft.block.BlockRenderType getRenderType(BlockState state) { return net.minecraft.block.BlockRenderType.INVISIBLE; }
 	}
 
-	public static final Block CLOUD = register("cloud", s -> new CloudBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL)
+	/** The cloud sea's mist, likewise drawn as puffs. */
+	public static final class MistBlock extends Block {
+		public static final MapCodec<MistBlock> CODEC = createCodec(MistBlock::new);
+		public MistBlock(AbstractBlock.Settings s) { super(s); }
+		@Override protected MapCodec<? extends Block> getCodec() { return CODEC; }
+		@Override protected net.minecraft.block.BlockRenderType getRenderType(BlockState state) { return net.minecraft.block.BlockRenderType.INVISIBLE; }
+	}
+
+	public static final Block CLOUD = register("cloud", s -> new CloudBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL).nonOpaque()
 			.luminance(st -> 13).pistonBehavior(PistonBehavior.BLOCK).dynamicBounds()));
 
 	/** The darker underside of a cloud: the same cloud, only in its own shadow. */
-	public static final Block CLOUD_SHADE = register("cloud_shade", s -> new CloudBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL)
+	public static final Block CLOUD_SHADE = register("cloud_shade", s -> new CloudBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL).nonOpaque()
 			.luminance(st -> 8).pistonBehavior(PistonBehavior.BLOCK).dynamicBounds()));
 
 	/** The sea of cloud below the Ridge: it looks solid and holds nothing. */
-	public static final Block MIST = register("mist", s -> new Block(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL)
+	public static final Block MIST = register("mist", s -> new MistBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL).nonOpaque()
 			.noCollision().suffocates((st, w, p) -> false).blockVision((st, w, p) -> false).pistonBehavior(PistonBehavior.BLOCK)));
 
 	/**
@@ -88,6 +99,26 @@ public final class Blocks2 {
 
 	public static final Block BLACK_WATER = register("black_water", s -> new BlackWaterBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WET_GRASS)
 			.noCollision().suffocates((st, w, p) -> false).blockVision((st, w, p) -> true).pistonBehavior(PistonBehavior.BLOCK).dropsNothing()));
+
+	/** Grass seen from below: a grass block turned over (its look comes from the block model, rotated). */
+	public static final Block INVERTED_GRASS = register("inverted_grass", s -> new Block(world(s, BlockSoundGroup.GRASS)));
+
+	/** Plants growing down from the land overhead: grass, ferns, flowers, dry bushes. */
+	public static final class HangingPlantBlock extends Block {
+		public static final MapCodec<HangingPlantBlock> CODEC = createCodec(HangingPlantBlock::new);
+		public static final net.minecraft.state.property.IntProperty KIND = net.minecraft.state.property.IntProperty.of("kind", 0, 7);
+		private static final VoxelShape SHAPE = Block.createCuboidShape(2, 3, 2, 14, 16, 14);
+		public HangingPlantBlock(AbstractBlock.Settings s) { super(s); setDefaultState(getStateManager().getDefaultState().with(KIND, 0)); }
+		@Override protected MapCodec<? extends Block> getCodec() { return CODEC; }
+		@Override protected void appendProperties(net.minecraft.state.StateManager.Builder<Block, BlockState> b) { b.add(KIND); }
+		@Override protected VoxelShape getOutlineShape(BlockState st, BlockView w, BlockPos pos, ShapeContext ctx) { return SHAPE; }
+		@Override protected VoxelShape getCollisionShape(BlockState st, BlockView w, BlockPos pos, ShapeContext ctx) {
+			return net.minecraft.util.shape.VoxelShapes.empty();
+		}
+	}
+
+	public static final Block HANGING_PLANT = register("hanging_plant", s -> new HangingPlantBlock(world(s, BlockSoundGroup.GRASS)
+			.noCollision().nonOpaque().replaceable().offset(AbstractBlock.OffsetType.XZ)));
 
 	public static final Block ROPE = register("rope", s -> new RopeBlock(s.strength(-1, 3_600_000).sounds(BlockSoundGroup.WOOL)
 			.nonOpaque().noCollision().pistonBehavior(PistonBehavior.BLOCK)));

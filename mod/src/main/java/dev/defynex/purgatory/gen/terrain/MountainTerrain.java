@@ -13,7 +13,7 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.state.property.Properties;
 
 /**
- * II. The Ridge: an endless range of snowy crests over a sea of cloud. Cliffs drop into nothing.
+ * II. The Ridge: an endless range of snowy crests that slope down into a sea of cloud, and end in it.
  * Campfires burn here and there in the snow. Exit: a rope hanging down a shaft in a lone peak.
  */
 public final class MountainTerrain implements Terrain {
@@ -53,7 +53,9 @@ public final class MountainTerrain implements Terrain {
 			double de = Terrain.dist(x + 0.5, z + 0.5, e[0], e[1]);
 			if (de < 30) h = Math.max(h, 205 - de * de * 0.06);
 		}
-		return h < EDGE ? -1 : (int) h;
+		// below the knee the range doesn't break off: it eases down in long slopes into the cloud sea, and ends under it
+		if (h < EDGE) h = EDGE - (EDGE - h) * 0.3;
+		return h < SEA - 3 ? -1 : (int) h;
 	}
 
 	@Override
@@ -107,11 +109,15 @@ public final class MountainTerrain implements Terrain {
 	}
 
 	/** The sea of cloud the range rises out of: it looks like a floor and holds nothing. */
-	public static final int SEA = 132;
+	public static final int SEA = 150;
+
+	static int seaTop(long seed, int x, int z) {
+		double hill = Noise.fbm2(seed + 14, x, z, 16, 2) * 3.5 + Noise.fbm2(seed + 15, x, z, 60, 2) * 4 - 3;
+		return SEA + (int) Math.round(hill);
+	}
 
 	private static void sea(Col c, long seed, int x, int z, int below) {
-		double hill = Noise.fbm2(seed + 14, x, z, 16, 2) * 3.5 + Noise.fbm2(seed + 15, x, z, 60, 2) * 4 - 3;
-		int top = SEA + (int) Math.round(hill), bot = SEA - 7 - (int) (Noise.fbm2(seed + 16, x, z, 9, 2) * 4);
+		int top = seaTop(seed, x, z), bot = SEA - 7 - (int) (Noise.fbm2(seed + 16, x, z, 9, 2) * 4);
 		for (int y = bot; y <= Math.min(top, below - 1); y++) c.set(y, Blocks2.MIST.getDefaultState());
 	}
 
@@ -124,6 +130,8 @@ public final class MountainTerrain implements Terrain {
 
 		// rock down to a ragged underside, so cliffs look like they go down forever
 		int bottom = Math.max(DEATH_Y + 8, s - 90 - (int) (Noise.fbm2(seed + 9, x, z, 30, 2) * 50));
+		// where the slope runs into the cloud it is only a thin skin: under the cloud there is nothing to stand on
+		if (s < SEA + 8) bottom = Math.max(bottom, s - 2 - (s - (SEA - 3)) / 2);
 		if (bottom > SEA - 12) sea(c, seed, x, z, bottom);
 		for (int y = bottom; y <= s; y++) {
 			double band = Noise.fbm2(seed + 10, x * 0.2 + y * 1.7, z * 0.2, 9, 1);
@@ -145,6 +153,10 @@ public final class MountainTerrain implements Terrain {
 			if (ice < 0.22 && dx + dz <= 1) c.set(s, POWDER); // a soft drift you sink into
 			else if (layers > 1) c.set(s + 1, Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, Math.min(4, layers - 1)));
 		}
+
+		// the cloud washes up over the lowest slopes
+		int st = seaTop(seed, x, z);
+		if (s < st) { c.fill(s + 1, st, Blocks2.MIST.getDefaultState()); return; }
 
 		// the exit shaft: a round hole straight down through the peak, with a beam and a rope over it
 		if (de < SHAFT + 3) {

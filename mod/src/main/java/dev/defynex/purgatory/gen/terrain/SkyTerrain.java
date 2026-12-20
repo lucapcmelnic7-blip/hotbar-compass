@@ -88,6 +88,27 @@ public final class SkyTerrain implements Terrain {
 		land(c, seed, x, z);
 	}
 
+	/** The lands overhead: green meadows and woods, snowy taiga, and dry country (desert and badlands). */
+	public enum Region { GREEN, TAIGA, DESERT, BADLANDS }
+
+	public static Region region(long seed, int x, int z) {
+		double r = Noise.fbm2(seed + 90, x, z, 420, 2) + (Noise.fbm2(seed + 91, x, z, 30, 2) - 0.5) * 0.06;
+		if (r < 0.38) return Region.TAIGA;
+		if (r > 0.63) return Noise.fbm2(seed + 92, x, z, 300, 2) < 0.5 ? Region.DESERT : Region.BADLANDS;
+		return Region.GREEN;
+	}
+
+	private static final BlockState IGRASS = Blocks2.INVERTED_GRASS.getDefaultState(), SANDSTONE = Blocks.SANDSTONE.getDefaultState(),
+			SMOOTH_SAND = Blocks.SMOOTH_SANDSTONE.getDefaultState(), RED_SANDSTONE = Blocks.RED_SANDSTONE.getDefaultState();
+	private static final BlockState[] BANDS = {Blocks.TERRACOTTA.getDefaultState(), Blocks.ORANGE_TERRACOTTA.getDefaultState(),
+			Blocks.YELLOW_TERRACOTTA.getDefaultState(), Blocks.BROWN_TERRACOTTA.getDefaultState(), Blocks.TERRACOTTA.getDefaultState(),
+			Blocks.RED_TERRACOTTA.getDefaultState(), Blocks.WHITE_TERRACOTTA.getDefaultState(), Blocks.LIGHT_GRAY_TERRACOTTA.getDefaultState(),
+			Blocks.ORANGE_TERRACOTTA.getDefaultState(), Blocks.TERRACOTTA.getDefaultState()};
+
+	private static BlockState hangingPlant(int kind) {
+		return Blocks2.HANGING_PLANT.getDefaultState().with(Blocks2.HangingPlantBlock.KIND, kind);
+	}
+
 	/** The land above, upside down: plains of grass, mountains hanging down with snow on their tips, and holes. */
 	private static void land(Col c, long seed, int x, int z) {
 		if (hole(seed, x, z)) return;
@@ -95,15 +116,43 @@ public final class SkyTerrain implements Terrain {
 		int hang = (int) (Noise.fbm2(seed + 2, x, z, 70, 3) * 26);
 		double rough = Noise.fbm2(seed + 4, x, z, 12, 2);
 		int under = under(seed, x, z);
-		boolean cap = sp > 30, bare = sp > 16;
-		c.set(under, cap ? SNOWB : bare ? (rough > 0.5 ? ANDESITE : STONE) : GRASS);
-		if (cap) c.set(under + 1, SNOWB);
-		c.fill(under + (cap ? 2 : 1), under + 3, bare ? STONE : DIRT);
-		c.fill(under + 4, Math.min(250, under + 12 + hang + sp), rough > 0.65 ? ANDESITE : STONE);
-		if (bare) return;
+		int top = Math.min(250, under + 12 + hang + sp);
+		Region reg = region(seed, x, z);
 		double hh = Noise.hash(seed + 6, x, z);
-		if (hh < 0.16) c.set(under - 1, Blocks.HANGING_ROOTS.getDefaultState());       // roots dangling from the grass overhead
-		else if (hh > 0.996) c.set(under - 1, Blocks.SPORE_BLOSSOM.getDefaultState()); // and now and then a flower, shedding upward
+		if (reg == Region.BADLANDS) {
+			// layered clay, the same bands all the way down the hanging mesas
+			int shift = (int) (Noise.fbm2(seed + 93, x, z, 90, 2) * 6);
+			for (int y = under; y <= top; y++) c.set(y, BANDS[Math.floorMod(y / 2 + shift, BANDS.length)]);
+			if (sp < 8) c.set(under, Noise.hash(seed + 94, x, z) < 0.5 ? RED_SANDSTONE : Blocks.RED_TERRACOTTA.getDefaultState());
+			if (sp == 0 && hh < 0.03) c.set(under - 1, hangingPlant(7));
+			return;
+		}
+		if (reg == Region.DESERT) {
+			c.set(under, rough > 0.55 ? SMOOTH_SAND : SANDSTONE);
+			c.fill(under + 1, under + 5, SANDSTONE);
+			c.fill(under + 6, top, rough > 0.65 ? Blocks.SMOOTH_SANDSTONE.getDefaultState() : STONE);
+			if (sp == 0 && hh < 0.025) c.set(under - 1, hangingPlant(7));
+			return;
+		}
+		boolean taiga = reg == Region.TAIGA;
+		boolean cap = sp > 30 || (taiga && sp > 8), bare = sp > 16;
+		c.set(under, cap || taiga ? (taiga && rough > 0.8 ? Blocks.PACKED_ICE.getDefaultState() : SNOWB) : bare ? (rough > 0.5 ? ANDESITE : STONE) : IGRASS);
+		if (cap || taiga) c.set(under + 1, SNOWB);
+		c.fill(under + 2, under + 3, bare ? STONE : DIRT);
+		if (!cap && !taiga) c.set(under + 1, bare ? STONE : DIRT);
+		c.fill(under + 4, top, rough > 0.65 ? ANDESITE : STONE);
+		if (bare) return;
+		if (taiga) {
+			if (hh < 0.06) c.set(under - 1, hangingPlant(1));
+		} else {
+			// grass and flowers growing down; flowers come in patches
+			double patch = Noise.fbm2(seed + 95, x, z, 14, 2);
+			if (patch > 0.68 && hh < 0.35) c.set(under - 1, hangingPlant(2 + (int) (Noise.fbm2(seed + 96, x, z, 40, 2) * 4.99)));
+			else if (hh < 0.30) c.set(under - 1, hangingPlant(0));
+			else if (hh < 0.36) c.set(under - 1, hangingPlant(1));
+			else if (hh < 0.38) c.set(under - 1, Blocks.HANGING_ROOTS.getDefaultState());
+			else if (hh > 0.997) c.set(under - 1, Blocks.SPORE_BLOSSOM.getDefaultState());
+		}
 		if (house(c, seed, x, z)) return;
 		// trees growing down
 		int cx = Math.floorDiv(x, 9), cz = Math.floorDiv(z, 9);
@@ -203,20 +252,34 @@ public final class SkyTerrain implements Terrain {
 
 	private static void tree(Col c, long seed, int x, int z, int cx, int cz) {
 		if (Noise.hash(seed + 20, cx, cz) > 0.35) return;
+		if (region(seed, cx * 9 + 4, cz * 9 + 4).ordinal() >= 2) return; // no trees in the dry lands
 		int tx = cx * 9 + 2 + (int) (Noise.hash(seed + 21, cx, cz) * 5), tz = cz * 9 + 2 + (int) (Noise.hash(seed + 22, cx, cz) * 5);
 		int ox = x - tx, oz = z - tz;
 		if (Math.abs(ox) > 2 || Math.abs(oz) > 2) return;
 		int under = under(seed, tx, tz);
-		// the woods change as you go: oak, birch, dark oak, now and then a grove of cherry
+		// the woods change as you go: oak, birch, dark oak; spruce in the snow
 		double kind = Noise.fbm2(seed + 25, tx, tz, 150, 2);
+		boolean taiga = region(seed, tx, tz) == Region.TAIGA;
 		BlockState LOG, LEAVES;
-		if (kind > 0.66) { LOG = Blocks.BIRCH_LOG.getDefaultState(); LEAVES = Blocks.BIRCH_LEAVES.getDefaultState(); }
+		if (taiga) { LOG = Blocks.SPRUCE_LOG.getDefaultState(); LEAVES = Blocks.SPRUCE_LEAVES.getDefaultState(); }
+		else if (kind > 0.62) { LOG = Blocks.BIRCH_LOG.getDefaultState(); LEAVES = Blocks.BIRCH_LEAVES.getDefaultState(); }
 		else if (kind < 0.3) { LOG = Blocks.DARK_OAK_LOG.getDefaultState(); LEAVES = Blocks.DARK_OAK_LEAVES.getDefaultState(); }
-		else if (kind > 0.58 && kind < 0.62) { LOG = Blocks.CHERRY_LOG.getDefaultState(); LEAVES = Blocks.CHERRY_LEAVES.getDefaultState(); }
 		else { LOG = SkyTerrain.LOG; LEAVES = SkyTerrain.LEAVES; }
 		LEAVES = LEAVES.with(net.minecraft.block.LeavesBlock.PERSISTENT, true);
 		int h = 5 + (int) (Noise.hash(seed + 23, cx, cz) * (kind < 0.3 ? 7 : 4));
 		int tip = under - h;
+		if (taiga) {
+			// a spruce hanging point-down: wide near the land, narrowing to the tip
+			h = 9 + (int) (Noise.hash(seed + 23, cx, cz) * 7);
+			tip = under - h;
+			for (int y = tip; y <= under - 2; y++) {
+				int r = Math.min(2, (y - tip + 1) / 3);
+				if ((y - tip) % 3 == 2) r = Math.max(0, r - 1);
+				if (Math.abs(ox) + Math.abs(oz) <= r + (r > 1 ? 1 : 0) && (ox != 0 || oz != 0)) c.set(y, LEAVES.with(net.minecraft.block.LeavesBlock.PERSISTENT, true));
+			}
+			if (ox == 0 && oz == 0) { c.fill(tip + 1, under - 1, LOG); c.set(tip, LEAVES.with(net.minecraft.block.LeavesBlock.PERSISTENT, true)); }
+			return;
+		}
 		// leaves: a blob around the bottom of the trunk (which is the top, for this world)
 		for (int y = tip - 1; y <= tip + 2; y++) {
 			int r = y == tip - 1 ? 1 : 2;

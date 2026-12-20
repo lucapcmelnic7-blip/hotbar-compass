@@ -4,5 +4,7 @@
  "block.purgatory.ash_layer": "Ash",
  "block.purgatory.cloud_shade": "Cloud",
  "block.purgatory.mist": "Mist",
- "block.purgatory.black_water": "Black Water"
+ "block.purgatory.black_water": "Black Water",
+ "block.purgatory.inverted_grass": "Inverted Grass",
+ "block.purgatory.hanging_plant": "Hanging Plant"
 }

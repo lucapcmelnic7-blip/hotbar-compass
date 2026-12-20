@@ -2,16 +2,23 @@ package dev.defynex.purgatory.client;
 
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.util.math.random.Random;
 
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.util.math.Vec3d;
+import org.joml.Matrix4f;
+
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
 /**
  * The wind made visible: thin white lines that slide through the air with the wind, bending and now and then curling
- * into a loop, each drawn by a trail of tiny motes left behind its head.
+ * into a loop. Each is drawn as a real line: a thin ribbon that fades in at its tail and out at its head.
  */
 final class WindLines {
 	private WindLines() {}
@@ -21,6 +28,7 @@ final class WindLines {
 		final double dx, dz, wob, wobSpeed, rise, loopAt, speed;
 		final int life;
 		int age;
+		final ArrayDeque<double[]> trail = new ArrayDeque<>();
 
 		Line(double x, double y, double z, double dx, double dz, Random r) {
 			this.x = x; this.y = y; this.z = z;
@@ -35,7 +43,8 @@ final class WindLines {
 	}
 
 	private static final List<Line> lines = new ArrayList<>();
-	private static final DustParticleEffect MOTE = new DustParticleEffect(0xF7FAFF, 0.55f);
+	/** How many points of path a line keeps behind its head (3 a tick). */
+	private static final int TRAIL = 42;
 
 	static void clear() { lines.clear(); }
 
@@ -64,8 +73,50 @@ final class WindLines {
 					vy = Math.sin(a) * l.speed / 3;
 				}
 				l.x += vx; l.y += vy; l.z += vz;
-				w.addParticleClient(MOTE, l.x, l.y, l.z, 0, 0, 0);
+				l.trail.addLast(new double[]{l.x, l.y, l.z});
+				if (l.trail.size() > TRAIL) l.trail.removeFirst();
 			}
 		}
+	}
+
+	/** Draws every line as a ribbon turned to face the camera. */
+	static void render(WorldRenderContext ctx) {
+		if (lines.isEmpty()) return;
+		Vec3d cam = MinecraftClient.getInstance().gameRenderer.getCamera().getCameraPos();
+		VertexConsumer vc = ctx.consumers().getBuffer(RenderLayers.debugQuads());
+		Matrix4f mat = ctx.matrices().peek().getPositionMatrix();
+		for (Line l : lines) {
+			int n = l.trail.size();
+			if (n < 3) continue;
+			double[][] pts = l.trail.toArray(new double[0][]);
+			// the whole line fades in as it starts and out as it dies
+			double life = Math.min(1, Math.min(l.age / 8.0, (l.life - l.age) / 12.0));
+			if (life <= 0) continue;
+			for (int i = 0; i < n - 1; i++) {
+				double[] a = pts[i], b = pts[i + 1];
+				float a0 = alpha(i, n, life), a1 = alpha(i + 1, n, life);
+				if (a0 <= 0.003f && a1 <= 0.003f) continue;
+				double ax = a[0] - cam.x, ay = a[1] - cam.y, az = a[2] - cam.z, bx = b[0] - cam.x, by = b[1] - cam.y, bz = b[2] - cam.z;
+				// sideways = segment x (camera -> segment), so the ribbon faces you
+				double sx = bx - ax, sy = by - ay, sz = bz - az;
+				double mx = (ax + bx) / 2, my = (ay + by) / 2, mz = (az + bz) / 2;
+				double cx = sy * mz - sz * my, cy = sz * mx - sx * mz, cz = sx * my - sy * mx;
+				double cl = Math.sqrt(cx * cx + cy * cy + cz * cz);
+				if (cl < 1e-6) continue;
+				double wdt = 0.022 + 0.004 * Math.sqrt(mx * mx + my * my + mz * mz) / 10; // a touch wider far off, so it never vanishes
+				cx = cx / cl * wdt; cy = cy / cl * wdt; cz = cz / cl * wdt;
+				vc.vertex(mat, (float) (ax - cx), (float) (ay - cy), (float) (az - cz)).color(1f, 1f, 1f, a0);
+				vc.vertex(mat, (float) (ax + cx), (float) (ay + cy), (float) (az + cz)).color(1f, 1f, 1f, a0);
+				vc.vertex(mat, (float) (bx + cx), (float) (by + cy), (float) (bz + cz)).color(1f, 1f, 1f, a1);
+				vc.vertex(mat, (float) (bx - cx), (float) (by - cy), (float) (bz - cz)).color(1f, 1f, 1f, a1);
+			}
+		}
+	}
+
+	/** Soft at the tail, strongest just behind the head, soft again at the very tip. */
+	private static float alpha(int i, int n, double life) {
+		double t = i / (double) (n - 1);
+		double shape = Math.pow(t, 1.4) * Math.min(1, (1 - t) * 6);
+		return (float) (shape * life * 0.8);
 	}
 }

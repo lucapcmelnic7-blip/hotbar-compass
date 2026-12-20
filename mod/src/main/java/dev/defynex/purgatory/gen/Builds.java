@@ -78,15 +78,15 @@ public final class Builds {
 							p("caves/mine_gallery0", 2, 1), p("caves/mine_gallery1", 2, 1)),
 					new Layer(420, 0.55, Seat.CAVE, p("caves/monolith_ring", 2, 1), p("caves/chained_head", 1, 4))),
 			Sector.ASH, List.of(
-					new Layer(90, 0.3, Seat.GROUND, figures()),
-					new Layer(250, 0.5, Seat.GROUND, List.of(p("ash/archway_large", 2, 2), p("ash/archway_large_ruin", 2, 2),
+					new Layer(170, 0.25, Seat.GROUND, figures()),
+					new Layer(360, 0.4, Seat.GROUND, List.of(p("ash/archway_large", 2, 2), p("ash/archway_large_ruin", 2, 2),
 							p("ash/archway_medium", 2, 2), p("ash/archway_medium_ruin", 2, 2), p("ash/archway_small", 2, 2),
 							p("ash/archway_small_ruin", 2, 2), p("ash/buried_skull", 2, 3), p("ash/giant_hand", 2, 2), p("ash/rib_gate", 2, 2),
 							p("ash/obelisk0", 2, 1), p("ash/obelisk1", 2, 1), p("ash/obelisk2", 2, 1), p("ash/obelisk_broken0", 2, 1), p("ash/obelisk_broken1", 2, 1),
 							p("ash/giant_sword0", 1, 12), p("ash/giant_sword1", 1, 12), p("ash/giant_sword2", 1, 5))),
-					new Layer(620, 0.65, Seat.GROUND, p("ash/dragon_skeleton", 2, 4), p("ash/bone_colossus", 2, 5), p("ash/veiled_watcher", 2, 1), p("ash/ziggurat", 2, 7))),
+					new Layer(700, 0.55, Seat.GROUND, p("ash/dragon_skeleton", 2, 4), p("ash/bone_colossus", 2, 5), p("ash/veiled_watcher", 2, 1), p("ash/ziggurat", 2, 7))),
 			Sector.SKY, List.of(new Layer(250, 0.45, Seat.HANG, p("sky/house_hanging", 2, 1), p("sky/gate_hanging", 2, 1),
-					p("sky/chapel_hanging0", 2, 1), p("sky/chapel_hanging1", 2, 1), p("sky/monastery_hanging0", 2, 12), p("sky/monastery_hanging1", 2, 12))),
+					p("sky/chapel_hanging0", 2, 1), p("sky/chapel_hanging1", 2, 1))),
 			Sector.LAVA, List.of(new Layer(LavaTerrain.POOL_CELL, 1.0, Seat.LAVA, p("lava/bone_dragon", 2, 6), p("lava/rib_gate", 2, 8), p("lava/great_gate", 3, 6), p("lava/throne", 3, 4)))
 	);
 

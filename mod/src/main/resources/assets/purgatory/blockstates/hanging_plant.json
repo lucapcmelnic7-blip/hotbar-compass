@@ -1,0 +1,36 @@
+{
+ "variants": {
+  "kind=0": {
+   "model": "minecraft:block/short_grass",
+   "x": 180
+  },
+  "kind=1": {
+   "model": "minecraft:block/fern",
+   "x": 180
+  },
+  "kind=2": {
+   "model": "minecraft:block/poppy",
+   "x": 180
+  },
+  "kind=3": {
+   "model": "minecraft:block/dandelion",
+   "x": 180
+  },
+  "kind=4": {
+   "model": "minecraft:block/cornflower",
+   "x": 180
+  },
+  "kind=5": {
+   "model": "minecraft:block/oxeye_daisy",
+   "x": 180
+  },
+  "kind=6": {
+   "model": "minecraft:block/azure_bluet",
+   "x": 180
+  },
+  "kind=7": {
+   "model": "minecraft:block/dead_bush",
+   "x": 180
+  }
+ }
+}

@@ -195,9 +195,49 @@ public final class LavaTerrain implements Terrain {
 		if (de > SHRINE + 8 && da > LANDING + 8) {
 			lavafall(c, seed, x, z);
 			portal(c, seed, x, z);
+			Region reg = region(seed, x, z);
+			if (reg != Region.SEA && !inPool(seed, x, z)) { crust(c, seed, x, z, reg); return; }
 		}
 		// glowing crust drifting on the lava
 		if (Noise.fbm2(seed + 90, x, z, 6, 2) > 0.78) c.set(LAVA, MAGMA);
+	}
+
+	/** The lands of the Spread: the plain lava sea, fields of obsidian and black glass, and the soul sand valleys. */
+	public enum Region { SEA, GLASS, SOUL }
+
+	public static Region region(long seed, int x, int z) {
+		double r = Noise.fbm2(seed + 400, x, z, 340, 2);
+		if (Terrain.dist(x + 0.5, z + 0.5, Exits.ARRIVE_X, Exits.ARRIVE_Z) < 60) return Region.SEA;
+		return r > 0.62 ? Region.GLASS : r < 0.36 ? Region.SOUL : Region.SEA;
+	}
+
+	/** A lava river winding through the crust: true where it runs. */
+	private static boolean river(long seed, int x, int z) {
+		double wx = x + (Noise.fbm2(seed + 402, x, z, 50, 2) - 0.5) * 40;
+		return Noise.ridge2(seed + 401, wx, z, 120, 2) > 0.9;
+	}
+
+	/** In the obsidian fields and the soul valleys the lava has cooled to a crust you can walk on, cut by rivers. */
+	private static void crust(Col c, long seed, int x, int z, Region reg) {
+		double n = Noise.fbm2(seed + 403, x, z, 40, 2);
+		if (n < 0.42 || river(seed, x, z)) return;
+		double h = Noise.hash(seed + 404, x, z);
+		if (reg == Region.GLASS) {
+			c.fill(LAVA - 2, LAVA, Blocks.OBSIDIAN.getDefaultState());
+			if (h < 0.06) c.set(LAVA, Blocks.CRYING_OBSIDIAN.getDefaultState());
+			// shards of black glass standing up out of the field
+			if (h > 0.975) {
+				int t = 1 + (int) (Noise.hash(seed + 405, x, z) * 6);
+				for (int y = LAVA + 1; y <= LAVA + t; y++) c.set(y, Noise.hash3(seed + 406, x, y, z) < 0.5 ? Blocks.TINTED_GLASS.getDefaultState()
+						: Noise.hash3(seed + 407, x, y, z) < 0.6 ? Blocks.BLACK_STAINED_GLASS.getDefaultState() : Blocks.OBSIDIAN.getDefaultState());
+			}
+		} else {
+			c.fill(LAVA - 2, LAVA - 1, Blocks.BASALT.getDefaultState());
+			c.set(LAVA, n > 0.6 ? Blocks.SOUL_SAND.getDefaultState() : Blocks.SOUL_SOIL.getDefaultState());
+			if (h > 0.985) c.fill(LAVA + 1, LAVA + 2 + (int) (Noise.hash(seed + 408, x, z) * 3), Blocks.BONE_BLOCK.getDefaultState());
+			else if (h > 0.965 && n <= 0.6) c.set(LAVA + 1, Blocks.SOUL_FIRE.getDefaultState());
+			else if (h > 0.955) c.fill(LAVA + 1, LAVA + 1 + (int) (Noise.hash(seed + 409, x, z) * 5), Blocks.BASALT.getDefaultState());
+		}
 	}
 
 	private void rock(Col c, long seed, int x, int z, long id) {
@@ -218,7 +258,10 @@ public final class LavaTerrain implements Terrain {
 		// the surface
 		double s = Noise.fbm2(seed + 32, x, z, 4, 2), h = Noise.hash(seed + 33, x, z);
 		// the surface: blackstone and basalt, netherrack patches (vanilla fire burns on them), soul soil hollows
-		c.set(top, s < 0.25 ? SMOOTH : s > 0.8 ? BLACK : s > 0.74 ? Blocks.SOUL_SOIL.getDefaultState() : h < 0.03 ? Blocks.GILDED_BLACKSTONE.getDefaultState() : h < 0.3 ? BASALT : ROCK);
+		Region reg = region(seed, x, z);
+		if (reg == Region.GLASS) c.set(top, h < 0.05 ? Blocks.CRYING_OBSIDIAN.getDefaultState() : s < 0.6 ? Blocks.OBSIDIAN.getDefaultState() : ROCK);
+		else if (reg == Region.SOUL) c.set(top, s < 0.45 ? Blocks.SOUL_SOIL.getDefaultState() : s < 0.75 ? Blocks.SOUL_SAND.getDefaultState() : BASALT);
+		else c.set(top, s < 0.25 ? SMOOTH : s > 0.8 ? BLACK : s > 0.74 ? Blocks.SOUL_SOIL.getDefaultState() : h < 0.03 ? Blocks.GILDED_BLACKSTONE.getDefaultState() : h < 0.3 ? BASALT : ROCK);
 		if (kind == 0) {
 			// small spires and rubble on the islands
 			if (h > 0.985) c.fill(top + 1, top + 2 + (int) (Noise.hash(seed + 34, x, z) * 4), BASALT);
@@ -257,9 +300,9 @@ public final class LavaTerrain implements Terrain {
 	}
 
 	private void lavafall(Col c, long seed, int x, int z) {
-		int gx = Math.floorDiv(x, 60), gz = Math.floorDiv(z, 60);
-		if (Noise.hash(seed + 70, gx, gz) > 0.4) return;
-		int fx = gx * 60 + 10 + (int) (Noise.hash(seed + 71, gx, gz) * 40), fz = gz * 60 + 10 + (int) (Noise.hash(seed + 72, gx, gz) * 40);
+		int gx = Math.floorDiv(x, 44), gz = Math.floorDiv(z, 44);
+		if (Noise.hash(seed + 70, gx, gz) > 0.5) return;
+		int fx = gx * 44 + 8 + (int) (Noise.hash(seed + 71, gx, gz) * 28), fz = gz * 44 + 8 + (int) (Noise.hash(seed + 72, gx, gz) * 28);
 		boolean wide = Noise.hash(seed + 73, gx, gz) < 0.5;
 		if (!(x == fx && z == fz) && !(wide && x == fx + 1 && z == fz)) return;
 		int from = ROOF - (int) (Noise.fbm2(seed + 9, x, z, 22, 3) * 26) - 1;

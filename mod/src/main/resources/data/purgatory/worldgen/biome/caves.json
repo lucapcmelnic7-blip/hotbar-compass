@@ -8,8 +8,7 @@
     [],
     [],
     [
-      "minecraft:amethyst_geode",
-      "minecraft:large_dripstone"
+      "minecraft:amethyst_geode"
     ],
     [],
     [],
@@ -29,11 +28,12 @@
       "minecraft:ore_emerald"
     ],
     [
-      "minecraft:dripstone_cluster",
       "minecraft:pointed_dripstone",
       "minecraft:glow_lichen"
     ],
-    [],
+    [
+      "minecraft:spring_water"
+    ],
     [
       "minecraft:spore_blossom",
       "minecraft:cave_vines"

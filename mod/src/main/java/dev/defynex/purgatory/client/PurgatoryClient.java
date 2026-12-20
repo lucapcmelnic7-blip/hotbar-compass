@@ -43,7 +43,18 @@ public class PurgatoryClient implements ClientModInitializer {
 			Fade.tick();
 			Weather.tick(mc);
 			if (mc.world != null) Caption.tick(mc);
+			CloudPuffs.tick(mc);
 		});
+		// the land overhead in the Inverted Sky: green grass, from below
+		net.fabricmc.fabric.api.client.rendering.v1.BlockRenderLayerMap.putBlocks(net.minecraft.client.render.BlockRenderLayer.CUTOUT,
+				dev.defynex.purgatory.Blocks2.INVERTED_GRASS, dev.defynex.purgatory.Blocks2.HANGING_PLANT);
+		net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry.BLOCK.register((state, world, pos, tint) -> {
+			if (pos == null) return 0x6DAA45;
+			// a little variety across the meadows overhead
+			double n = Math.sin(pos.getX() * 0.021) * Math.cos(pos.getZ() * 0.017);
+			return n > 0.35 ? 0x79B44C : n < -0.35 ? 0x5E9B3E : 0x6DAA45;
+		}, dev.defynex.purgatory.Blocks2.INVERTED_GRASS, dev.defynex.purgatory.Blocks2.HANGING_PLANT);
+		net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(ctx -> { CloudPuffs.render(ctx); WindLines.render(ctx); });
 		HudElementRegistry.addLast(Identifier.of(Purgatory.MOD_ID, "overlay"), (ctx, tick) -> {
 			Weather.render(ctx);
 			Caption.render(ctx);
