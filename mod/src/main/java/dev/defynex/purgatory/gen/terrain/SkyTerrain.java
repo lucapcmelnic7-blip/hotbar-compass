@@ -78,7 +78,7 @@ public final class SkyTerrain implements Terrain {
 						.with(net.minecraft.block.CandleBlock.LIT, true));
 		} else if (t > 0) {
 			// a fluffy cloud: soft hills on top that thin out toward the edges, a billowing grey underside
-			double edge = Math.min(1, (t - 1) / 4.0);
+			double edge = Math.min(1, (t - 1) / 4.0) * Math.min(1, Math.max(0, (da - 7) / 18.0)); // flat round the arrival
 			// heaped like cumulus: small billows on bigger mounds, the tops bright, the sides and underside in shade
 			double hill = (Noise.fbm2(seed + 3, x, z, 9, 2) * 3.0 + Noise.fbm2(seed + 8, x, z, 26, 2) * 5.5 - 4.2) * edge;
 			int top = CLOUD + Math.max(0, (int) Math.round(hill));
