@@ -65,6 +65,11 @@ def ferryman():
         v.set(lx, y, lz, 'iron_chain[axis=y,waterlogged=false]')
     v.set(lx, 46, lz, 'soul_lantern[hanging=true,waterlogged=false]')
     v.clear(v.box(0, 0, 0, 36, 0.01, 36))
+    # hidden lights, so the figure stands out of the black fog: a cold glow on its front and round the lantern
+    glow = 'light[level=11,waterlogged=false]'
+    for (gx, gy, gz) in ((lx, 44, lz), (lx, 41, lz - 1), (cx, 37, int(cz - 6)), (cx - 4, 30, int(cz - 7)), (cx + 4, 30, int(cz - 8)), (cx, 22, int(cz - 8)), (cx - 6, 14, int(cz - 8)), (cx + 5, 12, int(cz - 9)), (cx + 8, 26, int(cz - 3))):
+        if v.a[gx, gy, gz] == 0:
+            v.set(gx, gy, gz, glow)
     return v
 
 
@@ -487,5 +492,5 @@ if __name__ == '__main__':
         elif variant == 'flip':
             b = pl.upside_down(b)
         os.makedirs(os.path.join(out, n.split('/')[0]), exist_ok=True)
-        keep[n] = pl.write(b, n, dv)
+        keep[n] = pl.write(b, n, dv, lights=True)
     pickle.dump(keep, open('/home/claude/schem/own_builds.pkl', 'wb'))

@@ -246,8 +246,8 @@ def load_legacy(path):
 
 
 # ---------------------------------------------------------------- write structure files
-def write(b, name, dv, keep_inner_air=True):
-    b = remap(b, clean).trim()
+def write(b, name, dv, keep_inner_air=True, lights=False):
+    b = remap(b, (lambda s: s if base(s) == 'light' else clean(s)) if lights else clean).trim()
     air = b.air_ids()
     H, L, Wd = b.blocks.shape
     solid = ~np.isin(b.blocks, list(air))
