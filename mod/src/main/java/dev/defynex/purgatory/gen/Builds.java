@@ -403,8 +403,8 @@ public final class Builds {
 	/** Can you see this point from the arrival, over the ground in between? */
 	private static boolean seen(SectorGenerator gen, int x, int z, double ty) {
 		double ey = gen.sector == Sector.LAKE ? LakeTerrain.WATER + 2 : gen.ground(Exits.ARRIVE_X, Exits.ARRIVE_Z) + 1.6;
-		for (int i = 1; i < 20; i++) {
-			double t = i / 20.0;
+		for (int i = 2; i < 60; i++) {
+			double t = i / 60.0;
 			int px = (int) Math.round(Exits.ARRIVE_X + (x - Exits.ARRIVE_X) * t), pz = (int) Math.round(Exits.ARRIVE_Z + (z - Exits.ARRIVE_Z) * t);
 			if (gen.ground(px, pz) > ey + (ty - ey) * t + 1) return false;
 		}
