@@ -66,10 +66,22 @@ def ferryman():
     v.set(lx, 46, lz, 'soul_lantern[hanging=true,waterlogged=false]')
     v.clear(v.box(0, 0, 0, 36, 0.01, 36))
     # hidden lights, so the figure stands out of the black fog: a cold glow on its front and round the lantern
-    glow = 'light[level=11,waterlogged=false]'
-    for (gx, gy, gz) in ((lx, 44, lz), (lx, 41, lz - 1), (cx, 37, int(cz - 6)), (cx - 4, 30, int(cz - 7)), (cx + 4, 30, int(cz - 8)), (cx, 22, int(cz - 8)), (cx - 6, 14, int(cz - 8)), (cx + 5, 12, int(cz - 9)), (cx + 8, 26, int(cz - 3))):
-        if v.a[gx, gy, gz] == 0:
+    glow = 'light[level=15,waterlogged=false]'
+    pts = [(lx, 44, lz), (lx, 41, lz - 1), (cx, 37, int(cz - 6)), (cx, 41, int(cz - 5))]
+    # a curtain of light just in front of and beside the figure, every few blocks up its height
+    for y in range(8, 46, 5):
+        for (dx, dz) in ((0, -1), (-1, -0.4), (1, -0.4), (-1, 0.6), (1, 0.6)):
+            # step out from the middle until we leave the figure, then one more
+            for r in range(3, 17):
+                gx, gz = int(cx + dx * r), int(cz + dz * r)
+                if 0 <= gx < v.W and 0 <= gz < v.L and v.a[gx, y, gz] == 0:
+                    pts.append((gx, y, gz)); break
+    for (gx, gy, gz) in pts:
+        if 0 <= gx < v.W and 0 <= gz < v.L and v.a[gx, gy, gz] == 0:
             v.set(gx, gy, gz, glow)
+    # the eyes burn white-blue, bright enough to see from across the water
+    v.set(cx - 2, 37, int(cz - 3), 'sea_lantern')
+    v.set(cx + 1, 37, int(cz - 3), 'sea_lantern')
     return v
 
 
