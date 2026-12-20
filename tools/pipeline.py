@@ -348,7 +348,7 @@ if __name__ == '__main__':
     go(strip_ground_plate(bam["Giant's Hand from the Ground - Mossy"]), 'hollow/giant_hand', 5023)
 
     # V. Ash: everything grey and dusted with ash
-    go(remap(B2['dragon-skeleton-ruins'], ashen), 'ash/dragon_skeleton', 4671)
+    go(remap(remap(B2['dragon-skeleton-ruins'], ashen), mono), 'ash/dragon_skeleton', 4671)
     go(remap(strip_ground_plate(WB['bone-colossus']), mono), 'ash/bone_colossus', 3955)
     go(remap(strip_ground_plate(B2['holy-nun']), ashen), 'ash/veiled_watcher', 3105)
     go(remap(bam['Triceratops Skull - Buried'], ashen), 'ash/buried_skull', 5023)
