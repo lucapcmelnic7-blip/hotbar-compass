@@ -34,7 +34,7 @@ The server doesn't need Deflink. Some servers don't allow mods that show teammat
 Deflink has no server of its own, so here is where things go:
 - **Team messages, calls and screen share** are encrypted between you and your team. They travel through free public message relays (HiveMQ, EMQX and Mosquitto), or straight between your PCs when that is possible. For the straight line, your teammate's PC learns your IP address, and a public STUN server (Google or Cloudflare) is asked for it.
 - **The team's history** (chat, projects, album) is stored on the host's PC, with a copy on the PCs of its admins.
-- **Your cosmetics and emotes** are public: your Minecraft id and what you wear are kept on those same relays, so others can see them. This happens when you join a world.
+- **Your cosmetics and emotes** are public: your Minecraft id, what you wear and your pet's name are kept on those same relays, so others can see them. This happens when you join a world.
 - **To prove who you are**, Deflink uses the normal Minecraft login check (the one every server does). It never sees your password.
 - Your team is in the public list only if the host turns that on.
 - Links to YouTube or Spotify in the chat are looked up on those sites to show a title and picture.
