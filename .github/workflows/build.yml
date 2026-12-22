@@ -27,7 +27,15 @@ jobs:
           mkdir -p runc && printf "onboardAccessibility:false\ntutorialStep:none\nskipMultiplayerWarning:true\n" > runc/options.txt
           LIBGL_ALWAYS_SOFTWARE=1 timeout 1500 xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew runShots --no-configuration-cache > shots.log 2>&1 || true
           grep -hE "SHOT|Exception|Caused by" shots.log | head -60 || true
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 1800 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest --no-configuration-cache > gametest.log 2>&1 || true
+          for n in 1 2 3; do
+            # if the world is still loading after 40 s, note down what every thread is doing
+            ( for k in $(seq 1 100); do sleep 2; grep -q "Preparing spawn" gametest.log 2>/dev/null && break; done; sleep 40
+              if tail -3 gametest.log | grep -q "World loading finished"; then for p in $(pgrep java); do jcmd $p Thread.print > threads$n-$p.txt 2>&1; done; fi ) &
+            LIBGL_ALWAYS_SOFTWARE=1 timeout 1800 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest --no-configuration-cache > gametest.log 2>&1 || true
+            wait
+            grep -q "Timeout loading world" gametest.log || break
+          done
+          mkdir -p /tmp/shots; cp threads*.txt /tmp/shots/ 2>/dev/null || true
           mkdir -p /tmp/shots
           grep -hE "SHARECHECK|TEAMFLOW|killfx|Exception|Caused by|FAIL|passed|failed" gametest.log | head -40 || true
           tail -15 gametest.log || true

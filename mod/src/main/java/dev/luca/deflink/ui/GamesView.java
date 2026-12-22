@@ -365,24 +365,27 @@ final class GamesView extends View {
 		oval(ctx, cx, cy, rx + 5, ry + 5, 0xFF6B4426);
 		oval(ctx, cx, cy, rx, ry, 0xFF14532D);
 		oval(ctx, cx, cy, rx - 5, ry - 4, 0xFF1A6B3A);
+		boolean tight = ry < 95; // a small window: your cards reach far up the table
 		int[] bd = Engine.ints(v.v, "bd");
 		float in = Theme.in(v.at, 260);
 		int old = v.before == null ? 0 : Engine.ints(v.before, "bd").length;
 		for (int i = 0; i < 5; i++) {
-			float px = cx - 58 + i * 24, py = cy - 18;
+			float px = cx - 58 + i * 24, py = cy - (tight ? 26 : 18);
 			if (i < bd.length) card(ctx, px, py - (i >= old && old < bd.length ? (1 - in) * 22 : 0), bd[i], 1);
 			else ctx.fill((int) px + 1, (int) py + 1, (int) px + 19, (int) py + 27, 0x20000000);
 		}
 		int pot = Wire.num(v.v, "pot", 0);
-		center(ctx, "Pot " + pot, cx, cy + 15, 0xFFFFE08A);
-		center(ctx, "Blinds " + Wire.num(v.v, "bl", 0) / 2 + "/" + Wire.num(v.v, "bl", 0), cx, cy + 25, 0xA0FFFFFF);
+		if (tight) center(ctx, "Pot " + pot + "  ·  " + Wire.num(v.v, "bl", 0) / 2 + "/" + Wire.num(v.v, "bl", 0), cx, cy + 5, 0xFFFFE08A);
+		else center(ctx, "Pot " + pot, cx, cy + 15, 0xFFFFE08A);
+		if (!tight) center(ctx, "Blinds " + Wire.num(v.v, "bl", 0) / 2 + "/" + Wire.num(v.v, "bl", 0), cx, cy + 25, 0xA0FFFFFF);
 		int n = ps.size(), me = Math.max(0, v.seat), dealer = Wire.num(v.v, "d", -1);
 		for (int i = 0; i < n; i++) {
 			double a = Math.PI / 2 + (i - me) * 2 * Math.PI / n;
 			int sx = cx + (int) (Math.cos(a) * (rx + 4)), sy = cy + (int) (Math.sin(a) * (ry + 8));
 			seat(ctx, v, ps.get(i).getAsJsonObject(), i, sx, sy, dealer == i);
 			int bet = Wire.num(ps.get(i).getAsJsonObject(), "b", 0);
-			if (bet > 0) chips(ctx, cx + (int) (Math.cos(a) * rx * 0.66), cy + (int) (Math.sin(a) * ry * 0.6), bet);
+			if (bet > 0 && i == me) chips(ctx, cx + 38, cy + (int) (ry * 0.6), bet);
+			else if (bet > 0) chips(ctx, cx + (int) (Math.cos(a) * rx * 0.66), cy + (int) (Math.sin(a) * ry * 0.6), bet);
 		}
 		if (bar == 0) return;
 		JsonObject mine = ps.get(v.seat).getAsJsonObject();
