@@ -409,7 +409,7 @@ public final class HostServer {
 
 	/** The copy every teammate keeps (so they can stand in as host). Kept up to date as messages arrive. */
 	private static final List<JsonObject> REPLICA = new ArrayList<>();
-	private static boolean replicaDirty;
+	private static volatile boolean replicaDirty;
 	private static long replicaSavedAt;
 
 	private static String replicaId;
@@ -477,7 +477,23 @@ public final class HostServer {
 	}
 
 	/** A new message arrived: add it to my copy (saved a few seconds later). */
-	public static synchronized void replicaAdd(JsonObject msg) {
+	public static void replicaAdd(JsonObject msg) { COPIER.execute(() -> addToCopy(msg)); }
+
+	/** Called every tick: writes the copy now and then, never on the game's thread. */
+	public static void replicaFlush() {
+		if (!replicaDirty || copying) return;
+		copying = true;
+		COPIER.execute(() -> { try { flushCopy(); } finally { copying = false; } });
+	}
+
+	private static volatile boolean copying;
+	private static final java.util.concurrent.ExecutorService COPIER = Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "Deflink team copy");
+		t.setDaemon(true);
+		return t;
+	});
+
+	private static synchronized void addToCopy(JsonObject msg) {
 		if (isRunning() || Wire.str(msg, "id", "").isEmpty()) return;
 		loadReplica();
 		if (replicaId.isEmpty()) return; // the first copy hasn't arrived yet and will include this
@@ -486,7 +502,7 @@ public final class HostServer {
 		replicaDirty = true;
 	}
 
-	public static synchronized void replicaFlush() {
+	private static synchronized void flushCopy() {
 		long now = System.currentTimeMillis();
 		if (!replicaDirty || isRunning() || now - replicaSavedAt < 10_000) return;
 		replicaSavedAt = now;

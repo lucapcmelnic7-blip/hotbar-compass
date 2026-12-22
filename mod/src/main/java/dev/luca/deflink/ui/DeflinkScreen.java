@@ -1528,24 +1528,6 @@ public class DeflinkScreen extends Screen {
 	}
 
 	private void createTeam() {
-		if (advanced) {
-			// advanced hosting keeps its address settings; same steps otherwise
-			Config c = cfg();
-			TeamStore ts = ts();
-			String me = ts.myUuid(), name = ts.myName();
-			dev.luca.deflink.net.StandIn.background(() -> {
-				String err = HostServer.start(false, me, name);
-				client.execute(() -> {
-					if (err != null) { ts.notice(err); return; }
-					c.hostOnStart = true;
-					c.wizardDone = true;
-					Config.save();
-					TeamClient.get().start();
-					reopen();
-				});
-			});
-			return;
-		}
 		Runnable go = () -> { String err = TeamActions.create(); if (err != null) ts().notice(err); };
 		// a team saved here is replaced for good: say so first
 		if (HostServer.hasSaved()) confirm("Create a new team?", "Your old team on this PC is deleted completely: members, chat, waypoints, everything. Teammates are told it's closed.", go);
