@@ -296,7 +296,14 @@ public final class TeamStore {
 	public Collection<MateState> mates() { return mates.values(); }
 
 	/** A team member by UUID (with dashes), or null if they aren't in my team. */
-	public Member mateByUuid(String uuid) { return members.get(uuid); }
+	/** With or without dashes. */
+	public Member mateByUuid(String uuid) {
+		if (uuid == null) return null;
+		Member m = members.get(uuid);
+		if (m != null) return m;
+		return members.get(uuid.indexOf('-') >= 0 ? uuid.replace("-", "") : uuid.length() == 32
+				? uuid.substring(0, 8) + "-" + uuid.substring(8, 12) + "-" + uuid.substring(12, 16) + "-" + uuid.substring(16, 20) + "-" + uuid.substring(20) : uuid);
+	}
 
 	public void toast(String text, String sub, String item, int color, Request req) {
 		Toast t = new Toast();

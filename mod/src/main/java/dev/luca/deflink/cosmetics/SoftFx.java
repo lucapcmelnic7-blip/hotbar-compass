@@ -27,7 +27,8 @@ public final class SoftFx {
 
 	public static final Identifier TEX = Identifier.of("deflink", "textures/fx/soft.png");
 	public static final int DOT = 0, STAR = 1, RING = 2, SMOKE = 3, FLAME = 4, FEATHER = 5, PETAL = 6, COIN = 7, HEART = 8,
-			SNOW = 9, STREAK = 10, FOOT = 11, SHADOW = 12, SOUL = 13, RAINBOW = 14, RUNE = 15;
+			SNOW = 9, STREAK = 10, FOOT = 11, SHADOW = 12, SOUL = 13, RAINBOW = 14, RUNE = 15,
+			ZED = 16, NOTE = 17, POP = 18, DROP = 19, BOLT = 23;
 	static final Random R = new Random();
 
 	public static final class P {
@@ -211,7 +212,8 @@ public final class SoftFx {
 		}
 	}
 
+	/** v runs 0..1 over the first four rows of the sheet, 1..2 over the rest. */
 	static void vert(VertexConsumer vc, MatrixStack.Entry e, float x, float y, float z, float u, float v, int argb, int light) {
-		vc.vertex(e, x, y, z).color(argb).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(e, 0, 1, 0);
+		vc.vertex(e, x, y, z).color(argb).texture(u, v * 0.5f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(e, 0, 1, 0);
 	}
 }

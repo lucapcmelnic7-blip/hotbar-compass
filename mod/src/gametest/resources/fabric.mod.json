@@ -5,6 +5,7 @@
 	"name": "Deflink visual tests",
 	"environment": "*",
 	"entrypoints": {
-		"fabric-client-gametest": ["dev.luca.deflink.test.SceneShots", "dev.luca.deflink.test.CreatureShots", "dev.luca.deflink.test.TeamFlowTest", "dev.luca.deflink.test.HudTest", "dev.luca.deflink.test.CosmeticsTest", "dev.luca.deflink.test.KillFxTest"]
+		"fabric-client-gametest": ["dev.luca.deflink.test.SceneShots", "dev.luca.deflink.test.CreatureShots", "dev.luca.deflink.test.EmoteShots",
+			"dev.luca.deflink.test.PetShots", "dev.luca.deflink.test.TeamFlowTest", "dev.luca.deflink.test.HudTest", "dev.luca.deflink.test.CosmeticsTest", "dev.luca.deflink.test.KillFxTest"]
 	}
 }

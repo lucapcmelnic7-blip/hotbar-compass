@@ -28,6 +28,7 @@ public final class Cosmetics {
 	/** Emote playing per player (uuid without dashes): id + when it started. */
 	private static final Map<String, long[]> emoteStart = new ConcurrentHashMap<>();
 	private static final Map<String, String> emoteId = new ConcurrentHashMap<>();
+	private static final Map<String, Integer> WALKING = new java.util.HashMap<>();
 	private static boolean started, dirty = true;
 	private static long lastWatch, lastPublish;
 	private static Profile mineCache;
@@ -57,6 +58,7 @@ public final class Cosmetics {
 				}
 				String id = Wire.str(e, "e", "");
 				MinecraftClient.getInstance().execute(() -> {
+					if (!sees(uuid)) return;
 					if (id.isEmpty() || Catalog.emote(id) == null) { emoteId.remove(uuid); emoteStart.remove(uuid); }
 					else { emoteId.put(uuid, id); emoteStart.put(uuid, new long[]{System.currentTimeMillis()}); }
 				});
@@ -88,6 +90,7 @@ public final class Cosmetics {
 				p.capeFrames = c.capeFrames;
 				p.capeMs = c.capeMs;
 			}
+			p.petName = Profile.cleanName(c.petName);
 			p.time = c.cosmeticsTime;
 			mineCache = p;
 		}
@@ -156,7 +159,40 @@ public final class Cosmetics {
 		return Config.get().hideCosmeticsInFights && System.currentTimeMillis() - lastCombat < 8000;
 	}
 
+	/** Whether this player's cosmetics and emotes show for me (settings and hidden players). */
+	private static boolean sees(String id) {
+		Config c = Config.get();
+		return c.showCosmetics && !c.lite && !c.hideCosmeticsOf.contains(id) && (!c.cosmeticsTeamOnly || TeamStore.get().mateByUuid(id) != null);
+	}
+
+	// ---- the figure in the menu: shows what the mouse is over, before you click it
+
+	/** The number the menu figure carries instead of an entity id. */
+	public static final int DOLL = -7331;
+	private static Profile dollLook;
+	private static String dollEmote = "";
+	private static long dollSince;
+	/** True only while the menu figure is being prepared. */
+	public static boolean dolling;
+
+	/** What the menu figure tries on (null = just what I wear) and which emote it does ("" = none). */
+	public static void doll(Catalog.Slot slot, String id, String emote) {
+		if (slot == null) dollLook = null;
+		else {
+			Profile m = mine(), p = new Profile();
+			p.worn.putAll(m.worn);
+			p.colors.putAll(m.colors);
+			p.capeHash = m.capeHash; p.capeFrames = m.capeFrames; p.capeMs = m.capeMs;
+			if (id.isEmpty()) p.worn.remove(slot); else p.worn.put(slot, id);
+			dollLook = p;
+		}
+		if (!emote.equals(dollEmote)) { dollEmote = emote; dollSince = System.currentTimeMillis(); }
+	}
+
+	public static Profile dollProfile() { return dollLook != null ? dollLook : mine(); }
+
 	public static Profile of(UUID uuid) {
+		if (dolling) return dollProfile();
 		if (inFight()) return null;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player != null && uuid.equals(mc.player.getUuid())) return mine();
@@ -169,6 +205,7 @@ public final class Cosmetics {
 	}
 
 	public static Profile ofEntity(int entityId) {
+		if (entityId == DOLL) return dollProfile();
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.world == null) return null;
 		Entity e = mc.world.getEntityById(entityId);
@@ -199,6 +236,16 @@ public final class Cosmetics {
 		CosmeticNet.emote(mc.player.getUuid().toString(), e);
 	}
 
+	/** How long one round of an emote takes (ms). */
+	public static int emoteLength(String id) { var a = Emotes.ANIMS.get(id); return a == null ? 1500 : a.ms(); }
+
+	/** Pictures only: show this moment of an emote. */
+	public static void testEmote(String id, int ms) {
+		String me = id(MinecraftClient.getInstance().player.getUuid());
+		emoteId.put(me, id);
+		emoteStart.put(me, new long[]{System.currentTimeMillis() - ms});
+	}
+
 	/** The emote this player is doing and for how long (ms), or null. */
 	public static Object[] emoteOf(UUID uuid) {
 		String id = id(uuid);
@@ -217,6 +264,14 @@ public final class Cosmetics {
 	}
 
 	public static Object[] emoteOfEntity(int entityId) {
+		if (entityId == DOLL) {
+			if (dollEmote.isEmpty()) return null;
+			long t = System.currentTimeMillis() - dollSince;
+			Catalog.Emote em = Catalog.emote(dollEmote);
+			// one-shots start over after a short breath while the mouse stays there
+			if (em != null && em.ms() > 0) { t %= em.ms() + 700; if (t > em.ms()) return null; }
+			return new Object[]{dollEmote, t};
+		}
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.world == null) return null;
 		Entity e = mc.world.getEntityById(entityId);
@@ -257,6 +312,15 @@ public final class Cosmetics {
 			if (mc.options.getPerspective() == net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT)
 				mc.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON);
 		}
+		// somebody else's dance: stop showing it when they clearly walk off (their "stop" can get lost on the way)
+		for (PlayerEntity p : mc.world.getPlayers()) {
+			if (p == mc.player) continue;
+			String pid = id(p.getUuid());
+			if (!emoteId.containsKey(pid)) continue;
+			double mx = p.getX() - p.lastX, mz = p.getZ() - p.lastZ;
+			if (mx * mx + mz * mz < 0.01) WALKING.remove(pid);
+			else if (WALKING.merge(pid, 1, Integer::sum) > 12) { emoteId.remove(pid); emoteStart.remove(pid); WALKING.remove(pid); }
+		}
 		// a dance stops when you walk away
 		String me = id(mc.player.getUuid());
 		if (emoteId.containsKey(me) && mc.player.getVelocity().horizontalLengthSquared() > 0.004 && now - emoteStart.get(me)[0] > 400) playEmote("");
@@ -282,6 +346,7 @@ public final class Cosmetics {
 			}
 		}
 		CosmeticParticles.tick(mc);
+		dev.luca.deflink.util.Safe.run("pets", () -> Pets.tick(mc));
 	}
 
 	/** Called when leaving a world: forget the players we were seeing. */

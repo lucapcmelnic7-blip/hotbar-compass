@@ -8,7 +8,7 @@ public final class Catalog {
 	private Catalog() {}
 
 	public enum Slot {
-		WINGS("Wings"), BACK("Back"), TAIL("Tail"), HEAD("Head"), HALO("Halo"), FACE("Face"), CAPE("Cape"), AURA("Aura"), TRAIL("Trail"), BODY("Body"), KILL("Kill FX");
+		WINGS("Wings"), BACK("Back"), TAIL("Tail"), HEAD("Head"), HALO("Halo"), FACE("Face"), CAPE("Cape"), AURA("Aura"), TRAIL("Trail"), BODY("Body"), KILL("Kill FX"), PET("Pet");
 		public final String label;
 		Slot(String l) { label = l; }
 	}
@@ -105,6 +105,38 @@ public final class Catalog {
 			new Entry(Slot.KILL, "hearts", "Love", Items.PINK_DYE),
 			new Entry(Slot.KILL, "sculk", "Warden", Items.SCULK_SHRIEKER),
 			new Entry(Slot.KILL, "rainbow", "Rainbow", Items.PRISMARINE_CRYSTALS),
+			new Entry(Slot.PET, "axolotl", "Axolotl", Items.AXOLOTL_BUCKET),
+			new Entry(Slot.PET, "axolotl_blue", "Blue axolotl", Items.AXOLOTL_SPAWN_EGG),
+			new Entry(Slot.PET, "axolotl_gold", "Gold axolotl", Items.GOLD_NUGGET),
+			new Entry(Slot.PET, "allay", "Allay", Items.ALLAY_SPAWN_EGG),
+			new Entry(Slot.PET, "bee", "Bee", Items.HONEYCOMB),
+			new Entry(Slot.PET, "ghastling", "Ghastling", Items.DRIED_GHAST),
+			new Entry(Slot.PET, "parrot", "Red parrot", Items.PARROT_SPAWN_EGG),
+			new Entry(Slot.PET, "parrot_blue", "Blue parrot", Items.BLUE_DYE),
+			new Entry(Slot.PET, "mini_dragon", "Mini dragon", Items.DRAGON_HEAD),
+			new Entry(Slot.PET, "mini_wither", "Mini wither", Items.WITHER_SKELETON_SKULL),
+			new Entry(Slot.PET, "vex", "Vex", Items.VEX_SPAWN_EGG),
+			new Entry(Slot.PET, "bat", "Bat", Items.BAT_SPAWN_EGG),
+			new Entry(Slot.PET, "phantom", "Phantom", Items.PHANTOM_MEMBRANE),
+			new Entry(Slot.PET, "blaze", "Blaze", Items.BLAZE_ROD),
+			new Entry(Slot.PET, "glow_squid", "Glow squid", Items.GLOW_INK_SAC),
+			new Entry(Slot.PET, "nautilus", "Nautilus", Items.NAUTILUS_SHELL),
+			new Entry(Slot.PET, "cat", "Cat", Items.COD),
+			new Entry(Slot.PET, "fox", "Fox", Items.SWEET_BERRIES),
+			new Entry(Slot.PET, "puppy", "Puppy", Items.BONE),
+			new Entry(Slot.PET, "chick", "Chick", Items.EGG),
+			new Entry(Slot.PET, "bunny", "Bunny", Items.CARROT),
+			new Entry(Slot.PET, "frog", "Frog", Items.SLIME_BALL),
+			new Entry(Slot.PET, "panda", "Baby panda", Items.BAMBOO),
+			new Entry(Slot.PET, "piglet", "Piglet", Items.PORKCHOP),
+			new Entry(Slot.PET, "snifflet", "Snifflet", Items.SNIFFER_EGG),
+			new Entry(Slot.PET, "slime", "Slime", Items.SLIME_BLOCK),
+			new Entry(Slot.PET, "copper_golem", "Copper golem", Items.COPPER_BLOCK),
+			new Entry(Slot.PET, "snow_golem", "Snow golem", Items.CARVED_PUMPKIN),
+			new Entry(Slot.PET, "creeper", "Creeper", Items.CREEPER_HEAD),
+			new Entry(Slot.PET, "mini_enderman", "Mini enderman", Items.ENDER_PEARL),
+			new Entry(Slot.PET, "mini_warden", "Mini warden", Items.SCULK_CATALYST),
+			new Entry(Slot.PET, "turtle", "Baby turtle", Items.TURTLE_EGG),
 	};
 
 	public static Entry find(Slot s, String id) {
@@ -116,45 +148,70 @@ public final class Catalog {
 	public record Emote(String id, String name, int ms, Item icon) {}
 
 	public static final Emote[] EMOTES = {
-			new Emote("wave", "Wave", 2200, Items.LEATHER_HORSE_ARMOR),
+			new Emote("wave", "Wave", 2400, Items.LEATHER_HORSE_ARMOR),
 			new Emote("clap", "Clap", 2000, Items.GOLDEN_CARROT),
 			new Emote("cheer", "Cheer", 2400, Items.FIREWORK_ROCKET),
 			new Emote("dance", "Groove", 0, Items.MUSIC_DISC_CAT),
 			new Emote("disco", "Disco", 0, Items.MUSIC_DISC_BLOCKS),
 			new Emote("headbang", "Headbang", 0, Items.NOTE_BLOCK),
 			new Emote("point", "Point", 2000, Items.SPECTRAL_ARROW),
-			new Emote("salute", "Salute", 2000, Items.IRON_HELMET),
-			new Emote("bow", "Bow", 2200, Items.GOLDEN_HELMET),
-			new Emote("facepalm", "Facepalm", 2400, Items.PUFFERFISH),
-			new Emote("think", "Think", 3000, Items.BOOK),
-			new Emote("shrug", "Shrug", 1600, Items.PAPER),
-			new Emote("yes", "Yes", 1500, Items.LIME_DYE),
-			new Emote("no", "No", 1500, Items.RED_DYE),
-			new Emote("flex", "Flex", 2200, Items.IRON_INGOT),
+			new Emote("salute", "Salute", 2200, Items.IRON_HELMET),
+			new Emote("bow", "Bow", 2400, Items.GOLDEN_HELMET),
+			new Emote("facepalm", "Facepalm", 2600, Items.PUFFERFISH),
+			new Emote("think", "Think", 3400, Items.BOOK),
+			new Emote("shrug", "Shrug", 1800, Items.PAPER),
+			new Emote("yes", "Yes", 1600, Items.LIME_DYE),
+			new Emote("no", "No", 1700, Items.RED_DYE),
+			new Emote("flex", "Flex", 2800, Items.IRON_INGOT),
 			new Emote("zombie", "Zombie", 0, Items.ROTTEN_FLESH),
 			new Emote("tpose", "T-pose", 3000, Items.ARMOR_STAND),
-			new Emote("backflip", "Backflip", 1100, Items.SLIME_BALL),
+			new Emote("backflip", "Backflip", 1200, Items.SLIME_BALL),
 			new Emote("sit", "Sit", 0, Items.OAK_STAIRS),
 			new Emote("lay", "Lay down", 0, Items.RED_BED),
 			new Emote("sleep", "Sleep", 0, Items.WHITE_BED),
 			new Emote("spin", "Spin", 0, Items.HEART_OF_THE_SEA),
 			new Emote("jumpingjacks", "Jumping jacks", 0, Items.RABBIT_HIDE),
-			new Emote("cry", "Cry", 3000, Items.GHAST_TEAR),
-			new Emote("laugh", "Laugh", 2200, Items.EMERALD),
-			new Emote("hug", "Hug", 2500, Items.PINK_TULIP),
-			new Emote("kneel", "Kneel", 3000, Items.SHIELD),
-			new Emote("victory", "Victory", 2400, Items.GOLD_BLOCK),
+			new Emote("cry", "Cry", 3200, Items.GHAST_TEAR),
+			new Emote("laugh", "Laugh", 2600, Items.EMERALD),
+			new Emote("hug", "Hug", 2600, Items.PINK_TULIP),
+			new Emote("kneel", "Kneel", 3200, Items.SHIELD),
+			new Emote("victory", "Victory", 2600, Items.GOLD_BLOCK),
+			new Emote("dab", "Dab", 1500, Items.BLUE_ICE),
+			new Emote("floss", "Floss", 0, Items.STRING),
+			new Emote("robot", "Robot", 0, Items.IRON_BLOCK),
+			new Emote("chicken", "Chicken dance", 0, Items.EGG),
+			new Emote("airguitar", "Air guitar", 0, Items.MUSIC_DISC_PIGSTEP),
+			new Emote("drums", "Air drums", 0, Items.CAULDRON),
+			new Emote("blowkiss", "Blow a kiss", 2200, Items.POPPY),
+			new Emote("meditate", "Meditate", 0, Items.ENDER_EYE),
+			new Emote("popcorn", "Eat popcorn", 0, Items.POPPED_CHORUS_FRUIT),
+			new Emote("rage", "Rage", 2400, Items.BLAZE_POWDER),
+			new Emote("worship", "Worship", 0, Items.TOTEM_OF_UNDYING),
+			new Emote("swim", "Axolotl swim", 0, Items.AXOLOTL_BUCKET),
+			new Emote("pushups", "Push-ups", 0, Items.ANVIL),
+			new Emote("cartwheel", "Cartwheel", 1300, Items.COMPASS),
+			new Emote("stretch", "Stretch", 3000, Items.LEATHER),
 	};
 
+
+	/** Which group an emote is in on the Emotes page. */
+	public static String group(String id) {
+		return switch (id) {
+			case "dance", "disco", "headbang", "spin", "floss", "robot", "chicken", "airguitar", "drums", "dab" -> "Dances";
+			case "sit", "lay", "sleep", "meditate", "popcorn", "think", "kneel", "worship" -> "Chill";
+			case "backflip", "cartwheel", "jumpingjacks", "pushups", "stretch", "swim", "tpose", "zombie", "flex" -> "Moves";
+			default -> "Feelings";
+		};
+	}
 
 	/** Emotes for two (started together with a teammate, see DuoEmotes). */
 	public static final Emote[] DUO = {
 			new Emote("duo_highfive", "High five", 1600, Items.SLIME_BALL),
-			new Emote("duo_hug", "Hug", 2400, Items.PINK_TULIP),
-			new Emote("duo_handshake", "Handshake", 1900, Items.LEAD),
-			new Emote("duo_fistbump", "Fist bump", 1400, Items.IRON_INGOT),
+			new Emote("duo_hug", "Hug", 2600, Items.PINK_TULIP),
+			new Emote("duo_handshake", "Handshake", 2000, Items.LEAD),
+			new Emote("duo_fistbump", "Fist bump", 1500, Items.IRON_INGOT),
 			new Emote("duo_dance", "Dance together", 0, Items.MUSIC_DISC_CAT),
-			new Emote("duo_bow", "Bow to each other", 2200, Items.GOLDEN_HELMET),
+			new Emote("duo_bow", "Bow to each other", 2400, Items.GOLDEN_HELMET),
 	};
 
 	public static Emote emote(String id) {

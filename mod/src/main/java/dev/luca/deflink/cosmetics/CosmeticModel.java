@@ -207,8 +207,10 @@ public final class CosmeticModel {
 			Vector3f[] n = new Vector3f[4], b = new Vector3f[4];
 			for (int i = 0; i < 4; i++) {
 				m.transformDirection(q.n[i][0], q.n[i][1], q.n[i][2], NRM).normalize();
-				n[i] = new Vector3f(NRM);
-				b[i] = new Vector3f(NRM).negate();
+				// thin things like wings get light from above on both sides (y points down here), so neither side looks dirty
+				float up = -Math.max(0.35f, Math.abs(NRM.y));
+				n[i] = new Vector3f(NRM.x, up, NRM.z).normalize();
+				b[i] = new Vector3f(-NRM.x, up, -NRM.z).normalize();
 			}
 			float[] uv = q.uv;
 			vert(vc, e, m, p[0][0], p[0][1], p[0][2], uv[0], uv[1], light, n[0]);

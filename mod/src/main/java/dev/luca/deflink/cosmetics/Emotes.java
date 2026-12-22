@@ -27,125 +27,32 @@ public final class Emotes {
 		return new Pose(t, head, body, ra, la, rl, ll);
 	}
 
-	static final Map<String, Anim> ANIMS = new HashMap<>();
-
-	static {
-		float[] z = a(0, 0, 0);
-		ANIMS.put("wave", new Anim(2200, false,
-				p(0, null, null, a(-160, 0, 15), null, null, null),
-				p(0.15f, a(-5, 0, 0), null, a(-165, 0, 40), null, null, null),
-				p(0.3f, a(-5, 0, 5), null, a(-165, 0, 5), null, null, null),
-				p(0.45f, a(-5, 0, 0), null, a(-165, 0, 40), null, null, null),
-				p(0.6f, a(-5, 0, 5), null, a(-165, 0, 5), null, null, null),
-				p(0.75f, a(-5, 0, 0), null, a(-165, 0, 40), null, null, null),
-				p(1, null, null, a(-160, 0, 20), null, null, null)));
-		ANIMS.put("clap", new Anim(2000, false,
-				p(0, null, null, a(-75, -20, 0), a(-75, 20, 0), null, null),
-				p(0.12f, a(-6, 0, 0), null, a(-75, 18, 0), a(-75, -18, 0), null, null),
-				p(0.25f, null, null, a(-75, -22, 0), a(-75, 22, 0), null, null),
-				p(0.37f, a(-6, 0, 0), null, a(-75, 18, 0), a(-75, -18, 0), null, null),
-				p(0.5f, null, null, a(-75, -22, 0), a(-75, 22, 0), null, null),
-				p(0.62f, a(-6, 0, 0), null, a(-75, 18, 0), a(-75, -18, 0), null, null),
-				p(0.75f, null, null, a(-75, -22, 0), a(-75, 22, 0), null, null),
-				p(0.87f, a(-6, 0, 0), null, a(-75, 18, 0), a(-75, -18, 0), null, null),
-				p(1, null, null, a(-70, -20, 0), a(-70, 20, 0), null, null)));
-		ANIMS.put("cheer", new Anim(2400, false,
-				p(0, a(-15, 0, 0), null, a(-170, 0, 20), a(-170, 0, -20), null, null),
-				p(0.25f, a(-25, 0, 0), null, a(-175, 0, 30), a(-175, 0, -30), null, null),
-				p(0.5f, a(-15, 0, 0), null, a(-165, 0, 12), a(-165, 0, -12), null, null),
-				p(0.75f, a(-25, 0, 0), null, a(-175, 0, 30), a(-175, 0, -30), null, null),
-				p(1, a(-15, 0, 0), null, a(-170, 0, 20), a(-170, 0, -20), null, null)));
-		ANIMS.put("dance", new Anim(1600, true,
-				p(0, a(0, 0, -8), a(0, -12, 0), a(-110, 0, 40), a(-30, 0, -10), a(-20, 0, 0), a(15, 0, 0)),
-				p(0.25f, a(-8, 0, 0), a(0, 0, 0), a(-140, 0, 20), a(-60, 0, -30), a(0, 0, 0), a(0, 0, 0)),
-				p(0.5f, a(0, 0, 8), a(0, 12, 0), a(-30, 0, 10), a(-110, 0, -40), a(15, 0, 0), a(-20, 0, 0)),
-				p(0.75f, a(-8, 0, 0), a(0, 0, 0), a(-60, 0, 30), a(-140, 0, -20), a(0, 0, 0), a(0, 0, 0)),
-				p(1, a(0, 0, -8), a(0, -12, 0), a(-110, 0, 40), a(-30, 0, -10), a(-20, 0, 0), a(15, 0, 0))));
-		ANIMS.put("disco", new Anim(1400, true,
-				p(0, a(-10, 20, 0), a(0, 10, 0), a(-170, 0, 25), a(20, 0, -8), a(0, 0, 5), a(0, 0, -5)),
-				p(0.5f, a(10, -20, 0), a(0, -10, 0), a(30, 0, 50), a(10, 0, -8), a(-25, 0, 5), a(10, 0, -5)),
-				p(1, a(-10, 20, 0), a(0, 10, 0), a(-170, 0, 25), a(20, 0, -8), a(0, 0, 5), a(0, 0, -5))));
-		ANIMS.put("point", new Anim(2000, false,
-				p(0, null, null, a(-90, -5, 0), null, null, null),
-				p(0.5f, a(0, 0, 0), null, a(-92, 0, 0), null, null, null),
-				p(1, null, null, a(-90, -5, 0), null, null, null)));
-		ANIMS.put("salute", new Anim(2000, false,
-				p(0, a(-5, 0, 0), null, a(-135, -30, 55), null, null, null),
-				p(1, a(-5, 0, 0), null, a(-135, -30, 55), null, null, null)));
-		ANIMS.put("facepalm", new Anim(2400, false,
-				p(0, a(25, 0, 0), null, a(-120, -38, 18), null, null, null),
-				p(0.5f, a(32, 6, 0), null, a(-128, -38, 18), null, null, null),
-				p(1, a(28, -4, 0), null, a(-122, -38, 18), null, null, null)));
-		ANIMS.put("think", new Anim(3000, false,
-				p(0, a(-12, 0, 8), null, a(-110, -40, 10), a(-30, 30, 0), null, null),
-				p(0.5f, a(-16, 8, 10), null, a(-112, -40, 10), a(-30, 30, 0), null, null),
-				p(1, a(-12, 0, 8), null, a(-110, -40, 10), a(-30, 30, 0), null, null)));
-		ANIMS.put("shrug", new Anim(1600, false,
-				p(0, a(0, 0, 0), null, a(-20, 0, 25), a(-20, 0, -25), null, null),
-				p(0.3f, a(-5, 0, 10), null, a(-25, 0, 55), a(-25, 0, -55), null, null),
-				p(0.7f, a(-5, 0, 10), null, a(-25, 0, 55), a(-25, 0, -55), null, null),
-				p(1, a(0, 0, 0), null, a(-15, 0, 20), a(-15, 0, -20), null, null)));
-		ANIMS.put("bow", new Anim(2200, false,
-				p(0, a(20, 0, 0), a(25, 0, 0), a(-10, 0, 10), a(-10, 0, -10), null, null),
-				p(0.35f, a(45, 0, 0), a(45, 0, 0), a(-20, 0, 5), a(-20, 0, -5), null, null),
-				p(0.7f, a(45, 0, 0), a(45, 0, 0), a(-20, 0, 5), a(-20, 0, -5), null, null),
-				p(1, a(10, 0, 0), a(10, 0, 0), a(-5, 0, 5), a(-5, 0, -5), null, null)));
-		ANIMS.put("yes", new Anim(1500, false,
-				p(0, a(-10, 0, 0), null, null, null, null, null), p(0.2f, a(25, 0, 0), null, null, null, null, null),
-				p(0.4f, a(-10, 0, 0), null, null, null, null, null), p(0.6f, a(25, 0, 0), null, null, null, null, null),
-				p(0.8f, a(-10, 0, 0), null, null, null, null, null), p(1, a(10, 0, 0), null, null, null, null, null)));
-		ANIMS.put("no", new Anim(1500, false,
-				p(0, a(0, -30, 0), null, null, null, null, null), p(0.2f, a(0, 30, 0), null, null, null, null, null),
-				p(0.4f, a(0, -30, 0), null, null, null, null, null), p(0.6f, a(0, 30, 0), null, null, null, null, null),
-				p(0.8f, a(0, -30, 0), null, null, null, null, null), p(1, a(0, 0, 0), null, null, null, null, null)));
-		// ---- emotes for two
-		ANIMS.put("duo_highfive", new Anim(1600, false,
-				p(0, null, null, a(-60, 0, 0), null, null, null),
-				p(0.3f, a(-10, 0, 0), null, a(-170, 10, -10), null, null, null),
-				p(0.45f, a(-5, 0, 0), null, a(-145, 10, -5), null, null, null),
-				p(0.6f, a(-5, 0, 0), null, a(-160, 10, -10), null, null, null),
-				p(1, null, null, a(-40, 0, 0), null, null, null)));
-		ANIMS.put("duo_hug", new Anim(2400, false,
-				p(0, null, null, a(-70, -35, 0), a(-70, 35, 0), null, null),
-				p(0.3f, a(10, 0, 8), null, a(-85, 35, 0), a(-85, -35, 0), null, null),
-				p(0.5f, a(10, 0, -8), null, a(-85, 40, 0), a(-85, -40, 0), null, null),
-				p(0.75f, a(10, 0, 8), null, a(-85, 35, 0), a(-85, -35, 0), null, null),
-				p(1, null, null, a(-30, 0, 0), a(-30, 0, 0), null, null)));
-		ANIMS.put("duo_handshake", new Anim(1900, false,
-				p(0, null, null, a(-50, 15, 0), null, null, null),
-				p(0.25f, a(5, 0, 0), null, a(-70, 15, 0), null, null, null),
-				p(0.4f, null, null, a(-50, 15, 0), null, null, null),
-				p(0.55f, a(5, 0, 0), null, a(-70, 15, 0), null, null, null),
-				p(0.7f, null, null, a(-50, 15, 0), null, null, null),
-				p(1, null, null, a(-20, 0, 0), null, null, null)));
-		ANIMS.put("duo_fistbump", new Anim(1400, false,
-				p(0, null, null, a(-20, 0, 0), null, null, null),
-				p(0.3f, null, a(0, -10, 0), a(-40, 0, 0), null, null, null),
-				p(0.5f, a(-5, 0, 0), a(0, 5, 0), a(-90, 5, 0), null, null, null),
-				p(0.7f, null, null, a(-85, 5, 0), null, null, null),
-				p(1, null, null, a(-10, 0, 0), null, null, null)));
-		ANIMS.put("duo_dance", new Anim(1600, true,
-				p(0, a(0, 0, -8), null, a(-150, 0, 30), a(-150, 0, -30), a(-20, 0, 0), a(15, 0, 0)),
-				p(0.25f, a(-8, 0, 0), null, a(-120, 0, 10), a(-120, 0, -10), a(0, 0, 0), a(0, 0, 0)),
-				p(0.5f, a(0, 0, 8), null, a(-150, 0, 30), a(-150, 0, -30), a(15, 0, 0), a(-20, 0, 0)),
-				p(0.75f, a(-8, 0, 0), null, a(-120, 0, 10), a(-120, 0, -10), a(0, 0, 0), a(0, 0, 0)),
-				p(1, a(0, 0, -8), null, a(-150, 0, 30), a(-150, 0, -30), a(-20, 0, 0), a(15, 0, 0))));
-		ANIMS.put("headbang", new Anim(800, true,
-				p(0, a(-25, 0, 0), a(-5, 0, 0), a(-40, 0, 10), a(-40, 0, -10), null, null),
-				p(0.5f, a(40, 0, 0), a(10, 0, 0), a(-60, 0, 10), a(-60, 0, -10), null, null),
-				p(1, a(-25, 0, 0), a(-5, 0, 0), a(-40, 0, 10), a(-40, 0, -10), null, null)));
-		ANIMS.put("flex", new Anim(2200, false,
-				p(0, a(-5, 0, 0), null, a(-90, 0, 80), a(-90, 0, -80), null, null),
-				p(0.3f, a(-10, 0, 0), null, a(-170, 0, 70), a(-170, 0, -70), null, null),
-				p(0.7f, a(-10, 0, 0), null, a(-170, 0, 70), a(-170, 0, -70), null, null),
-				p(1, a(-5, 0, 0), null, a(-90, 0, 80), a(-90, 0, -80), null, null)));
-		ANIMS.put("zombie", new Anim(1600, true,
-				p(0, a(5, 0, -8), null, a(-90, 5, 0), a(-90, -5, 0), null, null),
-				p(0.5f, a(5, 0, 8), null, a(-85, 5, 0), a(-95, -5, 0), null, null),
-				p(1, a(5, 0, -8), null, a(-90, 5, 0), a(-90, -5, 0), null, null)));
-		ANIMS.put("tpose", new Anim(3000, false,
-				p(0, z, z, a(0, 0, 90), a(0, 0, -90), z, z), p(1, z, z, a(0, 0, 90), a(0, 0, -90), z, z)));
+	/*
+	 * Arms are placed by where the hand goes, seen from the shoulder: out (away from the body; negative = across it), up, forward.
+	 * f = swings to the front, s = lifts to the side. Lifting an arm with plain angles sends it through the head.
+	 */
+	private static float[] f(boolean right, float out, float up, float fwd) {
+		float l = (float) Math.sqrt(out * out + up * up + fwd * fwd);
+		float pitch = -(float) Math.toDegrees(Math.acos(-up / l)), yaw = (float) Math.toDegrees(Math.atan2(out, fwd));
+		return a(pitch, right ? yaw : -yaw, 0);
 	}
+
+	private static float[] s(boolean right, float out, float up, float fwd) {
+		float l = (float) Math.sqrt(out * out + up * up + fwd * fwd);
+		float pitch = -(float) Math.toDegrees(Math.asin(fwd / l)), roll = (float) Math.toDegrees(Math.atan2(out, -up));
+		return a(pitch, 0, right ? roll : -roll);
+	}
+
+	private static float[] rf(float o, float u, float z) { return f(true, o, u, z); }
+	private static float[] lf(float o, float u, float z) { return f(false, o, u, z); }
+	private static float[] rs(float o, float u, float z) { return s(true, o, u, z); }
+	private static float[] ls(float o, float u, float z) { return s(false, o, u, z); }
+	private static float[] h(float pitch, float yaw, float roll) { return a(pitch, yaw, roll); }
+	/** A leg: forward (+) or back, out to the side. */
+	private static float[] rl(float fwd, float out) { return a(-fwd, 0, out); }
+	private static float[] ll(float fwd, float out) { return a(-fwd, 0, -out); }
+
+	static final Map<String, Anim> ANIMS = new HashMap<>();
 
 	/**
 	 * Whole-body movement: keyframes of {t, up (blocks), flip (whole body, degrees), turn (degrees),
@@ -155,120 +62,220 @@ public final class Emotes {
 
 	private static float[] k(float t, float up, float flip, float turn, float bend, float roll) { return new float[]{t, up, flip, turn, bend, roll}; }
 
+	private static void one(String id, int ms, Pose... poses) { ANIMS.put(id, new Anim(ms, false, poses)); }
+	private static void loop(String id, int ms, Pose... poses) { ANIMS.put(id, new Anim(ms, true, poses)); }
+	private static void root(String id, float[]... kf) { ROOT.put(id, kf); }
+
 	static {
-		float[] z = a(0, 0, 0);
-		// ---- new whole-body emotes
-		ANIMS.put("backflip", new Anim(1100, false,
-				p(0, a(0, 0, 0), null, a(-20, 0, 20), a(-20, 0, -20), a(-10, 0, 0), a(-10, 0, 0)),
-				p(0.15f, a(10, 0, 0), null, a(30, 0, 20), a(30, 0, -20), a(-30, 0, 0), a(-30, 0, 0)),
-				p(0.3f, a(-30, 0, 0), null, a(-170, 0, 15), a(-170, 0, -15), a(-20, 0, 0), a(-20, 0, 0)),
-				p(0.55f, a(-20, 0, 0), null, a(-60, 0, 25), a(-60, 0, -25), a(-100, 0, 0), a(-100, 0, 0)),
-				p(0.85f, a(0, 0, 0), null, a(-40, 0, 40), a(-40, 0, -40), a(-20, 0, 0), a(-20, 0, 0)),
-				p(1, z, null, a(0, 0, 10), a(0, 0, -10), z, z)));
-		ROOT.put("backflip", new float[][]{k(0, 0, 0, 0, 0, 0), k(0.15f, -0.12f, 0, 0, -15, 0), k(0.3f, 0.6f, 60, 0, 0, 0),
-				k(0.55f, 1.25f, 200, 0, 0, 0), k(0.85f, 0.25f, 340, 0, 0, 0), k(0.92f, -0.1f, 360, 0, -10, 0), k(1, 0, 360, 0, 0, 0)});
-		ANIMS.put("sit", new Anim(4000, true,
-				p(0, a(0, 0, 0), null, a(-20, 10, -5), a(-20, -10, 5), a(-90, 12, 0), a(-90, -12, 0)),
-				p(0.5f, a(6, 8, 0), null, a(-22, 10, -5), a(-22, -10, 5), a(-88, 12, 0), a(-90, -12, 0)),
-				p(1, a(0, 0, 0), null, a(-20, 10, -5), a(-20, -10, 5), a(-90, 12, 0), a(-90, -12, 0))));
-		ROOT.put("sit", new float[][]{k(0, -0.56f, 0, 0, 0, 0), k(0.5f, -0.55f, 0, 0, -4, 0), k(1, -0.56f, 0, 0, 0, 0)});
-		ANIMS.put("lay", new Anim(4000, true,
-				p(0, a(-10, 0, 0), null, a(-170, 0, 20), a(-170, 0, -20), a(0, 0, 8), a(0, 0, -8)),
-				p(0.5f, a(-10, 15, 0), null, a(-172, 0, 24), a(-172, 0, -24), a(-8, 0, 8), a(0, 0, -8)),
-				p(1, a(-10, 0, 0), null, a(-170, 0, 20), a(-170, 0, -20), a(0, 0, 8), a(0, 0, -8))));
-		ROOT.put("lay", new float[][]{k(0, -0.72f, 90, 0, 0, 0), k(1, -0.72f, 90, 0, 0, 0)});
-		ANIMS.put("sleep", new Anim(3600, true,
-				p(0, a(0, 0, 20), null, a(-10, 0, 10), a(-10, 0, -10), a(-15, 0, 0), a(0, 0, 0)),
-				p(0.5f, a(4, 0, 22), null, a(-12, 0, 12), a(-12, 0, -12), a(-15, 0, 0), a(0, 0, 0)),
-				p(1, a(0, 0, 20), null, a(-10, 0, 10), a(-10, 0, -10), a(-15, 0, 0), a(0, 0, 0))));
-		ROOT.put("sleep", new float[][]{k(0, -0.72f, 90, 0, 0, 0), k(0.5f, -0.70f, 90, 0, 0, 0), k(1, -0.72f, 90, 0, 0, 0)});
-		ANIMS.put("spin", new Anim(900, true,
-				p(0, a(-10, 0, 0), null, a(0, 0, 85), a(0, 0, -85), a(0, 0, 4), a(0, 0, -4)),
-				p(0.5f, a(-15, 0, 0), null, a(-10, 0, 95), a(-10, 0, -95), a(-10, 0, 4), a(0, 0, -4)),
-				p(1, a(-10, 0, 0), null, a(0, 0, 85), a(0, 0, -85), a(0, 0, 4), a(0, 0, -4))));
-		ROOT.put("spin", new float[][]{k(0, 0, 0, 0, 0, 0), k(0.5f, 0.08f, 0, 180, 0, 0), k(1, 0, 0, 360, 0, 0)});
-		ANIMS.put("jumpingjacks", new Anim(700, true,
-				p(0, z, null, a(0, 0, 10), a(0, 0, -10), a(0, 0, 3), a(0, 0, -3)),
-				p(0.5f, a(-8, 0, 0), null, a(0, 0, 170), a(0, 0, -170), a(0, 0, 20), a(0, 0, -20)),
-				p(1, z, null, a(0, 0, 10), a(0, 0, -10), a(0, 0, 3), a(0, 0, -3))));
-		ROOT.put("jumpingjacks", new float[][]{k(0, 0, 0, 0, 0, 0), k(0.25f, 0.3f, 0, 0, 0, 0), k(0.5f, 0, 0, 0, 0, 0), k(0.75f, 0.3f, 0, 0, 0, 0), k(1, 0, 0, 0, 0, 0)});
-		ANIMS.put("cry", new Anim(3000, false,
-				p(0, a(30, 0, 0), null, a(-135, -28, 0), a(-135, 28, 0), null, null),
-				p(0.25f, a(36, 0, 4), null, a(-140, -28, 0), a(-140, 28, 0), null, null),
-				p(0.5f, a(30, 0, -4), null, a(-132, -28, 0), a(-132, 28, 0), null, null),
-				p(0.75f, a(36, 0, 4), null, a(-140, -28, 0), a(-140, 28, 0), null, null),
-				p(1, a(30, 0, 0), null, a(-135, -28, 0), a(-135, 28, 0), null, null)));
-		ROOT.put("cry", new float[][]{k(0, 0, 0, 0, -12, 0), k(0.2f, -0.03f, 0, 0, -16, 2), k(0.4f, 0, 0, 0, -12, -2),
-				k(0.6f, -0.03f, 0, 0, -16, 2), k(0.8f, 0, 0, 0, -12, -2), k(1, 0, 0, 0, -12, 0)});
-		ANIMS.put("laugh", new Anim(2200, false,
-				p(0, a(-25, 0, 0), null, a(-30, 0, 20), a(-30, 0, -20), null, null),
-				p(0.2f, a(-35, 0, 0), null, a(-45, 0, 30), a(-45, 0, -30), null, null),
-				p(0.4f, a(-20, 0, 0), null, a(-30, 0, 20), a(-30, 0, -20), null, null),
-				p(0.6f, a(-35, 0, 0), null, a(-45, 0, 30), a(-45, 0, -30), null, null),
-				p(0.8f, a(20, 0, 0), null, a(-70, -20, 0), a(-70, 20, 0), null, null),
-				p(1, a(0, 0, 0), null, a(-20, 0, 10), a(-20, 0, -10), null, null)));
-		ROOT.put("laugh", new float[][]{k(0, 0, 0, 0, 10, 0), k(0.2f, 0.04f, 0, 0, 16, 0), k(0.4f, 0, 0, 0, 8, 0),
-				k(0.6f, 0.04f, 0, 0, 16, 0), k(0.8f, 0, 0, 0, -25, 0), k(1, 0, 0, 0, 0, 0)});
-		ANIMS.put("hug", new Anim(2500, false,
-				p(0, z, null, a(-80, -45, 0), a(-80, 45, 0), null, null),
-				p(0.35f, a(10, 0, 0), null, a(-88, 35, 0), a(-88, -35, 0), null, null),
-				p(0.7f, a(10, 10, 0), null, a(-88, 38, 0), a(-88, -38, 0), null, null),
-				p(1, a(10, 0, 0), null, a(-88, 35, 0), a(-88, -35, 0), null, null)));
-		ROOT.put("hug", new float[][]{k(0, 0, 0, 0, 0, 0), k(0.35f, 0, 0, 0, -10, 0), k(0.55f, 0, 0, 0, -10, 6), k(0.75f, 0, 0, 0, -10, -6), k(1, 0, 0, 0, -10, 0)});
-		ANIMS.put("kneel", new Anim(3000, false,
-				p(0, a(20, 0, 0), null, a(-15, 0, 5), a(-15, 0, -5), a(-70, 0, 0), a(75, 0, 0)),
-				p(0.5f, a(28, 0, 0), null, a(-18, 0, 5), a(-18, 0, -5), a(-70, 0, 0), a(75, 0, 0)),
-				p(1, a(20, 0, 0), null, a(-15, 0, 5), a(-15, 0, -5), a(-70, 0, 0), a(75, 0, 0))));
-		ROOT.put("kneel", new float[][]{k(0, -0.38f, 0, 0, -8, 0), k(0.5f, -0.39f, 0, 0, -12, 0), k(1, -0.38f, 0, 0, -8, 0)});
-		ANIMS.put("victory", new Anim(2400, false,
-				p(0, a(-15, 0, 0), null, a(-170, 0, 10), a(-20, 0, -15), null, null),
-				p(0.25f, a(-25, 0, 0), null, a(-175, 0, 25), a(-30, 0, -20), a(-30, 0, 0), a(10, 0, 0)),
-				p(0.5f, a(-15, 0, 0), null, a(-165, 0, 10), a(-20, 0, -15), null, null),
-				p(0.75f, a(-25, 0, 0), null, a(-175, 0, 25), a(-30, 0, -20), a(10, 0, 0), a(-30, 0, 0)),
-				p(1, a(-15, 0, 0), null, a(-170, 0, 10), a(-20, 0, -15), null, null)));
-		ROOT.put("victory", new float[][]{k(0, 0, 0, 0, 0, 0), k(0.25f, 0.4f, 0, 0, 5, 0), k(0.5f, 0, 0, 0, 0, 0), k(0.75f, 0.4f, 0, 0, 5, 0), k(1, 0, 0, 0, 0, 0)});
+		float[] z = a(0, 0, 0), downR = rs(0.12f, -1, 0), downL = ls(0.12f, -1, 0), hipR = rs(0.55f, -0.8f, 0.1f), hipL = ls(0.55f, -0.8f, 0.1f);
 
-		// ---- movement for the older emotes, so they're not just arms
-		ROOT.put("bow", new float[][]{k(0, 0, 0, 0, -10, 0), k(0.35f, 0, 0, 0, -50, 0), k(0.7f, 0, 0, 0, -50, 0), k(1, 0, 0, 0, -5, 0)});
-		ROOT.put("dance", new float[][]{k(0, 0, 0, -15, 0, -4), k(0.25f, 0.08f, 0, 0, 0, 0), k(0.5f, 0, 0, 15, 0, 4), k(0.75f, 0.08f, 0, 0, 0, 0), k(1, 0, 0, -15, 0, -4)});
-		ROOT.put("disco", new float[][]{k(0, 0, 0, 20, 0, 6), k(0.5f, -0.06f, 0, -20, 0, -6), k(1, 0, 0, 20, 0, 6)});
-		ROOT.put("cheer", new float[][]{k(0, 0, 0, 0, 0, 0), k(0.25f, 0.35f, 0, 0, 6, 0), k(0.5f, 0, 0, 0, 0, 0), k(0.75f, 0.35f, 0, 0, 6, 0), k(1, 0, 0, 0, 0, 0)});
-		ROOT.put("headbang", new float[][]{k(0, 0, 0, 0, 4, 0), k(0.5f, -0.04f, 0, 0, -18, 0), k(1, 0, 0, 0, 4, 0)});
-		ROOT.put("flex", new float[][]{k(0, 0, 0, 0, 0, 0), k(0.3f, 0.06f, 0, 0, 8, 0), k(0.5f, 0.06f, 0, 20, 8, 0), k(0.7f, 0.06f, 0, -20, 8, 0), k(1, 0, 0, 0, 0, 0)});
-		ROOT.put("zombie", new float[][]{k(0, 0, 0, -8, -6, -5), k(0.5f, -0.03f, 0, 8, -6, 5), k(1, 0, 0, -8, -6, -5)});
-		ROOT.put("facepalm", new float[][]{k(0, 0, 0, 0, -8, 0), k(0.5f, -0.02f, 0, 0, -14, 3), k(1, 0, 0, 0, -10, 0)});
-		ROOT.put("shrug", new float[][]{k(0, 0, 0, 0, 0, 0), k(0.3f, 0.06f, 0, 0, 4, 4), k(0.7f, 0.06f, 0, 0, 4, 4), k(1, 0, 0, 0, 0, 0)});
-		ROOT.put("clap", new float[][]{k(0, 0, 0, 0, 0, 0), k(0.25f, 0.03f, 0, 0, -4, 0), k(0.5f, 0, 0, 0, 0, 0), k(0.75f, 0.03f, 0, 0, -4, 0), k(1, 0, 0, 0, 0, 0)});
-		ROOT.put("wave", new float[][]{k(0, 0, 0, 0, 0, 0), k(0.3f, 0, 0, 0, 0, -5), k(0.6f, 0, 0, 0, 0, 3), k(1, 0, 0, 0, 0, 0)});
-		ROOT.put("think", new float[][]{k(0, 0, 0, 0, 0, 0), k(0.5f, 0, 0, 10, 4, 4), k(1, 0, 0, 0, 0, 0)});
-		ROOT.put("point", new float[][]{k(0, 0, 0, 0, -6, 0), k(1, 0, 0, 0, -6, 0)});
-		ROOT.put("salute", new float[][]{k(0, 0, 0, 0, 3, 0), k(1, 0, 0, 0, 3, 0)});
-		ROOT.put("tpose", new float[][]{k(0, 0, 0, 0, 0, 0), k(0.2f, 0.25f, 0, 0, 0, 0), k(0.5f, 0.25f, 0, 360, 0, 0), k(0.8f, 0.25f, 0, 360, 0, 0), k(1, 0, 0, 360, 0, 0)});
+		// ---- talking with your hands
+		one("wave", 2400,
+				p(0, null, null, rs(0.5f, 0.6f, 0), downL, null, null),
+				p(0.14f, h(-4, 0, 6), null, rs(0.85f, 0.9f, 0.1f), downL, null, null),
+				p(0.28f, h(-4, 0, -4), null, rs(0.12f, 1, 0.1f), downL, null, null),
+				p(0.42f, h(-4, 0, 6), null, rs(0.85f, 0.9f, 0.1f), downL, null, null),
+				p(0.56f, h(-4, 0, -4), null, rs(0.12f, 1, 0.1f), downL, null, null),
+				p(0.70f, h(-4, 0, 6), null, rs(0.85f, 0.9f, 0.1f), downL, null, null),
+				p(0.84f, h(-4, 0, 0), null, rs(0.2f, 1, 0.1f), downL, null, null),
+				p(1, null, null, rs(0.6f, 0.2f, 0), downL, null, null));
+		root("wave", k(0, 0, 0, 0, 0, 0), k(0.14f, 0, 0, 0, 0, -4), k(0.28f, 0.02f, 0, 0, 0, 2), k(0.42f, 0, 0, 0, 0, -4), k(0.56f, 0.02f, 0, 0, 0, 2), k(0.7f, 0, 0, 0, 0, -4), k(1, 0, 0, 0, 0, 0));
+		float[] openR = rf(0.75f, 0.05f, 0.8f), openL = lf(0.75f, 0.05f, 0.8f), shutR = rf(-0.42f, 0.05f, 0.9f), shutL = lf(-0.42f, 0.05f, 0.9f);
+		one("clap", 2000,
+				p(0, null, null, openR, openL, null, null), p(0.1f, h(6, 0, 0), null, shutR, shutL, null, null), p(0.22f, h(0, 0, 3), null, openR, openL, null, null),
+				p(0.32f, h(6, 0, 0), null, shutR, shutL, null, null), p(0.44f, h(0, 0, -3), null, openR, openL, null, null), p(0.54f, h(6, 0, 0), null, shutR, shutL, null, null),
+				p(0.66f, h(0, 0, 3), null, openR, openL, null, null), p(0.76f, h(6, 0, 0), null, shutR, shutL, null, null), p(0.88f, null, null, openR, openL, null, null), p(1, null, null, rf(0.4f, -0.8f, 0.5f), lf(0.4f, -0.8f, 0.5f), null, null));
+		root("clap", k(0, 0, 0, 0, 0, 0), k(0.1f, 0.03f, 0, 0, -4, 0), k(0.22f, 0, 0, 0, 0, 0), k(0.32f, 0.03f, 0, 0, -4, 0), k(0.44f, 0, 0, 0, 0, 0), k(0.54f, 0.03f, 0, 0, -4, 0), k(0.66f, 0, 0, 0, 0, 0), k(0.76f, 0.03f, 0, 0, -4, 0), k(1, 0, 0, 0, 0, 0));
+		one("point", 2000,
+				p(0, null, null, rf(0.1f, -0.6f, -0.6f), hipL, null, null), p(0.18f, h(2, 0, 0), null, rf(0, 0.06f, 1), hipL, rl(18, 2), ll(-10, 2)),
+				p(0.3f, h(0, 0, 4), null, rf(0, 0, 1), hipL, rl(16, 2), ll(-10, 2)), p(0.85f, h(0, 0, 4), null, rf(0, 0.02f, 1), hipL, rl(16, 2), ll(-10, 2)), p(1, null, null, rf(0.1f, -0.8f, 0.4f), hipL, z, z));
+		root("point", k(0, 0, 0, 10, 4, 0), k(0.18f, -0.03f, 0, -12, -9, 0), k(0.85f, -0.03f, 0, -10, -7, 0), k(1, 0, 0, 0, 0, 0));
+		one("salute", 2200,
+				p(0, null, null, rs(0.9f, -0.2f, 0.3f), downL, null, null), p(0.16f, h(-6, 0, 0), null, rs(0.06f, 0.86f, 0.55f), ls(0.03f, -1, 0), rl(0, 0), ll(0, 0)),
+				p(0.8f, h(-6, 0, 0), null, rs(0.06f, 0.86f, 0.55f), ls(0.03f, -1, 0), rl(0, 0), ll(0, 0)), p(0.92f, h(2, 0, 0), null, rs(0.7f, 0.1f, 0.6f), downL, null, null), p(1, null, null, downR, downL, null, null));
+		root("salute", k(0, 0, 0, 0, 0, 0), k(0.1f, 0.04f, 0, 0, 0, 0), k(0.18f, 0, 0, 0, 3, 0), k(0.8f, 0, 0, 0, 3, 0), k(1, 0, 0, 0, 0, 0));
+		one("bow", 2400,
+				p(0, z, null, rs(0.5f, -0.8f, 0), ls(0.5f, -0.8f, 0), null, null), p(0.14f, h(-10, 0, 0), null, rs(1, 0.1f, 0.1f), ls(0.8f, -0.4f, 0), rl(-8, 0), ll(6, 0)),
+				p(0.4f, h(24, 0, 0), null, rf(-0.75f, -0.35f, 0.6f), ls(0.75f, -0.1f, -0.6f), rl(-14, 0), ll(10, 0)), p(0.68f, h(24, 0, 0), null, rf(-0.75f, -0.35f, 0.6f), ls(0.75f, -0.1f, -0.6f), rl(-14, 0), ll(10, 0)), p(1, z, null, downR, downL, z, z));
+		root("bow", k(0, 0, 0, 0, 0, 0), k(0.14f, 0.02f, 0, 0, 7, 0), k(0.4f, -0.05f, 0, 0, -52, 0), k(0.68f, -0.05f, 0, 0, -52, 0), k(1, 0, 0, 0, 0, 0));
+		float[] faceR = rf(-0.58f, 0.62f, 0.6f);
+		one("facepalm", 2600,
+				p(0, h(-8, 0, 0), null, rf(0.4f, -0.2f, 0.8f), downL, null, null), p(0.16f, h(26, 4, 0), null, faceR, downL, null, null), p(0.34f, h(30, -10, 0), null, faceR, downL, null, null),
+				p(0.5f, h(30, 10, 0), null, faceR, downL, null, null), p(0.66f, h(30, -10, 0), null, faceR, downL, null, null), p(0.85f, h(30, 0, 0), null, faceR, downL, null, null), p(1, h(10, 0, 0), null, rf(0.1f, -0.7f, 0.6f), downL, null, null));
+		root("facepalm", k(0, 0, 0, 0, 3, 0), k(0.16f, -0.02f, 0, 0, -12, 0), k(0.85f, -0.03f, 0, 0, -15, 2), k(1, 0, 0, 0, 0, 0));
+		float[] chinR = rf(-0.45f, 0.22f, 0.8f), foldL = lf(-0.75f, -0.35f, 0.6f);
+		one("think", 3400,
+				p(0, null, null, rf(0, -0.7f, 0.7f), lf(0, -0.8f, 0.6f), null, null), p(0.14f, h(-14, 14, 6), null, chinR, foldL, rl(4, 2), z), p(0.45f, h(-18, -16, -5), null, rf(-0.42f, 0.26f, 0.8f), foldL, rl(4, 2), z),
+				p(0.75f, h(-14, 12, 7), null, chinR, foldL, rl(4, 2), z), p(0.86f, h(-20, 0, 0), null, rs(0.25f, 1, 0.3f), foldL, z, z), p(1, h(-4, 0, 0), null, rs(0.5f, -0.4f, 0.3f), downL, z, z));
+		root("think", k(0, 0, 0, 0, 0, 0), k(0.14f, 0, 0, 8, 4, 3), k(0.45f, 0, 0, -8, 4, -3), k(0.8f, 0, 0, 6, 4, 2), k(0.86f, 0.08f, 0, 0, 0, 0), k(1, 0, 0, 0, 0, 0));
+		one("shrug", 1800,
+				p(0, null, null, downR, downL, null, null), p(0.22f, h(-6, 0, 16), null, rs(0.95f, -0.1f, 0.5f), ls(0.95f, -0.1f, 0.5f), null, null), p(0.34f, h(-4, 0, 14), null, rs(0.95f, -0.25f, 0.45f), ls(0.95f, -0.25f, 0.45f), null, null),
+				p(0.72f, h(-4, 0, 14), null, rs(0.95f, -0.25f, 0.45f), ls(0.95f, -0.25f, 0.45f), null, null), p(1, null, null, downR, downL, null, null));
+		root("shrug", k(0, 0, 0, 0, 0, 0), k(0.22f, 0.06f, 0, 0, 5, 3), k(0.34f, 0.03f, 0, 0, 4, 3), k(0.72f, 0.03f, 0, 0, 4, 3), k(1, 0, 0, 0, 0, 0));
+		one("yes", 1600, p(0, h(-12, 0, 0), null, null, null, null, null), p(0.2f, h(26, 0, 0), null, null, null, null, null), p(0.38f, h(-12, 0, 0), null, null, null, null, null), p(0.56f, h(26, 0, 0), null, null, null, null, null),
+				p(0.74f, h(-10, 0, 0), null, null, null, null, null), p(0.88f, h(18, 0, 0), null, null, null, null, null), p(1, z, null, null, null, null, null));
+		root("yes", k(0, 0, 0, 0, 0, 0), k(0.2f, -0.02f, 0, 0, -5, 0), k(0.38f, 0, 0, 0, 2, 0), k(0.56f, -0.02f, 0, 0, -5, 0), k(1, 0, 0, 0, 0, 0));
+		float[] wagR = rf(0.35f, 0.35f, 0.85f), wagR2 = rf(-0.15f, 0.35f, 0.9f);
+		one("no", 1700, p(0, h(0, -28, 0), null, rf(0.1f, -0.4f, 0.8f), null, null, null), p(0.2f, h(0, 28, 0), null, wagR, null, null, null), p(0.38f, h(0, -28, 0), null, wagR2, null, null, null), p(0.56f, h(0, 28, 0), null, wagR, null, null, null),
+				p(0.74f, h(0, -26, 0), null, wagR2, null, null, null), p(0.88f, h(0, 14, 0), null, wagR, null, null, null), p(1, z, null, rf(0.1f, -0.8f, 0.4f), null, null, null));
+		float[] mouthR = rf(-0.52f, 0.45f, 0.7f);
+		one("blowkiss", 2200,
+				p(0, null, null, rf(0, -0.7f, 0.6f), downL, null, null), p(0.2f, h(10, 0, 8), null, mouthR, downL, null, null), p(0.38f, h(12, 0, 8), null, mouthR, downL, null, null),
+				p(0.55f, h(-12, 0, -4), null, rf(0.2f, 0.25f, 1), ls(0.4f, -0.8f, -0.3f), rl(0, 0), ll(-22, 0)), p(0.8f, h(-10, 0, -4), null, rf(0.3f, 0.3f, 1), ls(0.4f, -0.8f, -0.3f), rl(0, 0), ll(-22, 0)), p(1, z, null, downR, downL, z, z));
+		root("blowkiss", k(0, 0, 0, 0, 0, 0), k(0.2f, 0, 0, 0, 3, 2), k(0.38f, 0, 0, 0, 5, 2), k(0.55f, 0, 0, 0, -14, -2), k(0.8f, 0, 0, 0, -10, -2), k(1, 0, 0, 0, 0, 0));
 
-		// bow: the hips do the bending now (the body part alone would split from the arms)
-		ANIMS.put("bow", new Anim(2200, false,
-				p(0, a(10, 0, 0), null, a(-5, 0, 10), a(-5, 0, -10), null, null),
-				p(0.35f, a(20, 0, 0), null, a(-10, 0, 5), a(-10, 0, -5), null, null),
-				p(0.7f, a(20, 0, 0), null, a(-10, 0, 5), a(-10, 0, -5), null, null),
-				p(1, a(5, 0, 0), null, a(-5, 0, 5), a(-5, 0, -5), null, null)));
-		// same for dance: the root turns, not the torso
-		ANIMS.put("dance", new Anim(1600, true,
-				p(0, a(0, 0, -8), null, a(-110, 0, 40), a(-30, 0, -10), a(-20, 0, 0), a(15, 0, 0)),
-				p(0.25f, a(-8, 0, 0), null, a(-140, 0, 20), a(-60, 0, -30), a(0, 0, 0), a(0, 0, 0)),
-				p(0.5f, a(0, 0, 8), null, a(-30, 0, 10), a(-110, 0, -40), a(15, 0, 0), a(-20, 0, 0)),
-				p(0.75f, a(-8, 0, 0), null, a(-60, 0, 30), a(-140, 0, -20), a(0, 0, 0), a(0, 0, 0)),
-				p(1, a(0, 0, -8), null, a(-110, 0, 40), a(-30, 0, -10), a(-20, 0, 0), a(15, 0, 0))));
-		ANIMS.put("disco", new Anim(1400, true,
-				p(0, a(-10, 20, 0), null, a(-170, 0, 25), a(20, 0, -8), a(0, 0, 5), a(0, 0, -5)),
-				p(0.5f, a(10, -20, 0), null, a(30, 0, 50), a(10, 0, -8), a(-25, 0, 5), a(10, 0, -5)),
-				p(1, a(-10, 20, 0), null, a(-170, 0, 25), a(20, 0, -8), a(0, 0, 5), a(0, 0, -5))));
+		// ---- happy
+		one("cheer", 2400,
+				p(0, h(10, 0, 0), null, rs(0.5f, -0.8f, -0.3f), ls(0.5f, -0.8f, -0.3f), rl(14, 2), ll(14, 2)), p(0.14f, h(-22, 0, 0), null, rs(0.42f, 1, 0.1f), ls(0.42f, 1, 0.1f), rl(-12, 8), ll(8, 8)),
+				p(0.3f, h(-10, 0, 5), null, rs(0.8f, 0.6f, 0.1f), ls(0.8f, 0.6f, 0.1f), rl(8, 3), ll(8, 3)), p(0.46f, h(-22, 0, 0), null, rs(0.42f, 1, 0.1f), ls(0.42f, 1, 0.1f), rl(8, 8), ll(-12, 8)),
+				p(0.62f, h(-10, 0, -5), null, rs(0.8f, 0.6f, 0.1f), ls(0.8f, 0.6f, 0.1f), rl(8, 3), ll(8, 3)), p(0.78f, h(-22, 0, 0), null, rs(0.42f, 1, 0.1f), ls(0.42f, 1, 0.1f), rl(-12, 8), ll(8, 8)), p(1, z, null, downR, downL, z, z));
+		root("cheer", k(0, -0.1f, 0, 0, -8, 0), k(0.14f, 0.45f, 0, 0, 7, 0), k(0.3f, -0.04f, 0, 0, -3, 0), k(0.46f, 0.45f, 0, 0, 7, 0), k(0.62f, -0.04f, 0, 0, -3, 0), k(0.78f, 0.45f, 0, 0, 7, 0), k(0.92f, -0.04f, 0, 0, -3, 0), k(1, 0, 0, 0, 0, 0));
+		one("victory", 2600,
+				p(0, h(12, 0, 0), null, rf(0.1f, -0.8f, -0.5f), hipL, rl(20, 2), ll(16, 2)), p(0.16f, h(-20, 0, 0), null, rs(0.2f, 1, 0.12f), hipL, rl(-10, 4), ll(30, 4)), p(0.34f, h(-6, 0, 6), null, rs(0.35f, 0.7f, 0.4f), hipL, rl(6, 6), ll(6, 6)),
+				p(0.46f, h(-18, 0, 0), null, rs(0.2f, 1, 0.12f), hipL, rl(6, 6), ll(6, 6)), p(0.58f, h(-6, 0, 6), null, rs(0.35f, 0.7f, 0.4f), hipL, rl(6, 6), ll(6, 6)), p(0.7f, h(-18, 0, 0), null, rs(0.2f, 1, 0.12f), hipL, rl(6, 6), ll(6, 6)),
+				p(0.9f, h(-14, 0, 0), null, rs(0.2f, 1, 0.12f), hipL, rl(6, 6), ll(6, 6)), p(1, z, null, downR, downL, z, z));
+		root("victory", k(0, -0.14f, 0, 0, -12, 0), k(0.16f, 0.62f, 0, 0, 10, 0), k(0.34f, -0.05f, 0, 0, -5, 0), k(0.46f, 0.03f, 0, 0, 5, 0), k(0.58f, -0.03f, 0, 0, -2, 0), k(0.7f, 0.03f, 0, 0, 6, 0), k(0.9f, 0, 0, 0, 5, 0), k(1, 0, 0, 0, 0, 0));
+		float[] tumR = rf(-0.62f, -0.55f, 0.6f), tumL = lf(-0.62f, -0.55f, 0.6f);
+		one("laugh", 2600,
+				p(0, h(-10, 0, 0), null, downR, downL, null, null), p(0.14f, h(-32, 0, 0), null, tumR, tumL, null, null), p(0.24f, h(-24, 0, 5), null, tumR, tumL, null, null), p(0.34f, h(-34, 0, 0), null, tumR, tumL, null, null), p(0.44f, h(-24, 0, -5), null, tumR, tumL, null, null),
+				p(0.56f, h(26, 0, 0), null, rf(0.15f, -0.95f, 0.35f), tumL, rl(6, 0), ll(6, 0)), p(0.66f, h(18, 0, 0), null, rf(0.15f, -0.8f, 0.6f), tumL, rl(6, 0), ll(6, 0)), p(0.74f, h(26, 0, 0), null, rf(0.15f, -0.95f, 0.35f), tumL, rl(6, 0), ll(6, 0)), p(0.82f, h(18, 0, 0), null, rf(0.15f, -0.8f, 0.6f), tumL, rl(6, 0), ll(6, 0)), p(1, z, null, downR, downL, z, z));
+		root("laugh", k(0, 0, 0, 0, 0, 0), k(0.14f, 0.02f, 0, 0, 16, 0), k(0.24f, 0, 0, 0, 10, 0), k(0.34f, 0.02f, 0, 0, 17, 0), k(0.44f, 0, 0, 0, 10, 0), k(0.56f, -0.06f, 0, 0, -40, 0), k(0.66f, -0.04f, 0, 0, -34, 0), k(0.74f, -0.06f, 0, 0, -40, 0), k(0.82f, -0.04f, 0, 0, -34, 0), k(1, 0, 0, 0, 0, 0));
+		one("flex", 2800,
+				p(0, null, null, downR, downL, null, null), p(0.16f, h(-6, 0, 0), null, rs(0.55f, 0.85f, 0.05f), ls(0.55f, 0.85f, 0.05f), rl(0, 9), ll(0, 9)), p(0.28f, h(-2, 24, 0), null, rs(0.42f, 0.9f, 0.05f), ls(0.42f, 0.9f, 0.05f), rl(0, 9), ll(0, 9)),
+				p(0.42f, h(-2, -24, 0), null, rs(0.42f, 0.9f, 0.05f), ls(0.42f, 0.9f, 0.05f), rl(0, 9), ll(0, 9)), p(0.58f, h(8, 0, 0), null, rf(-0.55f, -0.55f, 0.65f), lf(-0.55f, -0.55f, 0.65f), rl(12, 4), ll(-14, 4)), p(0.84f, h(6, 0, 0), null, rf(-0.5f, -0.6f, 0.65f), lf(-0.5f, -0.6f, 0.65f), rl(12, 4), ll(-14, 4)), p(1, z, null, downR, downL, z, z));
+		root("flex", k(0, 0, 0, 0, 0, 0), k(0.16f, 0.04f, 0, 0, 6, 0), k(0.28f, 0, 0, 14, 5, 0), k(0.42f, 0, 0, -14, 5, 0), k(0.58f, -0.04f, 0, 28, -12, 0), k(0.84f, -0.04f, 0, 28, -10, 0), k(1, 0, 0, 0, 0, 0));
+		one("dab", 1500,
+				p(0, null, null, downR, downL, null, null), p(0.2f, h(-6, 0, 0), null, rf(0.3f, -0.2f, 0.7f), ls(0.6f, -0.4f, 0.4f), rl(6, 4), ll(6, 4)), p(0.36f, h(34, 28, 0), null, rf(-0.62f, 0.55f, 0.6f), ls(0.8f, 0.62f, 0.05f), rl(16, 6), ll(-4, 10)),
+				p(0.78f, h(36, 28, 0), null, rf(-0.62f, 0.55f, 0.6f), ls(0.8f, 0.62f, 0.05f), rl(16, 6), ll(-4, 10)), p(1, z, null, downR, downL, z, z));
+		root("dab", k(0, 0, 0, 0, 0, 0), k(0.2f, 0.05f, 0, 0, 5, 0), k(0.36f, -0.06f, 0, 10, -14, -9), k(0.78f, -0.06f, 0, 10, -14, -10), k(1, 0, 0, 0, 0, 0));
+
+		// ---- dances
+		loop("dance", 1600,
+				p(0, h(4, 14, -8), null, rf(0.5f, 0.1f, 0.8f), ls(0.7f, -0.6f, -0.2f), rl(16, 4), ll(-10, 4)), p(0.25f, h(-6, 0, 0), null, rs(0.7f, 0.5f, 0.4f), ls(0.7f, 0.2f, 0.3f), rl(2, 4), ll(2, 4)),
+				p(0.5f, h(4, -14, 8), null, rs(0.7f, -0.6f, -0.2f), lf(0.5f, 0.1f, 0.8f), rl(-10, 4), ll(16, 4)), p(0.75f, h(-6, 0, 0), null, rs(0.7f, 0.2f, 0.3f), ls(0.7f, 0.5f, 0.4f), rl(2, 4), ll(2, 4)),
+				p(1, h(4, 14, -8), null, rf(0.5f, 0.1f, 0.8f), ls(0.7f, -0.6f, -0.2f), rl(16, 4), ll(-10, 4)));
+		root("dance", k(0, -0.05f, 0, -18, -3, -7), k(0.25f, 0.07f, 0, 0, 3, 0), k(0.5f, -0.05f, 0, 18, -3, 7), k(0.75f, 0.07f, 0, 0, 3, 0), k(1, -0.05f, 0, -18, -3, -7));
+		loop("disco", 1300,
+				p(0, h(-14, -22, 0), null, rs(0.62f, 0.95f, 0.12f), hipL, rl(4, 12), ll(4, 3)), p(0.25f, h(0, 0, 0), null, rf(0.1f, 0.1f, 0.9f), hipL, rl(4, 6), ll(4, 6)), p(0.5f, h(12, 24, 0), null, rf(-0.7f, -0.65f, 0.4f), hipL, rl(4, 3), ll(4, 12)),
+				p(0.75f, h(0, 0, 0), null, rf(0.1f, 0.1f, 0.9f), hipL, rl(4, 6), ll(4, 6)), p(1, h(-14, -22, 0), null, rs(0.62f, 0.95f, 0.12f), hipL, rl(4, 12), ll(4, 3)));
+		root("disco", k(0, 0, 0, 18, 6, 9), k(0.25f, -0.05f, 0, 0, 0, 0), k(0.5f, 0, 0, -18, -6, -9), k(0.75f, -0.05f, 0, 0, 0, 0), k(1, 0, 0, 18, 6, 9));
+		loop("floss", 1100,
+				p(0, z, null, rs(0.75f, -0.75f, 0.25f), lf(-0.8f, -0.8f, 0.35f), rl(0, 6), ll(0, 6)), p(0.25f, z, null, rf(-0.85f, -0.8f, 0.45f), ls(0.75f, -0.75f, -0.25f), rl(0, 9), ll(0, 3)),
+				p(0.5f, z, null, rs(0.75f, -0.75f, -0.25f), lf(-0.85f, -0.8f, 0.45f), rl(0, 6), ll(0, 6)), p(0.75f, z, null, rf(-0.8f, -0.8f, 0.35f), ls(0.75f, -0.75f, 0.25f), rl(0, 3), ll(0, 9)), p(1, z, null, rs(0.75f, -0.75f, 0.25f), lf(-0.8f, -0.8f, 0.35f), rl(0, 6), ll(0, 6)));
+		root("floss", k(0, 0, 0, 7, 0, 7), k(0.25f, -0.03f, 0, -7, 0, -7), k(0.5f, 0, 0, 7, 0, 7), k(0.75f, -0.03f, 0, -7, 0, -7), k(1, 0, 0, 7, 0, 7));
+		loop("robot", 2800,
+				p(0, h(0, 0, 0), null, rf(0.1f, 0, 1), ls(0.1f, -1, 0), z, z), p(0.12f, h(0, 40, 0), null, rf(0.1f, 0, 1), ls(0.1f, -1, 0), z, z), p(0.25f, h(0, 40, 0), null, rs(1, 0, 0), lf(0.1f, 0, 1), z, z), p(0.37f, h(0, -40, 0), null, rs(1, 0, 0), lf(0.1f, 0, 1), z, z),
+				p(0.5f, h(20, -40, 0), null, rs(0.1f, -1, 0), ls(1, 0, 0), rl(14, 0), ll(-6, 0)), p(0.62f, h(20, 0, 0), null, rs(0.1f, -1, 0), ls(1, 0.8f, 0), rl(14, 0), ll(-6, 0)), p(0.75f, h(-10, 0, 18), null, rs(1, 0.8f, 0), ls(1, -0.8f, 0), z, z), p(0.87f, h(-10, 0, -18), null, rs(1, -0.8f, 0), ls(1, 0.8f, 0), z, z), p(1, h(0, 0, 0), null, rf(0.1f, 0, 1), ls(0.1f, -1, 0), z, z));
+		root("robot", k(0, 0, 0, 0, 0, 0), k(0.12f, 0, 0, 0, 0, 0), k(0.25f, 0, 0, 22, 0, 0), k(0.37f, 0, 0, 22, 0, 0), k(0.5f, -0.05f, 0, -22, -18, 0), k(0.62f, -0.05f, 0, -22, -18, 0), k(0.75f, 0, 0, 0, 0, 9), k(0.87f, 0, 0, 0, 0, -9), k(1, 0, 0, 0, 0, 0));
+		loop("chicken", 1500,
+				p(0, h(0, 0, 0), null, rs(0.75f, -0.35f, 0.15f), ls(0.75f, -0.35f, 0.15f), rl(10, 6), ll(10, 6)), p(0.12f, h(16, 0, 0), null, rs(0.95f, 0.1f, 0.15f), ls(0.95f, 0.1f, 0.15f), rl(10, 6), ll(10, 6)), p(0.25f, h(-4, 0, 0), null, rs(0.75f, -0.45f, 0.15f), ls(0.75f, -0.45f, 0.15f), rl(10, 6), ll(10, 6)),
+				p(0.37f, h(16, 0, 0), null, rs(0.95f, 0.1f, 0.15f), ls(0.95f, 0.1f, 0.15f), rl(10, 6), ll(10, 6)), p(0.5f, h(-4, 24, 0), null, rs(0.75f, -0.45f, 0.15f), ls(0.75f, -0.45f, 0.15f), rl(38, 6), ll(4, 6)), p(0.75f, h(-4, -24, 0), null, rs(0.95f, 0.05f, 0.15f), ls(0.95f, 0.05f, 0.15f), rl(4, 6), ll(38, 6)), p(1, h(0, 0, 0), null, rs(0.75f, -0.35f, 0.15f), ls(0.75f, -0.35f, 0.15f), rl(10, 6), ll(10, 6)));
+		root("chicken", k(0, -0.05f, 0, 0, -14, 0), k(0.12f, -0.1f, 0, 0, -20, 0), k(0.25f, -0.05f, 0, 0, -14, 0), k(0.37f, -0.1f, 0, 0, -20, 0), k(0.5f, 0.05f, 0, 10, -10, 6), k(0.75f, 0.05f, 0, -10, -10, -6), k(1, -0.05f, 0, 0, -14, 0));
+		loop("headbang", 760,
+				p(0, h(-24, 0, 0), null, rf(0.3f, -0.55f, 0.75f), lf(0.3f, -0.55f, 0.75f), rl(8, 5), ll(-12, 5)), p(0.45f, h(44, 0, 0), null, rf(0.3f, -0.8f, 0.6f), lf(0.3f, -0.8f, 0.6f), rl(12, 5), ll(-8, 5)), p(1, h(-24, 0, 0), null, rf(0.3f, -0.55f, 0.75f), lf(0.3f, -0.55f, 0.75f), rl(8, 5), ll(-12, 5)));
+		root("headbang", k(0, 0, 0, 0, 5, 0), k(0.45f, -0.06f, 0, 0, -26, 0), k(1, 0, 0, 0, 5, 0));
+		float[] neckL = ls(0.92f, 0.16f, 0.42f), strumUp = rf(-0.45f, -0.55f, 0.7f), strumDn = rf(-0.3f, -0.85f, 0.45f);
+		loop("airguitar", 1200,
+				p(0, h(18, 18, 0), null, strumUp, neckL, rl(10, 8), ll(-6, 10)), p(0.17f, h(22, 14, 0), null, strumDn, neckL, rl(10, 8), ll(-6, 10)), p(0.33f, h(14, 18, 5), null, strumUp, ls(0.96f, 0.05f, 0.4f), rl(10, 8), ll(-6, 10)), p(0.5f, h(-20, 10, 0), null, strumDn, ls(0.88f, 0.42f, 0.4f), rl(20, 6), ll(-14, 8)),
+				p(0.67f, h(-24, 6, -4), null, strumUp, ls(0.88f, 0.42f, 0.4f), rl(20, 6), ll(-14, 8)), p(0.83f, h(12, 14, 0), null, strumDn, neckL, rl(10, 8), ll(-6, 10)), p(1, h(18, 18, 0), null, strumUp, neckL, rl(10, 8), ll(-6, 10)));
+		root("airguitar", k(0, 0, 0, 14, -9, 0), k(0.17f, -0.04f, 0, 14, -13, 0), k(0.33f, 0, 0, 14, -6, 3), k(0.5f, 0.02f, 0, 14, 15, 0), k(0.67f, 0, 0, 14, 17, -3), k(0.83f, -0.04f, 0, 14, -9, 0), k(1, 0, 0, 14, -9, 0));
+		float[] hitR = rf(0.12f, -0.4f, 0.9f), hitL = lf(0.12f, -0.4f, 0.9f), upR = rf(0.35f, 0.5f, 0.75f), upL = lf(0.35f, 0.5f, 0.75f);
+		loop("drums", 1000,
+				p(0, h(8, 8, 0), null, hitR, upL, rl(84, 12), ll(84, 12)), p(0.25f, h(2, -8, 0), null, upR, hitL, rl(84, 12), ll(84, 12)), p(0.5f, h(8, 8, 0), null, hitR, upL, rl(84, 12), ll(84, 12)), p(0.62f, h(-14, 26, 0), null, rs(0.9f, 0.55f, 0.35f), hitL, rl(84, 12), ll(84, 12)), p(0.76f, h(10, 26, 0), null, rs(0.95f, -0.05f, 0.45f), upL, rl(84, 12), ll(84, 12)), p(1, h(8, 8, 0), null, hitR, upL, rl(84, 12), ll(84, 12)));
+		root("drums", k(0, -0.46f, 0, 0, -4, 2), k(0.25f, -0.45f, 0, 0, -2, -2), k(0.5f, -0.46f, 0, 0, -4, 2), k(0.62f, -0.44f, 0, 0, 4, -3), k(0.76f, -0.46f, 0, 0, -4, -4), k(1, -0.46f, 0, 0, -4, 2));
+		loop("spin", 900,
+				p(0, h(-10, 0, 0), null, rs(0.95f, 0.35f, 0), ls(0.95f, 0.35f, 0), rl(0, 0), ll(-4, 0)), p(0.5f, h(-14, 0, 0), null, rs(0.95f, 0.5f, 0), ls(0.95f, 0.5f, 0), rl(24, 0), ll(-4, 0)), p(1, h(-10, 0, 0), null, rs(0.95f, 0.35f, 0), ls(0.95f, 0.35f, 0), rl(0, 0), ll(-4, 0)));
+		root("spin", k(0, 0, 0, 0, 0, 0), k(1, 0.02f, 0, 360, 0, 0));
+
+		// ---- moves
+		one("backflip", 1200,
+				p(0, z, null, downR, downL, z, z), p(0.16f, h(14, 0, 0), null, rf(0.1f, -0.7f, -0.7f), lf(0.1f, -0.7f, -0.7f), rl(34, 2), ll(34, 2)), p(0.3f, h(-26, 0, 0), null, rf(0.1f, 1, 0.3f), lf(0.1f, 1, 0.3f), rl(-10, 2), ll(-10, 2)),
+				p(0.55f, h(18, 0, 0), null, rf(0, -0.4f, 0.9f), lf(0, -0.4f, 0.9f), rl(108, 4), ll(108, 4)), p(0.82f, h(0, 0, 0), null, rs(0.8f, 0, 0.5f), ls(0.8f, 0, 0.5f), rl(26, 5), ll(26, 5)), p(0.92f, h(12, 0, 0), null, rs(0.7f, -0.5f, 0.5f), ls(0.7f, -0.5f, 0.5f), rl(30, 5), ll(30, 5)), p(1, z, null, downR, downL, z, z));
+		root("backflip", k(0, 0, 0, 0, 0, 0), k(0.16f, -0.18f, 0, 0, -22, 0), k(0.3f, 0.6f, 50, 0, 0, 0), k(0.55f, 1.3f, 200, 0, 0, 0), k(0.82f, 0.2f, 350, 0, 0, 0), k(0.92f, -0.16f, 360, 0, -16, 0), k(1, 0, 360, 0, 0, 0));
+		one("cartwheel", 1300,
+				p(0, z, null, rs(0.7f, 0.8f, 0), ls(0.7f, 0.8f, 0), z, z), p(0.14f, z, null, rs(0.25f, 1, 0), ls(0.25f, 1, 0), rl(0, 4), ll(0, 24)), p(0.5f, h(-12, 0, 0), null, rs(0.2f, 1, 0), ls(0.2f, 1, 0), rl(0, 38), ll(0, 38)),
+				p(0.84f, z, null, rs(0.4f, 1, 0), ls(0.4f, 1, 0), rl(0, 16), ll(0, 6)), p(1, z, null, downR, downL, z, z));
+		root("cartwheel", k(0, 0, 0, 0, 0, 0), k(0.14f, 0, 0, 0, 0, 14), k(0.5f, 0.25f, 0, 0, 0, 180), k(0.84f, 0, 0, 0, 0, 346), k(1, 0, 0, 0, 0, 360));
+		loop("jumpingjacks", 760,
+				p(0, z, null, rs(0.12f, -1, 0), ls(0.12f, -1, 0), rl(0, 1), ll(0, 1)), p(0.5f, h(-8, 0, 0), null, rs(0.28f, 1, 0), ls(0.28f, 1, 0), rl(0, 22), ll(0, 22)), p(1, z, null, rs(0.12f, -1, 0), ls(0.12f, -1, 0), rl(0, 1), ll(0, 1)));
+		root("jumpingjacks", k(0, 0, 0, 0, 0, 0), k(0.25f, 0.28f, 0, 0, 0, 0), k(0.5f, -0.05f, 0, 0, 0, 0), k(0.75f, 0.28f, 0, 0, 0, 0), k(1, 0, 0, 0, 0, 0));
+		loop("pushups", 1300,
+				p(0, h(-50, 0, 0), null, rf(0.25f, 0, 1), lf(0.25f, 0, 1), rl(0, 0), ll(0, 0)), p(0.5f, h(-40, 0, 0), null, rs(0.9f, -0.2f, 0.42f), ls(0.9f, -0.2f, 0.42f), rl(0, 0), ll(0, 0)), p(1, h(-50, 0, 0), null, rf(0.25f, 0, 1), lf(0.25f, 0, 1), rl(0, 0), ll(0, 0)));
+		root("pushups", k(0, -0.36f, -72, 0, 0, 0), k(0.5f, -0.66f, -86, 0, 0, 0), k(1, -0.36f, -72, 0, 0, 0));
+		one("stretch", 3000,
+				p(0, z, null, downR, downL, null, null), p(0.18f, h(-22, 0, 0), null, rs(0.12f, 1, 0), ls(0.12f, 1, 0), null, null), p(0.36f, h(-10, 0, 16), null, rs(0.2f, 1, 0), hipL, rl(0, 8), ll(0, 8)), p(0.5f, h(-10, 0, 16), null, rs(0.2f, 1, 0), hipL, rl(0, 8), ll(0, 8)),
+				p(0.66f, h(-10, 0, -16), null, hipR, ls(0.2f, 1, 0), rl(0, 8), ll(0, 8)), p(0.8f, h(-10, 0, -16), null, hipR, ls(0.2f, 1, 0), rl(0, 8), ll(0, 8)), p(1, z, null, downR, downL, z, z));
+		root("stretch", k(0, 0, 0, 0, 0, 0), k(0.18f, 0.05f, 0, 0, 12, 0), k(0.36f, 0, 0, 0, 0, 22), k(0.5f, 0, 0, 0, 0, 25), k(0.66f, 0, 0, 0, 0, -22), k(0.8f, 0, 0, 0, 0, -25), k(1, 0, 0, 0, 0, 0));
+		loop("swim", 1700,
+				p(0, h(-55, 0, 0), null, rs(0.15f, 1, 0.1f), ls(0.15f, 1, 0.1f), rl(10, 2), ll(-10, 2)), p(0.25f, h(-60, 14, 0), null, rs(0.95f, 0.3f, 0.3f), ls(0.15f, 1, 0.1f), rl(-10, 2), ll(10, 2)), p(0.5f, h(-55, 0, 0), null, rs(0.3f, -0.95f, 0.1f), ls(0.5f, 0.9f, 0.1f), rl(10, 2), ll(-10, 2)),
+				p(0.75f, h(-60, -14, 0), null, rs(0.5f, 0.9f, -0.1f), ls(0.95f, -0.3f, 0.3f), rl(-10, 2), ll(10, 2)), p(1, h(-55, 0, 0), null, rs(0.15f, 1, 0.1f), ls(0.15f, 1, 0.1f), rl(10, 2), ll(-10, 2)));
+		root("swim", k(0, 0.12f, -82, 0, 0, 0), k(0.25f, 0.18f, -80, 5, 0, 0), k(0.5f, 0.12f, -82, 0, 0, 0), k(0.75f, 0.18f, -80, -5, 0, 0), k(1, 0.12f, -82, 0, 0, 0));
+		one("tpose", 3000, p(0, z, null, rs(1, 0, 0), ls(1, 0, 0), z, z), p(1, z, null, rs(1, 0, 0), ls(1, 0, 0), z, z));
+		root("tpose", k(0, 0, 0, 0, 0, 0), k(0.2f, 0.25f, 0, 0, 0, 0), k(0.5f, 0.32f, 0, 360, 0, 0), k(0.8f, 0.25f, 0, 360, 0, 0), k(1, 0, 0, 360, 0, 0));
+
+		// ---- moods
+		one("cry", 3200,
+				p(0, h(14, 0, 0), null, rf(0, -0.5f, 0.8f), lf(0, -0.5f, 0.8f), null, null), p(0.14f, h(30, 0, 4), null, rf(-0.42f, 0.62f, 0.62f), lf(-0.42f, 0.62f, 0.62f), null, null), p(0.3f, h(36, 0, -4), null, rf(-0.36f, 0.58f, 0.66f), lf(-0.46f, 0.64f, 0.6f), null, null),
+				p(0.46f, h(30, 0, 4), null, rf(-0.46f, 0.64f, 0.6f), lf(-0.36f, 0.58f, 0.66f), null, null), p(0.62f, h(36, 0, -4), null, rf(-0.36f, 0.58f, 0.66f), lf(-0.46f, 0.64f, 0.6f), null, null), p(0.78f, h(30, 0, 4), null, rf(-0.46f, 0.64f, 0.6f), lf(-0.36f, 0.58f, 0.66f), null, null), p(1, h(10, 0, 0), null, rf(0, -0.7f, 0.5f), lf(0, -0.7f, 0.5f), null, null));
+		root("cry", k(0, 0, 0, 0, -6, 0), k(0.14f, -0.02f, 0, 0, -16, 2), k(0.3f, -0.05f, 0, 0, -20, -2), k(0.46f, -0.02f, 0, 0, -16, 2), k(0.62f, -0.05f, 0, 0, -20, -2), k(0.78f, -0.02f, 0, 0, -16, 2), k(1, 0, 0, 0, 0, 0));
+		one("rage", 2400,
+				p(0, h(6, 0, 0), null, rf(0.35f, -0.7f, 0.55f), lf(0.35f, -0.7f, 0.55f), null, null), p(0.14f, h(-14, 0, 6), null, rs(0.5f, 0.85f, 0.2f), ls(0.5f, 0.85f, 0.2f), rl(60, 4), ll(0, 4)), p(0.26f, h(16, 0, 0), null, rf(0.35f, -0.65f, 0.65f), lf(0.35f, -0.65f, 0.65f), rl(0, 4), ll(0, 4)),
+				p(0.4f, h(-14, 0, -6), null, rs(0.5f, 0.85f, 0.2f), ls(0.5f, 0.85f, 0.2f), rl(0, 4), ll(60, 4)), p(0.52f, h(16, 0, 0), null, rf(0.35f, -0.65f, 0.65f), lf(0.35f, -0.65f, 0.65f), rl(0, 4), ll(0, 4)), p(0.68f, h(-32, 0, 0), null, rs(0.75f, -0.35f, 0.5f), ls(0.75f, -0.35f, 0.5f), rl(6, 10), ll(6, 10)),
+				p(0.88f, h(-30, 0, 0), null, rs(0.75f, -0.35f, 0.5f), ls(0.75f, -0.35f, 0.5f), rl(6, 10), ll(6, 10)), p(1, z, null, downR, downL, z, z));
+		root("rage", k(0, 0, 0, 0, -8, 0), k(0.14f, 0.08f, 0, 0, 7, -4), k(0.26f, -0.06f, 0, 0, -16, 0), k(0.4f, 0.08f, 0, 0, 7, 4), k(0.52f, -0.06f, 0, 0, -16, 0), k(0.68f, -0.03f, 0, 0, 15, 0), k(0.88f, -0.03f, 0, 0, 14, 0), k(1, 0, 0, 0, 0, 0));
+		loop("popcorn", 1800,
+				p(0, h(-6, 8, 0), null, rf(-0.3f, -0.6f, 0.75f), lf(-0.45f, -0.35f, 0.8f), z, z), p(0.3f, h(6, 8, 0), null, rf(-0.5f, 0.45f, 0.72f), lf(-0.45f, -0.35f, 0.8f), z, z), p(0.4f, h(0, 8, 0), null, rf(-0.5f, 0.42f, 0.72f), lf(-0.45f, -0.35f, 0.8f), z, z), p(0.5f, h(6, 8, 0), null, rf(-0.45f, 0.1f, 0.85f), lf(-0.45f, -0.35f, 0.8f), z, z),
+				p(0.7f, h(-6, -6, 0), null, rf(-0.3f, -0.6f, 0.75f), lf(-0.45f, -0.35f, 0.8f), z, z), p(1, h(-6, 8, 0), null, rf(-0.3f, -0.6f, 0.75f), lf(-0.45f, -0.35f, 0.8f), z, z));
+		root("popcorn", k(0, 0, 0, 0, 5, 0), k(0.5f, 0, 0, 0, 7, 2), k(1, 0, 0, 0, 5, 0));
+		loop("worship", 2600,
+				p(0, h(-24, 0, 0), null, rs(0.25f, 1, 0.2f), ls(0.25f, 1, 0.2f), rl(-88, 3), ll(-88, 3)), p(0.4f, h(10, 0, 0), null, rs(0.2f, 1, 0.35f), ls(0.2f, 1, 0.35f), rl(-88, 3), ll(-88, 3)), p(0.6f, h(10, 0, 0), null, rs(0.2f, 1, 0.35f), ls(0.2f, 1, 0.35f), rl(-88, 3), ll(-88, 3)), p(1, h(-24, 0, 0), null, rs(0.25f, 1, 0.2f), ls(0.25f, 1, 0.2f), rl(-88, 3), ll(-88, 3)));
+		root("worship", k(0, -0.62f, 0, 0, 8, 0), k(0.4f, -0.62f, 0, 0, -74, 0), k(0.6f, -0.62f, 0, 0, -74, 0), k(1, -0.62f, 0, 0, 8, 0));
+		loop("zombie", 1800,
+				p(0, h(6, 0, -12), null, rf(0.08f, 0.08f, 1), lf(0.08f, -0.14f, 1), rl(20, 0), ll(-14, 0)), p(0.5f, h(6, 0, 12), null, rf(0.08f, -0.14f, 1), lf(0.08f, 0.08f, 1), rl(-14, 0), ll(20, 0)), p(1, h(6, 0, -12), null, rf(0.08f, 0.08f, 1), lf(0.08f, -0.14f, 1), rl(20, 0), ll(-14, 0)));
+		root("zombie", k(0, 0, 0, -9, -6, -7), k(0.25f, -0.04f, 0, 0, -9, 0), k(0.5f, 0, 0, 9, -6, 7), k(0.75f, -0.04f, 0, 0, -9, 0), k(1, 0, 0, -9, -6, -7));
+
+		// ---- resting
+		loop("sit", 4000,
+				p(0, z, null, rf(0.4f, -0.9f, -0.35f), lf(0.4f, -0.9f, -0.35f), rl(88, 9), ll(88, 9)), p(0.5f, h(4, 10, 0), null, rf(0.4f, -0.9f, -0.38f), lf(0.4f, -0.9f, -0.38f), rl(86, 9), ll(90, 9)), p(1, z, null, rf(0.4f, -0.9f, -0.35f), lf(0.4f, -0.9f, -0.35f), rl(88, 9), ll(88, 9)));
+		root("sit", k(0, -0.6f, 0, 0, 7, 0), k(0.5f, -0.6f, 0, 0, 10, 0), k(1, -0.6f, 0, 0, 7, 0));
+		loop("meditate", 4200,
+				p(0, h(4, 0, 0), null, rf(0.3f, -0.65f, 0.7f), lf(0.3f, -0.65f, 0.7f), a(-84, -36, 0), a(-76, 36, 0)), p(0.5f, h(-2, 0, 0), null, rf(0.34f, -0.6f, 0.72f), lf(0.34f, -0.6f, 0.72f), a(-84, -36, 0), a(-76, 36, 0)), p(1, h(4, 0, 0), null, rf(0.3f, -0.65f, 0.7f), lf(0.3f, -0.65f, 0.7f), a(-84, -36, 0), a(-76, 36, 0)));
+		root("meditate", k(0, -0.18f, 0, 0, 0, 0), k(0.5f, 0.02f, 0, 0, 0, 0), k(1, -0.18f, 0, 0, 0, 0));
+		loop("lay", 4000,
+				p(0, h(-6, 0, 0), null, rs(0.55f, 0.85f, -0.05f), ls(0.55f, 0.85f, -0.05f), rl(0, 8), ll(0, 8)), p(0.5f, h(-6, 16, 0), null, rs(0.5f, 0.88f, -0.05f), ls(0.55f, 0.85f, -0.05f), rl(26, 6), ll(0, 8)), p(1, h(-6, 0, 0), null, rs(0.55f, 0.85f, -0.05f), ls(0.55f, 0.85f, -0.05f), rl(0, 8), ll(0, 8)));
+		root("lay", k(0, -0.76f, 90, 0, 0, 0), k(1, -0.76f, 90, 0, 0, 0));
+		loop("sleep", 3800,
+				p(0, h(0, 0, 14), null, rf(-0.6f, -0.6f, 0.42f), ls(0.5f, -0.8f, 0), rl(0, 6), ll(0, 6)), p(0.5f, h(-5, 0, 16), null, rf(-0.6f, -0.55f, 0.48f), ls(0.52f, -0.8f, 0), rl(0, 6), ll(0, 6)), p(1, h(0, 0, 14), null, rf(-0.6f, -0.6f, 0.42f), ls(0.5f, -0.8f, 0), rl(0, 6), ll(0, 6)));
+		root("sleep", k(0, -0.76f, 90, 0, 0, 0), k(0.5f, -0.74f, 90, 0, 0, 0), k(1, -0.76f, 90, 0, 0, 0));
+		one("kneel", 3200,
+				p(0, z, null, downR, downL, z, z), p(0.16f, h(22, 0, 0), null, rf(-0.65f, -0.35f, 0.6f), ls(0.4f, -0.9f, -0.1f), rl(82, 2), ll(-46, 2)), p(0.5f, h(28, 0, 0), null, rf(-0.65f, -0.35f, 0.6f), ls(0.4f, -0.9f, -0.1f), rl(82, 2), ll(-46, 2)), p(0.85f, h(22, 0, 0), null, rf(-0.65f, -0.35f, 0.6f), ls(0.4f, -0.9f, -0.1f), rl(82, 2), ll(-46, 2)), p(1, z, null, downR, downL, z, z));
+		root("kneel", k(0, 0, 0, 0, 0, 0), k(0.16f, -0.36f, 0, 0, -8, 0), k(0.5f, -0.37f, 0, 0, -12, 0), k(0.85f, -0.36f, 0, 0, -8, 0), k(1, 0, 0, 0, 0, 0));
+		float[] hugR = rf(-0.45f, 0.02f, 0.85f), hugL = lf(-0.45f, -0.12f, 0.85f), wideR = rf(0.85f, 0.1f, 0.6f), wideL = lf(0.85f, 0.1f, 0.6f);
+		one("hug", 2600,
+				p(0, z, null, wideR, wideL, null, null), p(0.16f, h(-6, 0, 0), null, wideR, wideL, null, null), p(0.34f, h(8, 0, 14), null, hugR, hugL, null, null), p(0.55f, h(8, 0, 16), null, hugR, hugL, null, null), p(0.78f, h(8, 0, 14), null, hugR, hugL, null, null), p(1, z, null, rf(0.5f, -0.7f, 0.4f), lf(0.5f, -0.7f, 0.4f), null, null));
+		root("hug", k(0, 0, 0, 0, 4, 0), k(0.16f, 0.02f, 0, 0, 6, 0), k(0.34f, 0, 0, 0, -9, 0), k(0.5f, 0, 0, 0, -9, 5), k(0.66f, 0, 0, 0, -9, -5), k(0.78f, 0, 0, 0, -9, 3), k(1, 0, 0, 0, 0, 0));
+
+		// ---- for two (both do the same, facing each other)
+		one("duo_highfive", 1600,
+				p(0, null, null, rf(0.2f, -0.7f, -0.5f), downL, null, null), p(0.28f, h(-10, 0, 0), null, rf(0.15f, 1, -0.15f), downL, rl(-10, 0), ll(8, 0)), p(0.44f, h(-4, 0, 0), null, rf(-0.02f, 0.62f, 0.8f), downL, rl(-6, 0), ll(14, 0)), p(0.58f, h(-6, 0, 0), null, rf(0.25f, 0.95f, 0.35f), downL, null, null), p(1, null, null, rf(0.1f, -0.8f, 0.4f), downL, z, z));
+		root("duo_highfive", k(0, 0, 0, 0, 0, 0), k(0.28f, 0.1f, 0, 12, 7, 0), k(0.44f, 0.16f, 0, -8, -9, 0), k(0.58f, 0.03f, 0, 0, 3, 0), k(1, 0, 0, 0, 0, 0));
+		one("duo_hug", 2600,
+				p(0, null, null, wideR, wideL, null, null), p(0.16f, h(-6, 0, 0), null, wideR, wideL, null, null), p(0.34f, h(8, 0, 14), null, hugR, hugL, null, null), p(0.55f, h(8, 0, 16), null, hugR, hugL, null, null), p(0.8f, h(8, 0, 14), null, hugR, hugL, null, null), p(1, null, null, rf(0.5f, -0.7f, 0.4f), lf(0.5f, -0.7f, 0.4f), null, null));
+		root("duo_hug", k(0, 0, 0, 0, 4, 0), k(0.34f, 0, 0, 0, -10, 0), k(0.5f, 0, 0, 0, -10, 5), k(0.66f, 0, 0, 0, -10, -5), k(0.8f, 0, 0, 0, -10, 0), k(1, 0, 0, 0, 0, 0));
+		float[] shR = rf(-0.12f, -0.1f, 1), shR2 = rf(-0.12f, -0.38f, 0.95f);
+		one("duo_handshake", 2000,
+				p(0, null, null, rf(0.1f, -0.7f, 0.5f), downL, null, null), p(0.2f, h(4, 0, 0), null, shR, downL, null, null), p(0.33f, h(8, 0, 0), null, shR2, downL, null, null), p(0.46f, h(2, 0, 0), null, shR, downL, null, null), p(0.59f, h(8, 0, 0), null, shR2, downL, null, null), p(0.72f, h(2, 0, 0), null, shR, downL, null, null), p(1, null, null, downR, downL, null, null));
+		root("duo_handshake", k(0, 0, 0, 0, 0, 0), k(0.2f, 0, 0, -6, -7, 0), k(0.72f, 0, 0, -6, -7, 0), k(1, 0, 0, 0, 0, 0));
+		one("duo_fistbump", 1500,
+				p(0, null, null, rf(0.1f, -0.6f, -0.4f), downL, null, null), p(0.3f, h(4, 0, 0), null, rf(0.3f, -0.45f, 0.1f), downL, null, null), p(0.46f, h(0, 0, 0), null, rf(-0.05f, 0, 1), downL, rl(12, 0), ll(-8, 0)), p(0.58f, h(0, 0, 0), null, rf(-0.05f, 0, 1), downL, rl(12, 0), ll(-8, 0)),
+				p(0.78f, h(-10, 0, 0), null, rs(0.7f, 0.7f, 0.35f), downL, null, null), p(1, null, null, downR, downL, z, z));
+		root("duo_fistbump", k(0, 0, 0, 0, 0, 0), k(0.3f, 0, 0, 16, 2, 0), k(0.46f, 0, 0, -12, -7, 0), k(0.58f, 0, 0, -12, -7, 0), k(0.78f, 0.05f, 0, 8, 7, 0), k(1, 0, 0, 0, 0, 0));
+		loop("duo_dance", 1600,
+				p(0, h(0, 0, -8), null, rs(0.65f, 0.8f, 0.2f), ls(0.65f, 0.4f, 0.2f), rl(18, 4), ll(-10, 4)), p(0.25f, h(-8, 0, 0), null, rs(0.75f, 0.5f, 0.3f), ls(0.75f, 0.5f, 0.3f), rl(2, 4), ll(2, 4)), p(0.5f, h(0, 0, 8), null, rs(0.65f, 0.4f, 0.2f), ls(0.65f, 0.8f, 0.2f), rl(-10, 4), ll(18, 4)),
+				p(0.75f, h(-8, 0, 0), null, rs(0.75f, 0.5f, 0.3f), ls(0.75f, 0.5f, 0.3f), rl(2, 4), ll(2, 4)), p(1, h(0, 0, -8), null, rs(0.65f, 0.8f, 0.2f), ls(0.65f, 0.4f, 0.2f), rl(18, 4), ll(-10, 4)));
+		root("duo_dance", k(0, 0, 0, 14, 0, 6), k(0.25f, 0.09f, 0, 0, 3, 0), k(0.5f, 0, 0, -14, 0, -6), k(0.75f, 0.09f, 0, 0, 3, 0), k(1, 0, 0, 14, 0, 6));
 		ANIMS.put("duo_bow", ANIMS.get("bow"));
-		ROOT.put("duo_bow", ROOT.get("bow"));
-		ROOT.put("duo_dance", ROOT.get("dance"));
-		ANIMS.put("headbang", new Anim(800, true,
-				p(0, a(-25, 0, 0), null, a(-40, 0, 10), a(-40, 0, -10), null, null),
-				p(0.5f, a(40, 0, 0), null, a(-60, 0, 10), a(-60, 0, -10), null, null),
-				p(1, a(-25, 0, 0), null, a(-40, 0, 10), a(-40, 0, -10), null, null)));
+		root("duo_bow", ROOT.get("bow"));
 	}
 
 	/** Weight of the emote right now: eases in, and one-shots ease out at the end. */
@@ -297,6 +304,7 @@ public final class Emotes {
 		float[] out = new float[5];
 		for (int c = 0; c < 5; c++) out[c] = (a0[c + 1] + (a1[c + 1] - a0[c + 1]) * u) * w;
 		// spins and flips finish their full turn instead of unwinding
+		if (id.equals("cartwheel")) out[4] = a0[5] + (a1[5] - a0[5]) * u;
 		if (id.equals("backflip") || id.equals("tpose")) { out[1] = a0[2] + (a1[2] - a0[2]) * u; out[2] = a0[3] + (a1[3] - a0[3]) * u; }
 		return out;
 	}

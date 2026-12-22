@@ -16,11 +16,19 @@ public final class Profile {
 	/** Custom cape picture: hash, frames, ms per frame. */
 	public String capeHash = "";
 	public int capeFrames = 1, capeMs = 100;
+	/** What the pet is called (shown to its owner and their team only). */
+	public String petName = "";
 	public long time;
 
 	public String get(Catalog.Slot s) { return worn.getOrDefault(s, ""); }
 
 	public boolean any() { return !worn.isEmpty(); }
+
+	/** At most 16 plain characters. */
+	public static String cleanName(String s) {
+		s = s == null ? "" : s.replaceAll("[^\\p{L}\\p{N} ._'!?&+-]", "").trim();
+		return s.length() > 16 ? s.substring(0, 16).trim() : s;
+	}
 
 	public JsonObject toJson() {
 		JsonObject o = new JsonObject();
@@ -41,6 +49,7 @@ public final class Profile {
 			o.addProperty("cf", capeFrames);
 			o.addProperty("cd", capeMs);
 		}
+		if (!petName.isEmpty()) o.addProperty("pn", petName);
 		o.addProperty("t", time);
 		return o;
 	}
@@ -68,6 +77,7 @@ public final class Profile {
 			p.capeFrames = Math.max(1, Math.min(32, Wire.num(o, "cf", 1)));
 			p.capeMs = Math.max(30, Math.min(1000, Wire.num(o, "cd", 100)));
 		}
+		p.petName = cleanName(Wire.str(o, "pn", ""));
 		p.time = Wire.lng(o, "t", 0);
 		return p;
 	}

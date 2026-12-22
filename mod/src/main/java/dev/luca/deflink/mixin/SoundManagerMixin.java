@@ -18,7 +18,11 @@ public abstract class SoundManagerMixin {
 			cancellable = true
 	)
 	private void deflink$replaceSound(SoundInstance sound, CallbackInfoReturnable<SoundSystem.PlayResult> cir) {
-		dev.luca.deflink.team.Events.onSound(sound);
-		if (CustomSounds.tryReplace(sound)) cir.setReturnValue(SoundSystem.PlayResult.STARTED);
+		try {
+			dev.luca.deflink.team.Events.onSound(sound);
+			if (CustomSounds.tryReplace(sound)) cir.setReturnValue(SoundSystem.PlayResult.STARTED);
+		} catch (Throwable ignored) {
+			// a sound must never stop the game
+		}
 	}
 }

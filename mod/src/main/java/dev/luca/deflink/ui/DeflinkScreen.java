@@ -2228,7 +2228,15 @@ public class DeflinkScreen extends Screen {
 				boolean drewPlayer = false;
 				if (client.player != null) {
 					try {
-						var st = dev.luca.deflink.mixin.InventoryScreenInvoker.deflink$renderState(client.player);
+						net.minecraft.client.render.entity.state.EntityRenderState st;
+			Cosmetics.dolling = true;
+			try { st = dev.luca.deflink.mixin.InventoryScreenInvoker.deflink$renderState(client.player); } finally { Cosmetics.dolling = false; }
+			// the figure has its own emote and try-on look, apart from the real you in the world
+			if (st instanceof net.minecraft.client.render.entity.state.PlayerEntityRenderState ps) {
+				ps.id = Cosmetics.DOLL;
+				ps.isInSneakingPose = false;
+				ps.pose = net.minecraft.entity.EntityPose.STANDING;
+			}
 						if (st instanceof net.minecraft.client.render.entity.state.LivingEntityRenderState l) {
 							l.bodyYaw = 200;
 							l.relativeHeadYaw = 0;
@@ -2283,9 +2291,7 @@ public class DeflinkScreen extends Screen {
 	/** Your own player, turning slowly (drag to turn), wearing your cosmetics. */
 	private void preview(DrawContext ctx) {
 		int[] b = previewBox();
-		ctx.fill(b[0], b[1], b[2], b[3], 0xFF000000);
-		ctx.fill(b[0] + 1, b[1] + 1, b[2] - 1, b[3] - 1, 0xFF15161A);
-		ctx.fill(b[0] + 1, b[3] - 30, b[2] - 1, b[3] - 1, 0xFF1E2A1A);
+		well(ctx, b[0], b[1], b[2], b[3]);
 		if (client.player == null) {
 			ctx.drawCenteredTextWithShadow(textRenderer, "Join a world", (b[0] + b[2]) / 2, (b[1] + b[3]) / 2 - 6, MUT);
 			ctx.drawCenteredTextWithShadow(textRenderer, "to see yourself", (b[0] + b[2]) / 2, (b[1] + b[3]) / 2 + 5, MUT);
@@ -2303,7 +2309,20 @@ public class DeflinkScreen extends Screen {
 			org.joml.Quaternionf rot = new org.joml.Quaternionf().rotateZ((float) Math.PI);
 			org.joml.Quaternionf cam = new org.joml.Quaternionf().rotateX((float) Math.toRadians(8));
 			rot.mul(cam);
-			ctx.addEntity(st, size, new org.joml.Vector3f(0, st.height / 2f + 0.0625f, 0), rot, cam, b[0] + 1, b[1] + 1, b[2] - 1, b[3] - 1);
+			String pet = Cosmetics.dollProfile().get(Catalog.Slot.PET);
+			int shift = pet.isEmpty() ? 0 : 26; // make room for the pet
+			ctx.addEntity(st, size, new org.joml.Vector3f(0, st.height / 2f + 0.0625f, 0), rot, cam, b[0] + 1, b[1] + 1, b[2] - 1 - shift, b[3] - 1);
+			float[] ps = new float[2];
+			var pst = pet.isEmpty() ? null : dev.luca.deflink.cosmetics.Pets.doll(pet, spin, ps);
+			if (pst != null) {
+				// the pet stands (or floats) at its owner's side
+				boolean fly = dev.luca.deflink.cosmetics.Pets.kindOf(pet).fly();
+				int feet = (b[1] + b[3]) / 2 + (int) (size * st.height / 2);
+				int cy = feet - (int) (size * (fly ? 1.7f : ps[1] / 2));
+				if (fly) cy += (int) (Math.sin(System.currentTimeMillis() / 420.0) * 3);
+				int hw = 30, cx = b[2] - 23;
+				ctx.addEntity(pst, size * ps[0] * 0.8f, new org.joml.Vector3f(0, ps[1] / 2 / ps[0], 0), rot, cam, cx - hw, cy - hw, cx + hw, cy + hw);
+			}
 		} catch (Throwable t) {
 			ctx.drawCenteredTextWithShadow(textRenderer, "Preview unavailable", (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, MUT);
 		}
@@ -2334,7 +2353,7 @@ public class DeflinkScreen extends Screen {
 		return switch (s) {
 			case WINGS -> Items.ELYTRA; case BACK -> Items.BUNDLE; case TAIL -> Items.STRING; case HEAD -> Items.GOLDEN_HELMET;
 			case HALO -> Items.GLOWSTONE_DUST; case FACE -> Items.CARVED_PUMPKIN; case CAPE -> Items.WHITE_BANNER;
-			case AURA -> Items.BLAZE_POWDER; case TRAIL -> Items.FIREWORK_ROCKET; case BODY -> Items.GLOW_INK_SAC; case KILL -> Items.NETHERITE_SWORD;
+			case AURA -> Items.BLAZE_POWDER; case TRAIL -> Items.FIREWORK_ROCKET; case BODY -> Items.GLOW_INK_SAC; case KILL -> Items.NETHERITE_SWORD; case PET -> Items.AXOLOTL_BUCKET;
 		};
 	}
 
@@ -2351,6 +2370,7 @@ public class DeflinkScreen extends Screen {
 			case TRAIL -> "Particles left behind where you walk.";
 			case BODY -> "Effects on your whole body: outline, afterimages, footprints.";
 			case KILL -> "Plays where something you killed died. Others with Deflink see it.";
+			case PET -> "A small friend that follows you around.";
 		};
 	}
 	private TextFieldWidget setName;
@@ -2380,14 +2400,15 @@ public class DeflinkScreen extends Screen {
 		iconSpots.clear();
 		Profile mine = Cosmetics.mine();
 		String worn = mine.get(wardSlot);
+		tryOn.clear();
 		List<Catalog.Entry> list = new ArrayList<>();
 		for (Catalog.Entry e : Catalog.ALL) if (e.slot() == wardSlot) list.add(e);
-		int cols = list.size() > 9 ? 3 : 2;
+		int cols = list.size() > 9 && w >= 300 ? 3 : 2;
 		int bw = (w - 2 * (cols - 1)) / cols;
 		// a scrolling grid: only the rows that fit are made, the mouse wheel moves it
 		CosmeticModel tm = worn.isEmpty() ? null : modelOf(wardSlot, worn);
 		boolean tintable = tm != null && tm.tints != null;
-		int extra = (wardSlot == Catalog.Slot.CAPE || wardSlot == Catalog.Slot.KILL) ? 24 : 0;
+		int extra = (wardSlot == Catalog.Slot.CAPE || wardSlot == Catalog.Slot.KILL || wardSlot == Catalog.Slot.PET) ? 24 : 0;
 		if (tintable) extra += 24;
 		int maxY = py + ph - 44 - extra;
 		int rowsFit = Math.max(1, (maxY - y) / 21);
@@ -2407,8 +2428,8 @@ public class DeflinkScreen extends Screen {
 			Runnable act = e.id().equals("custom")
 					? () -> { if (Config.get().capeHash.isEmpty()) chooseCape(); else { Cosmetics.wear(Catalog.Slot.CAPE, "custom"); reopen(); } }
 					: () -> { Cosmetics.wear(wardSlot, e.id()); reopen(); };
-			addDrawableChild(DButton.make(Text.literal(e.name() + (on ? "  ✔" : "")), b -> act.run())
-					.icon(new ItemStack(e.icon())).dimensions(bx, by, bw, 20).build());
+			tryOn.add(new Object[]{addDrawableChild(DButton.make(Text.literal(e.name() + (on ? "  ✔" : "")), b -> act.run())
+					.icon(new ItemStack(e.icon())).dimensions(bx, by, bw, 20).build()), e.id()});
 		}
 		y += Math.min(rows, rowsFit) * 21 + 4;
 		colorSpots.clear();
@@ -2439,6 +2460,12 @@ public class DeflinkScreen extends Screen {
 			Config kc = cfg();
 			toggle(x0, y, bw, "On mob kills", () -> kc.killFxMobs, v -> kc.killFxMobs = v);
 			toggle(x0 + bw + 2, y, bw, "Kill streaks", () -> kc.killStreaks, v -> kc.killStreaks = v);
+			itemsY = y + 24;
+		} else if (wardSlot == Catalog.Slot.PET) {
+			Config pc = cfg();
+			TextFieldWidget nf = field(x0, y + 1, bw, pc.petName, "Name your pet");
+			nf.setMaxLength(16);
+			nf.setChangedListener(v -> { pc.petName = v; petNameChanged = System.currentTimeMillis(); });
 			itemsY = y + 24;
 		} else itemsY = y;
 		Config c = cfg();
@@ -2473,7 +2500,13 @@ public class DeflinkScreen extends Screen {
 		toggle(x0 + bw + 2, by, bw, "Emote camera", () -> c.emoteCamera, v -> c.emoteCamera = v);
 	}
 
+	/** The item buttons on this page: what the mouse is over is tried on by the figure. */
+	private final List<Object[]> tryOn = new ArrayList<>();
+
 	private void renderWardrobe(DrawContext ctx, int mouseX, int mouseY) {
+		String over = "";
+		if (!wardSets) for (Object[] o : tryOn) if (((ButtonWidget) o[0]).isMouseOver(mouseX, mouseY)) over = (String) o[1];
+		if (over.isEmpty() || over.equals("custom")) Cosmetics.doll(null, "", ""); else Cosmetics.doll(wardSlot, over, "");
 		preview(ctx);
 		{
 			// category name + a short intro under the icon row
@@ -2481,7 +2514,7 @@ public class DeflinkScreen extends Screen {
 			String name = wardSets ? "Sets" : wardSlot.label;
 			String intro = wardSets ? "Save everything you're wearing as a set, wear it in one click." : slotIntro(wardSlot);
 			ctx.drawText(textRenderer, name, hx, hy, ACC, true);
-			ctx.drawText(textRenderer, textRenderer.trimToWidth(intro, hw - textRenderer.getWidth(name) - 8), hx + textRenderer.getWidth(name) + 6, hy, MUT, false);
+			ctx.drawText(textRenderer, fits(hw - textRenderer.getWidth(name) - 8, intro, intro.contains(". ") ? intro.substring(0, intro.indexOf(". ") + 1) : intro), hx + textRenderer.getWidth(name) + 6, hy, MUT, false);
 			ctx.fill(hx, hy + 11, hx + hw, hy + 12, 0x22FFFFFF);
 		}
 		if (wardSets) {
@@ -2507,7 +2540,12 @@ public class DeflinkScreen extends Screen {
 			ctx.drawText(textRenderer, "or drop a PNG / GIF on this window", x0 + (w - 2) / 2 + 6, itemsY - 18, MUT, false);
 			if (!wardStatus.isEmpty()) ctx.drawText(textRenderer, textRenderer.trimToWidth(wardStatus, w), x0, itemsY, wardStatus.startsWith("Done") ? 0xFF7CE07C : 0xFFFF8080, false);
 		}
+		if (wardSlot == Catalog.Slot.PET) {
+			ctx.drawText(textRenderer, fits(w / 2 - 8, "your team sees the name too", "your team sees it"), x0 + (w - 2) / 2 + 6, itemsY - 18, MUT, false);
+			if (petNameChanged > 0 && System.currentTimeMillis() - petNameChanged > 800) { petNameChanged = 0; Cosmetics.changed(); }
+		}
 		String hint = switch (wardSlot) {
+			case PET -> "Crouch and look at a pet to stroke it. It dances when you dance.";
 			case WINGS -> "Wings flap and spread when you fly or fall.";
 			case AURA -> "Particles around you (others see them too).";
 			case TRAIL -> "Particles behind you when you move.";
@@ -2515,7 +2553,7 @@ public class DeflinkScreen extends Screen {
 			case KILL -> cfg().killFxMobs ? "Plays where players and mobs you kill die (others see it)." : "Plays where players you kill die (others see it).";
 			default -> "Every Deflink player sees what you wear.";
 		};
-		ctx.drawText(textRenderer, textRenderer.trimToWidth(hint, w), x0, py + ph - 40, DIM, false);
+		ctx.drawText(textRenderer, fits(w, hint, hint.contains(". ") ? hint.substring(0, hint.indexOf(". ") + 1) : hint), x0, py + ph - 40, DIM, false);
 	}
 
 	/** Pick a picture file for the cape (the system file picker). */
@@ -2544,54 +2582,98 @@ public class DeflinkScreen extends Screen {
 		if (tab == Tab.WARDROBE) useCapeFile(paths.get(0));
 	}
 
-	private static int wheelSlot = -1;
+	/** When the pet's name was last typed in (sent once you stop typing). */
+	private static long petNameChanged;
+
+	private static void leaveDoll() {
+		if (petNameChanged > 0) { petNameChanged = 0; Cosmetics.changed(); }
+		Cosmetics.doll(null, "", "");
+	}
+
+	private static int wheelSlot = -1, wheelPage = 0, emoteScroll = 0;
+	private static String emoteGroup = "All";
+	private static final String[] GROUPS = {"All", "Feelings", "Dances", "Moves", "Chill", "For two"};
+	private int[] emoteRows;
+	private int emoteWheelY;
+	private final List<Object[]> emoteButtons = new ArrayList<>();
+
+	/** The longest of these that fits (longest first), so nothing is cut off in the middle of a word. */
+	private String fits(int width, String... texts) {
+		for (String t : texts) if (textRenderer.getWidth(t) <= width) return t;
+		String t = texts[texts.length - 1];
+		while (textRenderer.getWidth(t) > width && t.lastIndexOf(' ') > 0) t = t.substring(0, t.lastIndexOf(' '));
+		return t;
+	}
 
 	private void initEmotes(int top) {
-		int cols = pw < 500 ? 5 : 4, rh = pw < 500 ? 17 : 19, x0 = px + pvw() + 16, w = pw - pvw() - 24, bw = (w - 2 * (cols - 1)) / cols;
+		int x0 = px + pvw() + 16, w = pw - pvw() - 24;
 		iconSpots.clear();
+		emoteButtons.clear();
 		Config c = cfg();
-		top += 14; // room for the intro line
-		for (int i = 0; i < Catalog.EMOTES.length; i++) {
-			Catalog.Emote e = Catalog.EMOTES[i];
-			int bx = x0 + (i % cols) * (bw + 2), by = top + (i / cols) * rh;
-			ibutton(bx, by, bw, rh - 1, bw < 74 ? null : e.icon(), e.name(), () -> {
+		// groups
+		int words = 0, gx = x0;
+		for (String g : GROUPS) words += textRenderer.getWidth(g);
+		float pad = (w - 2 * (GROUPS.length - 1) - words) / (float) GROUPS.length;
+		for (int i = 0; i < GROUPS.length; i++) {
+			String g = GROUPS[i];
+			int gw = i == GROUPS.length - 1 ? x0 + w - gx : Math.round(textRenderer.getWidth(g) + pad);
+			ButtonWidget b = ibutton(gx, top + 13, gw, 16, null, g, () -> { emoteGroup = g; emoteScroll = 0; reopen(); });
+			b.active = !g.equals(emoteGroup);
+			gx += gw + 2;
+		}
+		List<Catalog.Emote> list = new ArrayList<>();
+		for (Catalog.Emote e : Catalog.EMOTES) if (emoteGroup.equals("All") || Catalog.group(e.id()).equals(emoteGroup)) list.add(e);
+		if (emoteGroup.equals("All") || emoteGroup.equals("For two")) list.addAll(java.util.Arrays.asList(Catalog.DUO));
+		// the wheel sits at the bottom, the list fills what is left and scrolls
+		int cols = w < 330 ? 3 : 4, bw = (w - 6 - 2 * (cols - 1)) / cols, rh = 20;
+		emoteWheelY = py + ph - 62;
+		int y = top + 34, fit = Math.max(2, (emoteWheelY - 5 - y) / rh), rows = (list.size() + cols - 1) / cols;
+		emoteScroll = Math.max(0, Math.min(emoteScroll, rows - fit));
+		emoteRows = new int[]{y, Math.min(rows, fit) * rh, rows, fit, x0, w - 6};
+		for (int i = 0; i < list.size(); i++) {
+			int row = i / cols - emoteScroll;
+			if (row < 0 || row >= fit) continue;
+			Catalog.Emote e = list.get(i);
+			var duo = dev.luca.deflink.team.DuoEmotes.find(e.id());
+			emoteButtons.add(new Object[]{ibutton(x0 + (i % cols) * (bw + 2), y + row * rh, bw, rh - 1, bw < 74 ? null : e.icon(), e.name(), () -> {
 				if (wheelSlot >= 0) { c.emoteWheel.set(wheelSlot, e.id()); wheelSlot = -1; Config.save(); reopen(); }
+				else if (duo != null) dev.luca.deflink.team.DuoEmotes.ask(duo);
 				else Cosmetics.playEmote(e.id());
-			});
+			}), e.id()});
 		}
-		int y = top + ((Catalog.EMOTES.length + cols - 1) / cols) * rh + 4;
+		// the wheel's slots, a page of eight at a time
 		int sw = (w - 6) / 4;
-		emoteWheelY = y;
-		for (int i = 0; i < 8; i++) {
-			int idx = i;
-			Catalog.Emote e = Catalog.emote(c.emoteWheel.get(i));
-			ButtonWidget b = button(x0 + (i % 4) * (sw + 2), y + 11 + (i / 4) * 19, sw, (i + 1) + ". " + (e == null ? "-" : e.name()), () -> { wheelSlot = wheelSlot == idx ? -1 : idx; reopen(); });
-			b.active = wheelSlot != i;
+		for (int i = 0; i < 2; i++) {
+			int pg = i;
+			ButtonWidget b = ibutton(x0 + w - 104 + i * 53, emoteWheelY - 3, 51, 14, null, "Page " + (i + 1), () -> { wheelPage = pg; wheelSlot = -1; reopen(); });
+			b.active = wheelPage != i;
 		}
-		// emotes for two
-		duoY = y + 52;
-		int dw = (w - 4) / 3;
-		for (int i = 0; i < dev.luca.deflink.team.DuoEmotes.ALL.length; i++) {
-			var d = dev.luca.deflink.team.DuoEmotes.ALL[i];
-			int by = duoY + 11 + (i / 3) * rh;
-			if (by > py + ph - rh - 3) break;
-			ibutton(x0 + (i % 3) * (dw + 2), by, dw, rh - 1, d.icon(), d.name(), () -> dev.luca.deflink.team.DuoEmotes.ask(d));
+		for (int i = 0; i < 8; i++) {
+			int idx = wheelPage * 8 + i;
+			Catalog.Emote e = Catalog.emote(c.emoteWheel.get(idx));
+			ButtonWidget b = button(x0 + (i % 4) * (sw + 2), emoteWheelY + 14 + (i / 4) * 20, sw, e == null ? "-" : e.name(), () -> { wheelSlot = wheelSlot == idx ? -1 : idx; reopen(); });
+			b.active = wheelSlot != idx;
+			if (e != null) emoteButtons.add(new Object[]{b, e.id()});
 		}
 	}
 
-	private int duoY;
-
-	private int emoteWheelY;
-
 	private void renderEmotes(DrawContext ctx, int mouseX, int mouseY) {
+		String over = "";
+		for (Object[] o : emoteButtons) if (((ButtonWidget) o[0]).isMouseOver(mouseX, mouseY)) over = (String) o[1];
+		Cosmetics.doll(null, "", over);
 		preview(ctx);
-		for (Object[] o : iconSpots) ctx.drawItem((ItemStack) o[0], (Integer) o[1], (Integer) o[2]);
-		int x0 = px + pvw() + 16;
+		int x0 = px + pvw() + 16, w = pw - pvw() - 24;
 		ctx.drawText(textRenderer, "Emotes", x0, py + 39, ACC, true);
-		ctx.drawText(textRenderer, textRenderer.trimToWidth("Click to play. Moving stops looping ones. Everyone with Deflink sees them.", pw - pvw() - 24 - 46), x0 + 44, py + 39, MUT, false);
-		ctx.drawText(textRenderer, wheelSlot >= 0 ? "Now click an emote for slot " + (wheelSlot + 1) : "Emote wheel (hold Y) - click a slot to change it:", x0, emoteWheelY, wheelSlot >= 0 ? ACC : MUT, false);
-		ctx.drawText(textRenderer, "With a teammate (stand next to them, they get a yes/no):", x0, duoY, MUT, false);
-		if (duoY + 11 + 2 * 19 < py + ph - 20) ctx.drawText(textRenderer, "Everyone with Deflink sees your emotes. Dances last until you move.", x0, py + ph - 18, DIM, false);
+		ctx.drawText(textRenderer, fits(w - 44, "Point at one to see it, click to do it. Everyone with Deflink sees you.", "Point at one to see it, click to do it.", "Click one to do it."), x0 + 44, py + 39, MUT, false);
+		String key = dev.luca.deflink.DeflinkClient.emoteKey.getBoundKeyLocalizedText().getString();
+		ctx.drawText(textRenderer, wheelSlot >= 0 ? fits(w - 110, "Now click an emote for this slot", "Now pick an emote") : fits(w - 110, "Wheel (hold " + key + "): click a slot to change it", "Your wheel (hold " + key + ")", "Your wheel"), x0, emoteWheelY, wheelSlot >= 0 ? ACC : MUT, false);
+		if (emoteRows != null && emoteRows[2] > emoteRows[3]) {
+			int bx = x0 + w - 3, by = emoteRows[0], bh = emoteRows[1] - 2;
+			ctx.fill(bx, by, bx + 2, by + bh, 0x30FFFFFF);
+			int th = Math.max(10, bh * emoteRows[3] / emoteRows[2]);
+			int ty = by + (bh - th) * emoteScroll / Math.max(1, emoteRows[2] - emoteRows[3]);
+			ctx.fill(bx, ty, bx + 2, ty + th, ACC);
+		}
 	}
 
 	private static net.minecraft.item.Item tabIcon(Tab t) {
@@ -2912,6 +2994,12 @@ public class DeflinkScreen extends Screen {
 			if (wardScroll != before) reopen();
 			return true;
 		}
+		if (tab == Tab.EMOTES && emoteRows != null && emoteRows[2] > emoteRows[3] && mouseX >= emoteRows[4] && mouseY >= emoteRows[0] && mouseY < emoteRows[0] + emoteRows[1]) {
+			int before = emoteScroll;
+			emoteScroll = Math.max(0, Math.min(emoteRows[2] - emoteRows[3], emoteScroll - (int) Math.signum(v)));
+			if (emoteScroll != before) reopen();
+			return true;
+		}
 		if (tab == Tab.BROWSER && browserScroll(mouseX, mouseY, v)) return true;
 		if (view(tab) != null && view(tab).scrolled(mouseX, mouseY, v)) return true;
 		if ((tab == Tab.SETTINGS || tab == Tab.LOOKS) && settingsMaxScroll > 0 && settingsArea != null && mouseX >= settingsArea[0] - 4) {
@@ -2946,6 +3034,7 @@ public class DeflinkScreen extends Screen {
 
 	@Override
 	public void removed() {
+		leaveDoll();
 		Config.save();
 		super.removed();
 	}

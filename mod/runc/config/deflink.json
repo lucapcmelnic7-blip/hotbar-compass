@@ -115,6 +115,7 @@
   "hideCosmeticsInFights": false,
   "emoteCamera": true,
   "killEffect": "",
+  "petName": "",
   "emoteWheel": [
     "wave",
     "dance",
@@ -123,7 +124,15 @@
     "point",
     "bow",
     "facepalm",
-    "shrug"
+    "shrug",
+    "floss",
+    "dab",
+    "sit",
+    "laugh",
+    "airguitar",
+    "backflip",
+    "blowkiss",
+    "sleep"
   ],
   "outfits": {},
   "showWaypoints": true,

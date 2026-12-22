@@ -207,7 +207,9 @@ public class Config {
 	/** Effect where players you kill die (others with Deflink see it too). */
 	public String killEffect = "";
 	/** Emote wheel slots. */
-	public List<String> emoteWheel = new ArrayList<>(List.of("wave", "dance", "clap", "cheer", "point", "bow", "facepalm", "shrug"));
+	public String petName = "";
+	public List<String> emoteWheel = new ArrayList<>(List.of("wave", "dance", "clap", "cheer", "point", "bow", "facepalm", "shrug",
+			"floss", "dab", "sit", "laugh", "airguitar", "backflip", "blowkiss", "sleep"));
 	/** Saved cosmetic sets: name -> worn items (slot -> id). */
 	public Map<String, Map<String, String>> outfits = new LinkedHashMap<>();
 	/** Show team waypoints in the world and the kill feed. */
@@ -377,7 +379,11 @@ public class Config {
 		b3size = clamp(b3size, 1f, 12f);
 		if (b3dim == null) b3dim = "";
 		if (killEffect == null) killEffect = "";
-		if (emoteWheel == null || emoteWheel.size() != 8) emoteWheel = d.emoteWheel;
+		if (petName == null) petName = "";
+		if (emoteWheel == null) emoteWheel = d.emoteWheel;
+		// two pages of eight (older versions had one: those eight stay the first page)
+		while (emoteWheel.size() < 16) emoteWheel.add(d.emoteWheel.get(emoteWheel.size()));
+		while (emoteWheel.size() > 16) emoteWheel.remove(emoteWheel.size() - 1);
 		if (outfits == null) outfits = new LinkedHashMap<>();
 		if (framesPos == null) framesPos = d.framesPos;
 		if (toastPos == null) toastPos = d.toastPos;
