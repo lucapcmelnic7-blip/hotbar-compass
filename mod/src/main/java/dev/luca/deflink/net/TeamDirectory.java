@@ -48,11 +48,17 @@ public final class TeamDirectory {
 	private static long lastPublish;
 	private static final long STALE = 30 * 60_000L;
 
+	private static volatile String idOf = "", idIs = "";
+
 	/** Stable id of a team in the list, made from its code (the code can't be worked back out of it). */
 	public static String teamId(String code) {
+		if (code.equals(idOf)) return idIs; // asked every tick
 		try {
 			byte[] h = MessageDigest.getInstance("SHA-256").digest(("deflink-dir|" + Link.normalize(code)).getBytes(StandardCharsets.UTF_8));
-			return HexFormat.of().formatHex(h, 0, 12);
+			String id = HexFormat.of().formatHex(h, 0, 12);
+			idIs = id;
+			idOf = code;
+			return id;
 		} catch (Exception e) {
 			throw new IllegalStateException(e);
 		}

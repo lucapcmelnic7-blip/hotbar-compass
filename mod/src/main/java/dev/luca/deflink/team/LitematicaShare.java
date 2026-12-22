@@ -166,7 +166,7 @@ public final class LitematicaShare {
 	private static void follow(String from, JsonObject m) throws Exception {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (!Config.get().followLayers || !available() || mc.world == null || !m.has("r") || !m.get("r").isJsonObject()) return;
-		if (!Wire.str(m, "srv", "").equalsIgnoreCase(StateSender.currentServer(mc)) || !Wire.str(m, "dim", "").equals(mc.world.getRegistryKey().getValue().toString())) return;
+		if (!dev.luca.deflink.hud.TeamHud.sameServer(Wire.str(m, "srv", ""), StateSender.currentServer(mc)) || !Wire.str(m, "dim", "").equals(mc.world.getRegistryKey().getValue().toString())) return;
 		Object range = range();
 		JsonObject mine = (JsonObject) call(range, "toJson");
 		JsonObject r = m.getAsJsonObject("r").deepCopy();
@@ -225,7 +225,7 @@ public final class LitematicaShare {
 			String owner = e.getKey();
 			for (JsonElement el : e.getValue()) {
 				JsonObject it = el.getAsJsonObject();
-				if (!Wire.str(it, "srv", "").equalsIgnoreCase(srv) || !Wire.str(it, "dim", "").equals(dim)) continue;
+				if (!dev.luca.deflink.hud.TeamHud.sameServer(Wire.str(it, "srv", ""), srv) || !Wire.str(it, "dim", "").equals(dim)) continue;
 				String hash = Wire.str(it, "hash", "");
 				if (!hash.matches("[0-9a-f]{24}")) continue;
 				String key = owner + "/" + Wire.str(it, "id", "");

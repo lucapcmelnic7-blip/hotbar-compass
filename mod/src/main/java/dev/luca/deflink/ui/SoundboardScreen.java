@@ -68,12 +68,12 @@ public class SoundboardScreen extends PanelScreen {
 		super.render(ctx, mouseX, mouseY, delta);
 		int x = px + 10;
 		if (Soundboard.list().isEmpty())
-			ctx.drawCenteredTextWithShadow(textRenderer, "No sounds yet. Add an .mp3, .ogg or .wav (up to 15 s).", px + pw / 2, py + 80, MUT);
+			ctx.drawCenteredTextWithShadow(textRenderer, "No sounds yet. Add an .mp3, .ogg or .wav (up to 3 minutes).", px + pw / 2, py + 80, MUT);
 		String s = Soundboard.playing() ? "♪ " + Soundboard.current() : status;
 		if (!s.isEmpty()) ctx.drawText(textRenderer, textRenderer.trimToWidth(s, pw - 70), x + 50, py + ph - 68, Soundboard.playing() ? GOOD : MUT, false);
 		boolean svc = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("voicechat");
 		String note = Voice.inCall ? (svc ? "Plays in the Deflink call and in Simple Voice Chat" : "Plays in the Deflink call")
-				: svc ? "Not in a Deflink call: plays in Simple Voice Chat while your mic is sending" : "Not in a call: only you hear it";
+				: svc ? "Not in a Deflink call: plays in Simple Voice Chat" : "Not in a call: only you hear it";
 		ctx.drawText(textRenderer, textRenderer.trimToWidth(note, pw - 20), x, py + 33, DIM, false);
 	}
 }

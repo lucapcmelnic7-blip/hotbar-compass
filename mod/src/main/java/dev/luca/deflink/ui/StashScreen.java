@@ -88,7 +88,7 @@ public class StashScreen extends PanelScreen {
 			String title = searching ? hh.count + " × " + new ItemStack(item(hh.item)).getName().getString() : st.block + "  ·  " + st.items.size() + " kinds, " + hh.count + " items";
 			ctx.drawText(textRenderer, textRenderer.trimToWidth(title, w - 120), x + 24, y + 3, TXT, false);
 			ctx.drawText(textRenderer, st.x + " " + st.y + " " + st.z + "  ·  " + st.block + "  ·  " + st.by, x + 24, y + 12, DIM, false);
-			boolean here = (st.server.isEmpty() || st.server.equalsIgnoreCase(mySrv)) && st.dim.equals(myDim);
+			boolean here = (st.server.isEmpty() || dev.luca.deflink.hud.TeamHud.sameServer(st.server, mySrv)) && st.dim.equals(myDim);
 			String right;
 			if (here && client.player != null) {
 				Vec3d me = client.player.getEntityPos();

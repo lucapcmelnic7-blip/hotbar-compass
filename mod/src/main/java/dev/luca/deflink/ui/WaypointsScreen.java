@@ -75,7 +75,7 @@ public class WaypointsScreen extends PanelScreen {
 			if (h) ctx.fill(x, y, x + w, y + ROW, 0xFF22222A);
 			Circles.disc(ctx, x + 9, y + 10, 4.5f, 0xFF000000 | wp.color);
 			ctx.drawText(textRenderer, wp.name, x + 20, y + 3, TXT, false);
-			boolean here = (wp.server.isEmpty() || wp.server.equalsIgnoreCase(mySrv)) && wp.dim.equals(myDim);
+			boolean here = (wp.server.isEmpty() || dev.luca.deflink.hud.TeamHud.sameServer(wp.server, mySrv)) && wp.dim.equals(myDim);
 			String where = Math.round(wp.pos.x) + " " + Math.round(wp.pos.y) + " " + Math.round(wp.pos.z) + "  ·  by " + wp.by;
 			ctx.drawText(textRenderer, where, x + 20, y + 11, DIM, false);
 			String right;

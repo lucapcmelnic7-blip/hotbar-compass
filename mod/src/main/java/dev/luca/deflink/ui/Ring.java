@@ -30,7 +30,12 @@ final class Ring {
 		int px = (int) Math.ceil(r2 * 2 * gs) + 4;
 		Identifier base = texture("base", n, px, r1 / (double) r2, -1, 0);
 		blit(ctx, base, cx, cy, r2, px);
-		if (hover >= 0) blit(ctx, texture("hl", n, px, r1 / (double) r2, hover, colors[hover]), cx, cy, r2, px);
+		if (hover >= 0) {
+			// one slice, turned to where the mouse is and coloured while drawing (nothing new to paint per slice)
+			float turn = (float) Math.toRadians(hover * 360.0 / n);
+			blit(ctx, texture("hl", n, px, r1 / (double) r2, 0, 0), cx, cy, r2, px, turn, 0xFFFFFFFF);
+			blit(ctx, texture("edge", n, px, r1 / (double) r2, 0, 0), cx, cy, r2, px, turn, colors[hover] | 0xFF000000);
+		}
 		if (!Float.isNaN(pointerDeg)) {
 			// a small marker on the inner edge that follows the mouse
 			double a = Math.toRadians(pointerDeg);
@@ -41,13 +46,16 @@ final class Ring {
 		}
 	}
 
-	private static void blit(DrawContext ctx, Identifier id, int cx, int cy, int r2, int px) {
+	private static void blit(DrawContext ctx, Identifier id, int cx, int cy, int r2, int px) { blit(ctx, id, cx, cy, r2, px, 0, 0xFFFFFFFF); }
+
+	private static void blit(DrawContext ctx, Identifier id, int cx, int cy, int r2, int px, float turn, int color) {
 		double gs = MinecraftClient.getInstance().getWindow().getScaleFactor();
 		Matrix3x2fStack m = ctx.getMatrices();
 		m.pushMatrix();
 		m.translate(cx, cy);
+		if (turn != 0) m.rotate(turn);
 		m.scale((float) (1 / gs), (float) (1 / gs));
-		ctx.drawTexture(RenderPipelines.GUI_TEXTURED, id, -px / 2, -px / 2, 0f, 0f, px, px, px, px);
+		ctx.drawTexture(RenderPipelines.GUI_TEXTURED, id, -px / 2, -px / 2, 0f, 0f, px, px, px, px, color);
 		m.popMatrix();
 	}
 
@@ -59,7 +67,6 @@ final class Ring {
 		double c = px / 2.0, R = px / 2.0 - 2, r = R * inner;
 		double gapPx = Math.max(1.5, px / 160.0); // gap between slices, in pixels
 		double sliceDeg = 360.0 / n;
-		int ar = (color >> 16) & 0xFF, ag = (color >> 8) & 0xFF, ab = color & 0xFF;
 		for (int y = 0; y < px; y++) {
 			for (int x = 0; x < px; x++) {
 				double dx = x + 0.5 - c, dy = y + 0.5 - c;
@@ -85,7 +92,8 @@ final class Ring {
 					if (s != seg) { img.setColorArgb(x, y, 0); continue; }
 					// highlighted: light glass with the slice's color on the outer edge
 					double edge = R - d;
-					if (edge < Math.max(3, px / 60.0)) { rr = ar; gg = ag; bb = ab; a = (int) (255 * cover); }
+					if (edge < Math.max(3, px / 60.0)) { rr = gg = bb = 255; a = kind.equals("edge") ? (int) (255 * cover) : 0; }
+					else if (kind.equals("edge")) { img.setColorArgb(x, y, 0); continue; }
 					else { rr = 230; gg = 232; bb = 238; a = (int) ((0x34 + 0x30 * t) * cover); }
 				}
 				img.setColorArgb(x, y, (Math.min(255, a) << 24) | (Math.min(255, rr) << 16) | (Math.min(255, gg) << 8) | Math.min(255, bb));

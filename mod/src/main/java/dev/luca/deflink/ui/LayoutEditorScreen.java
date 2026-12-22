@@ -43,7 +43,7 @@ public class LayoutEditorScreen extends Screen {
 		Config c = Config.get();
 		int[] fs = TeamHud.framesSize(c, Math.max(1, Math.min(3, c.framesMax)));
 		frames = new Box("Team frames", c.framesPos, fs[0], fs[1], true);
-		toasts = new Box("Alerts", c.toastPos, 170, 26, false);
+		toasts = new Box("Alerts", c.toastPos, 184, 28, false);
 		int bx = width / 2 - 154;
 		addDrawableChild(DButton.make(Text.literal("Vertical: " + (c.framesVertical ? "ON" : "OFF")), b -> {
 			c.framesVertical = !c.framesVertical;

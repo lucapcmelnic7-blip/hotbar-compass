@@ -208,7 +208,7 @@ public class CompassHud {
 		if (cfg.showWaypoints) {
 			for (dev.luca.deflink.team.TeamStore.Waypoint wp : ts.waypoints) {
 				if (!wp.dim.isEmpty() && !wp.dim.equals(myDim)) continue;
-				if (!wp.server.isEmpty() && !wp.server.equalsIgnoreCase(mySrv)) continue;
+				if (!wp.server.isEmpty() && !dev.luca.deflink.hud.TeamHud.sameServer(wp.server, mySrv)) continue;
 				marker(ctx, cx, cy, dev.luca.deflink.hud.Project.bearing(me, wp.pos), 0xFF000000 | wp.color, false);
 			}
 		}

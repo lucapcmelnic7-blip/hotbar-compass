@@ -47,7 +47,7 @@ public class PingWheelScreen extends Screen {
 	}
 
 	private static int slotColor(Slot s) {
-		return s.kind.startsWith("@") ? dev.luca.deflink.ui.Theme.ACC : TeamHud.pingColor(s.kind);
+		return s.kind.startsWith("@") ? 0xFF000000 | Theme.look().accent() : TeamHud.pingColor(s.kind);
 	}
 
 	@Override
@@ -84,7 +84,7 @@ public class PingWheelScreen extends Screen {
 		String mid = hover < 0 ? "Cancel" : SLOTS[hover].label;
 		int mc = hover < 0 ? 0xFF8A8C92 : slotColor(SLOTS[hover]);
 		ctx.drawCenteredTextWithShadow(textRenderer, mid.toUpperCase(java.util.Locale.ROOT), cx, cy - 4, mc);
-		ctx.drawCenteredTextWithShadow(textRenderer, "let go of G to send", cx, cy + r2 + 8, 0xFF9A9CA2);
+		ctx.drawCenteredTextWithShadow(textRenderer, "let go of " + DeflinkClient.pingKey.getBoundKeyLocalizedText().getString() + " to send", cx, cy + r2 + 8, 0xFF9A9CA2);
 	}
 
 	@Override
