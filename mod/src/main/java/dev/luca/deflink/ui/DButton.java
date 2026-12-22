@@ -50,13 +50,6 @@ public class DButton extends ButtonWidget {
 		super.onPress(input);
 	}
 
-	private static int mix(int a, int b, float t) {
-		t = Math.max(0, Math.min(1, t));
-		int aa = (a >>> 24), ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
-		int ba = (b >>> 24), br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
-		return (Math.round(aa + (ba - aa) * t) << 24) | (Math.round(ar + (br - ar) * t) << 16) | (Math.round(ag + (bg - ag) * t) << 8) | Math.round(ab + (bb - ab) * t);
-	}
-
 	@Override
 	protected void drawIcon(DrawContext ctx, int mouseX, int mouseY, float delta) {
 		int x = getX(), y = getY(), w = getWidth(), h = getHeight();
@@ -69,27 +62,12 @@ public class DButton extends ButtonWidget {
 		hoverAnim += ((hover ? 1 : 0) - hoverAnim) * (Theme.moves() ? Math.min(1, dt * 14) : 1);
 		pressAnim = Math.max(0, pressAnim - dt * 5);
 		float hv = hoverAnim;
-		// body with rounded corners and a soft vertical gradient
-		int top = selected ? Theme.mix(Theme.BTN, Theme.ACC, 0.30f) : mix(Theme.BTN, Theme.mix(Theme.BTN, 0xFFFFFFFF, 0.12f), hv);
-		int bot = selected ? Theme.mix(Theme.BTN2, Theme.ACC, 0.16f) : mix(Theme.BTN2, Theme.mix(Theme.BTN2, 0xFFFFFFFF, 0.08f), hv);
-		ctx.fill(x + 1, y, x + w - 1, y + h, 0xFF09090B);
-		ctx.fill(x, y + 1, x + w, y + h - 1, 0xFF09090B);
-		ctx.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, top, bot);
-		// top light and bottom accent
-		ctx.fill(x + 2, y + 1, x + w - 2, y + 2, selected ? Theme.acc(0x60) : mix(0x22FFFFFF, 0x48FFFFFF, hv));
-		if (selected) ctx.fill(x + 2, y + h - 2, x + w - 2, y + h - 1, dev.luca.deflink.ui.Theme.ACC);
-		else if (hv > 0.02f) {
-			// the copper line grows out from the middle on hover
-			int half = Math.round((w - 4) / 2f * hv);
-			ctx.fill(x + w / 2 - half, y + h - 2, x + w / 2 + half, y + h - 1, dev.luca.deflink.ui.Theme.acc(0xE0));
-		}
-		if (pressAnim > 0) ctx.fill(x + 1, y + 1, x + w - 1, y + h - 1, ((int) (pressAnim * 70) << 24) | 0xFFFFFF & Theme.mix(Theme.ACC, 0xFFFFFFFF, 0.4f));
-		if (!active && !selected) ctx.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0x60000000);
+		int col = Theme.button(ctx, x, y, w, h, hv, selected, 0, true);
+		if (pressAnim > 0) ctx.fill(x + 1, y + 1, x + w - 1, y + h - 1, ((int) (pressAnim * 50) << 24) | 0xFFFFFF);
 
 		TextRenderer tr = MinecraftClient.getInstance().textRenderer;
 		String s = getMessage().getString();
 		int tx = x + w / 2, ty = y + (h - 8) / 2;
-		int col = selected ? 0xFFFFE2CC : mix(0xFFDCDDE2, 0xFFFFFFFF, hv);
 		int iconW = 0;
 		if (!icon.isEmpty()) {
 			var m = ctx.getMatrices();
@@ -98,9 +76,8 @@ public class DButton extends ButtonWidget {
 			int textW = s.isEmpty() ? 0 : tr.getWidth(s);
 			int iw = Math.round(16 * sc);
 			int ix = s.isEmpty() ? x + (w - iw) / 2 : tx - (textW + iconW) / 2;
-			float bob = hv * -1f;
 			m.pushMatrix();
-			m.translate(ix, y + (h - 16 * sc) / 2f + bob);
+			m.translate(ix, y + (h - 16 * sc) / 2f);
 			m.scale(sc, sc);
 			ctx.drawItem(icon, 0, 0);
 			m.popMatrix();
@@ -116,13 +93,13 @@ public class DButton extends ButtonWidget {
 			if (tr.getWidth(label) + sw > w - 6 - iconW) label = tr.trimToWidth(label.substring(0, label.length() - 2), w - 14 - iconW - sw) + "… ";
 			int lw = tr.getWidth(label);
 			int sx = tx - (lw + sw) / 2;
-			ctx.drawText(tr, label, sx, ty, col, false);
+			ctx.drawText(tr, label, sx, ty, col, true);
 			// a little pill behind the state
-			ctx.fill(sx + lw - 2, ty - 2, sx + lw + sw + 2, ty + 9, on ? 0x5040C060 : 0x40000000);
-			ctx.drawText(tr, state, sx + lw, ty, on ? 0xFF8CF08C : 0xFF8A8C92, false);
+			ctx.fill(sx + lw - 2, ty - 2, sx + lw + sw + 2, ty + 9, on ? 0xB0185A2A : 0x90000000);
+			ctx.drawText(tr, state, sx + lw, ty, on ? 0xFF8CF08C : 0xFFA6A8B0, false);
 			return;
 		}
 		String t = tr.getWidth(s) > w - 6 - iconW ? tr.trimToWidth(s, w - 10 - iconW) + "…" : s;
-		ctx.drawText(tr, t, tx - tr.getWidth(t) / 2, ty, col, false);
+		ctx.drawText(tr, t, tx - tr.getWidth(t) / 2, ty, col, true);
 	}
 }

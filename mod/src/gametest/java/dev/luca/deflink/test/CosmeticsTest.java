@@ -42,6 +42,7 @@ public class CosmeticsTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		if (System.getenv("DEFLINK_ONLY") != null) return;
 		TestSpeed.set(context);
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
 			sp.getServer().runCommand("gamerule doDaylightCycle false");

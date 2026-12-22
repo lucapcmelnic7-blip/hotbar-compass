@@ -8,7 +8,7 @@ import net.minecraft.text.Text;
 /** A small Deflink-styled window (deepslate header, copper trim, solid dark body). */
 abstract class PanelScreen extends Screen {
 	static int ACC = dev.luca.deflink.ui.Theme.acc(0xFF);
-	static final int TXT = 0xFFEBECF0, MUT = 0xFF96989F, DIM = 0xFF64666E;
+	static final int TXT = 0xFFEBECF0, MUT = Theme.MUT, DIM = Theme.DIM;
 	static final int GOOD = 0xFF55FF55, WARN = 0xFFFFD24A, BAD = 0xFFFF5555;
 
 	protected final Screen parent;
@@ -43,11 +43,12 @@ abstract class PanelScreen extends Screen {
 	public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
 		Theme.frame();
 		ACC = Theme.ACC;
-		ctx.fill(0, 0, width, height, 0x90000000);
+		if (parent instanceof DeflinkScreen && dev.luca.deflink.config.Config.get().liveScene) Theme.scene(ctx, width, height);
+		else ctx.fill(0, 0, width, height, 0x80000000);
 		Theme.shadow(ctx, px, py, px + pw, py + ph);
 		Theme.body(ctx, px, py, px + pw, py + ph);
-		Theme.wall(ctx, px + 1, py + 1, px + pw - 1, py + 27, 0xB0);
-		Theme.trimH(ctx, px + 1, px + pw - 1, py + 27);
+		ctx.fill(px + 1, py + 1, px + pw - 1, py + 27, 0x50000000);
+		ctx.fill(px + 1, py + 27, px + pw - 1, py + 28, 0x40FFFFFF);
 		ctx.drawText(textRenderer, "Deflink", px + 10, py + 10, ACC, true);
 		ctx.drawText(textRenderer, getTitle().getString(), px + 56, py + 10, MUT, false);
 		float open = Theme.in(openedAt, 110);

@@ -210,7 +210,7 @@ public final class Shots {
 				MinecraftClient.getInstance().setScreen(new AskScreen(ts.toasts.get(ts.toasts.size() - 1)));
 			}));
 		}
-		for (String th : new String[]{"nether", "end", "sculk", "ocean", "forest", "cherry", "snow", "amethyst"})
+		for (String th : java.util.Arrays.stream(dev.luca.deflink.ui.Theme.ALL).map(dev.luca.deflink.ui.Theme.Look::id).toArray(String[]::new))
 			s.add(new Shot("theme_" + th, () -> { Games.reset(); dev.luca.deflink.config.Config.get().theme = th; MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.HOME)); }));
 		s.add(new Shot("scale_theme", () -> dev.luca.deflink.config.Config.get().theme = "auto"));
 		s.add(new Shot("soundboard", () -> MinecraftClient.getInstance().setScreen(new dev.luca.deflink.ui.SoundboardScreen(null))));

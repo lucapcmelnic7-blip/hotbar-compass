@@ -127,7 +127,7 @@ public class DeflinkScreen extends Screen {
 	private static final String[] REQUEST_ITEMS = {"minecraft:totem_of_undying", "minecraft:ender_pearl", "minecraft:golden_apple",
 			"minecraft:end_crystal", "minecraft:tnt_minecart", "minecraft:experience_bottle", "minecraft:obsidian", "minecraft:arrow"};
 	private static final int[] SWATCHES = {0xC83232, 0xE6822A, 0xF0D23C, 0x46AA50, 0x3C96DC, 0x4650C8, 0x9646C8, 0xE66EAA, 0xF0F0F0, 0x3C3C3C};
-	private static final int TXT = 0xFFEBECF0, MUT = 0xFF96989F, DIM = 0xFF64666E;
+	private static final int TXT = 0xFFEBECF0, MUT = Theme.MUT, DIM = Theme.DIM;
 
 	private static final Identifier DEEPSLATE = Identifier.ofVanilla("textures/block/deepslate_tiles.png");
 	private static final Identifier COPPER = Identifier.ofVanilla("textures/block/cut_copper.png");
@@ -206,7 +206,6 @@ public class DeflinkScreen extends Screen {
 	private static Tab shownTab = null;
 	private static Page shownPage = null;
 	private static long switchedAt = 0;
-	private static int switchDir = 1;
 
 	private static float ease(float t) {
 		t = Math.max(0, Math.min(1, t));
@@ -214,7 +213,7 @@ public class DeflinkScreen extends Screen {
 	}
 
 	/** 0 right after switching tab, 1 when the new tab is fully in. */
-	private static float switchProgress() { return Theme.moves() ? ease((System.currentTimeMillis() - switchedAt) / 220f) : 1; }
+	private static float switchProgress() { return Theme.moves() ? ease((System.currentTimeMillis() - switchedAt) / 110f) : 1; }
 
 	// ================================================================== init
 
@@ -223,23 +222,21 @@ public class DeflinkScreen extends Screen {
 		areas.clear();
 		Theme.frame();
 		// the window takes most of the screen
-		fw = Math.min(width - 12, 940);
-		fh = Math.min(height - 12, 540);
+		// one window, the same size on every page, with the place around it to look at
+		fw = Math.min(width - Math.max(20, width / 14), 800);
+		fh = Math.min(height - (height < 300 ? 10 : height / 14), 460);
 		fx = (width - fw) / 2;
 		fy = (height - fh) / 2;
 		rail = fw >= 560 ? 98 : 30;
 		if (tab == Tab.LOOKS) tab = Tab.SETTINGS;
-		// pages full of settings stay narrow enough to read; the rest use everything
-		int max = switch (tab) { case SETTINGS, ALERTS, HOST -> 620; case WARDROBE, EMOTES -> 760; default -> 10_000; };
-		int room = fw - rail - 2;
-		pw = Math.min(room, max);
-		px = fx + rail + 2 + (room - pw) / 2;
+		// every page starts at the same place, right next to the list, and uses the whole sheet
+		pw = fw - rail - 2;
+		px = fx + rail + 2;
 		py = fy;
 		ph = fh;
 		if (shownTab != tab || shownPage != page) {
 			if (shownTab != tab && view(tab) != null) view(tab).opened();
 			if (shownTab != null) {
-				switchDir = shownTab == tab ? (page.ordinal() >= shownPage.ordinal() ? 1 : -1) : (tab.ordinal() >= shownTab.ordinal() ? 1 : -1);
 				switchedAt = System.currentTimeMillis();
 			}
 			shownTab = tab;
@@ -1853,12 +1850,15 @@ public class DeflinkScreen extends Screen {
 		switch (page) {
 			case LOOK -> {
 				lookY = y;
-				int cols = w >= 380 ? 5 : 4, tw = (w - 3 * (cols - 1)) / cols;
+				int cols = w >= 500 ? 6 : w >= 380 ? 5 : 4, tw = (w - 3 * (cols - 1)) / cols;
 				for (int i = 0; i <= Theme.ALL.length; i++) {
 					String id = i == 0 ? "auto" : Theme.ALL[i - 1].id();
-					areas.add(new Area(x + i % cols * (tw + 3), y + 12 + i / cols * 45 , tw, 42, () -> { c.theme = id; Config.save(); }, true));
+					areas.add(new Area(x + i % cols * (tw + 3), y + 12 + i / cols * 49, tw, 46, () -> { c.theme = id; Config.save(); }, true));
 				}
-				y += 12 + (Theme.ALL.length + cols) / cols * 45 + 4;
+				y += 12 + (Theme.ALL.length + cols) / cols * 49 + 4;
+				toggle(x, y, h2, "Live background", () -> c.liveScene, v -> c.liveScene = v);
+				slider(x2, y, h2, 0.3, 0.95, c.panelDark, v -> "Window darkness: " + Math.round(v * 100) + "%", v -> c.panelDark = (float) v);
+				y += 22;
 				toggle(x, y, h2, "Accent in team colour", () -> c.themeTeamColor, v -> c.themeTeamColor = v);
 				cycle(x2, y, h2, "Animations", new Integer[]{0, 1, 2}, () -> c.animations, v -> c.animations = v, v -> v == 0 ? "off" : v == 1 ? "some" : "all");
 				y += 26;
@@ -2187,7 +2187,7 @@ public class DeflinkScreen extends Screen {
 				for (var l : textRenderer.wrapLines(Text.literal("Direct screen share is faster, but that teammate's PC sees your internet address."), px + pw - x - 8)) { ctx.drawText(textRenderer, l, x, ty, MUT, false); ty += 10; }
 			}
 			case LOOK -> {
-				int w = pw - 120, cols = w >= 380 ? 5 : 4, tw = (w - 3 * (cols - 1)) / cols;
+				int w = pw - 120, cols = w >= 500 ? 6 : w >= 380 ? 5 : 4, tw = (w - 3 * (cols - 1)) / cols;
 				double mxx = client.mouse.getScaledX(client.getWindow()), myy = client.mouse.getScaledY(client.getWindow());
 				ctx.enableScissor(x - 2, top, x + w + 2, py + ph - 4);
 				ctx.drawText(textRenderer, "Theme", x, lookY + 1, ACC, true);
@@ -2195,14 +2195,12 @@ public class DeflinkScreen extends Screen {
 					boolean auto = i == 0;
 					Theme.Look l = auto ? Theme.look() : Theme.ALL[i - 1];
 					boolean on = c.theme.equals(auto ? "auto" : l.id());
-					int bx = x + i % cols * (tw + 3), by = lookY + 12 + i / cols * 45;
-					boolean hov = mxx >= bx && mxx < bx + tw && myy >= by && myy < by + 42;
-					ctx.fill(bx, by, bx + tw, by + 42, on ? ACC : 0xFF08080A);
-					ctx.fillGradient(bx + 1, by + 1, bx + tw - 1, by + 41, 0xFF000000 | l.top(), 0xFF000000 | l.bottom());
-					ctx.drawTexture(RenderPipelines.GUI_TEXTURED, Identifier.ofVanilla("textures/block/" + l.wall() + ".png"), bx + 1, by + 1, 0f, 0f, tw - 2, 22, 16, 16);
-					ctx.fill(bx + 1, by + 23, bx + tw - 1, by + 25, 0xFF000000 | l.accent());
-					if (hov) ctx.fill(bx + 1, by + 1, bx + tw - 1, by + 41, 0x20FFFFFF);
-					ctx.drawCenteredTextWithShadow(textRenderer, textRenderer.trimToWidth(auto ? "Where I am" : l.name(), tw - 4), bx + tw / 2, by + 29, on ? ACC : TXT);
+					int bx = x + i % cols * (tw + 3), by = lookY + 12 + i / cols * 49;
+					boolean hov = mxx >= bx && mxx < bx + tw && myy >= by && myy < by + 46;
+					ctx.fill(bx, by, bx + tw, by + 46, on ? ACC : hov ? 0xFFB8BAC4 : 0xFF08080A);
+					Scene.banner(ctx, l.id(), bx + 1, by + 1, tw - 2, 44, 0.45f);
+					ctx.fillGradient(bx + 1, by + 24, bx + tw - 1, by + 45, 0x00000000, 0xE0000000);
+					ctx.drawCenteredTextWithShadow(textRenderer, textRenderer.trimToWidth(auto ? "Where I am" : l.name(), tw - 4), bx + tw / 2, by + 35, on ? ACC : 0xFFFFFFFF);
 				}
 				ctx.disableScissor();
 				if (lookNoteY < py + ph - 24) ctx.drawText(textRenderer, textRenderer.trimToWidth("Lite mode: no animations, no cosmetics, simpler HUD and lighter screen share.", w), x, lookNoteY, DIM, false);
@@ -2697,22 +2695,13 @@ public class DeflinkScreen extends Screen {
 	@Override
 	public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
 		Theme.frame();
-		// opening: the window grows in quickly (short, so the menu feels instant)
-		float sc = 0.95f + 0.05f * Theme.in(openedAt, 140);
-		var mat = ctx.getMatrices();
-		mat.pushMatrix();
-		mat.translate(width / 2f, height / 2f);
-		mat.scale(sc, sc);
-		mat.translate(-width / 2f, -height / 2f);
 		Theme.shadow(ctx, fx, fy, fx + fw, fy + fh);
-		Theme.body(ctx, fx, fy, fx + fw, fy + fh);
+		Theme.body(ctx, fx, fy, fx + fw, fy + fh, true);
 		renderRail(ctx, mouseX, mouseY);
 		renderHead(ctx, mouseX, mouseY);
 		// click areas drawn last frame (chat pictures, request buttons) are rebuilt now
 		if (areas.size() > baseAreas) areas.subList(baseAreas, areas.size()).clear();
 		float sp = switchProgress();
-		mat.pushMatrix();
-		mat.translate((1 - sp) * switchDir * 14f, 0);
 		switch (tab) {
 			case CHATS -> renderChats(ctx, mouseX, mouseY);
 			case TEAM -> renderTeam(ctx);
@@ -2725,7 +2714,6 @@ public class DeflinkScreen extends Screen {
 			case BROWSER -> renderBrowser(ctx, mouseX, mouseY, delta);
 			default -> { if (view(tab) != null) view(tab).render(ctx, mouseX, mouseY); }
 		}
-		mat.popMatrix();
 		// a soft highlight on whatever clickable row the mouse is over
 		for (int i = areas.size() - 1; i >= 0; i--) {
 			Area a = areas.get(i);
@@ -2742,12 +2730,11 @@ public class DeflinkScreen extends Screen {
 			ctx.fill(cs[0] + 1, cs[1] + 1, cs[0] + 9, cs[1] + 9, 0xFF000000 | cs[2]);
 		}
 		if (sp < 1) {
-			// the new tab fades in
+			// a short, still fade: nothing slides around
 			ctx.createNewRootLayer();
-			int al = (int) ((1 - sp) * 200);
-			ctx.fillGradient(fx + rail + 3, fy + HEAD + 3, fx + fw - 1, fy + fh - 1, (al << 24) | Theme.TOP & 0xFFFFFF, (al << 24) | Theme.BOTTOM & 0xFFFFFF);
+			int al = (int) ((1 - sp) * 150);
+			ctx.fill(fx + rail + 1, fy + HEAD, fx + fw - 1, fy + fh - 1, al << 24 | Theme.BOTTOM & 0xFFFFFF);
 		}
-		mat.popMatrix();
 		renderSearch(ctx, mouseX, mouseY);
 		if (!ts().notice.isEmpty() && System.currentTimeMillis() - ts().noticeTime < 5000) {
 			// a pill at the bottom of the window
@@ -2766,15 +2753,25 @@ public class DeflinkScreen extends Screen {
 		}
 	}
 
-	private static float railGlow = -1;
-	private static long railAt;
 
 	/** Icons down the left side: a glowing marker glides to the open tab. */
 	private void renderRail(DrawContext ctx, int mx, int my) {
 		int x1 = fx + rail;
-		Theme.wall(ctx, fx + 1, fy + 1, x1, fy + fh - 1, 0xA8);
-		ctx.fillGradient(fx + 1, fy + 1, x1, fy + 90, Theme.acc(0x20), 0);
-		Theme.trimV(ctx, x1, fy + 1, fy + fh - 1);
+		// the list lies a step deeper than the page; the open tab is part of the page, so the two read as one sheet
+		int oy = -1, oh = 0;
+		for (int[] r : railItems) if (Tab.values()[r[0]] == (tab == Tab.CHESS ? Tab.GAMES : tab)) { oy = r[1]; oh = r[2]; }
+		int deep = 0x66000000, edge = 0x40FFFFFF;
+		if (oy < 0) { ctx.fill(fx + 1, fy + 1, x1, fy + fh - 1, deep); ctx.fill(x1, fy + 1, x1 + 1, fy + fh - 1, edge); }
+		else {
+			ctx.fill(fx + 1, fy + 1, x1, oy, deep);
+			ctx.fill(fx + 1, oy + oh, x1, fy + fh - 1, deep);
+			ctx.fill(x1, fy + 1, x1 + 1, oy, edge);
+			ctx.fill(x1, oy + oh, x1 + 1, fy + fh - 1, edge);
+			ctx.fill(fx + 1, oy - 1, x1 + 1, oy, edge);
+			ctx.fill(fx + 1, oy + oh, x1 + 1, oy + oh + 1, edge);
+			ctx.fillGradient(fx + 1, oy, x1, oy + oh, Theme.acc(0x34), Theme.acc(0x24));
+			ctx.fill(fx + 1, oy, fx + 4, oy + oh, ACC);
+		}
 		boolean wide = rail > 40;
 		// the name on top
 		if (wide) {
@@ -2789,30 +2786,16 @@ public class DeflinkScreen extends Screen {
 		boolean tip = false;
 		for (int[] r : railItems) {
 			Tab t = Tab.values()[r[0]];
-			int y = r[1], h = r[2];
-			boolean hov = mx >= fx && mx < x1 && my >= y && my < y + h, on = t == cur;
-			if (on) {
-				long now = System.currentTimeMillis();
-				float dt = Math.min(0.2f, (now - railAt) / 1000f);
-				railAt = now;
-				railGlow = railGlow < 0 || !Theme.moves() ? y : railGlow + (y - railGlow) * Math.min(1, dt * 18);
-				int gy = Math.round(railGlow);
-				ctx.fillGradient(fx + 2, gy, x1, gy + h, Theme.acc(0x48), Theme.acc(0x20));
-				ctx.fill(fx + 1, gy, fx + 3, gy + h, ACC);
-			}
-		}
-		for (int[] r : railItems) {
-			Tab t = Tab.values()[r[0]];
 			int y = r[1], h = r[2], is = Math.min(16, h - 2);
 			boolean hov = mx >= fx && mx < x1 && my >= y && my < y + h, on = t == cur;
 			float f = RAIL_HOVER.merge(t, 0f, Float::sum);
 			f += ((hov ? 1 : 0) - f) * (Theme.moves() ? 0.25f : 1);
 			RAIL_HOVER.put(t, f);
 			if (!on && f > 0.02f) ctx.fill(fx + 3, y, x1, y + h, (int) (f * 26) << 24 | 0xFFFFFF);
-			float ic = is * (1 + (on ? 0.1f : 0) + f * 0.12f);
+			float ic = is;
 			int ix = wide ? fx + 9 : fx + (rail - is) / 2 + 1;
-			View.item(ctx, new ItemStack(tabIcon(t)), ix - (ic - is) / 2 + (wide ? f * 2 : 0), y + (h - ic) / 2f, ic);
-			if (wide) ctx.drawText(textRenderer, t == Tab.NOTES ? "Notes" : t == Tab.HOST && !inTeam() ? "Join" : tabName(t), fx + 30 + Math.round(f * 2), y + (h - 8) / 2, on ? 0xFFFFFFFF : hov ? TXT : 0xFFB4B6BE, on);
+			View.item(ctx, new ItemStack(tabIcon(t)), ix - (ic - is) / 2, y + (h - ic) / 2f, ic);
+			if (wide) ctx.drawText(textRenderer, t == Tab.NOTES ? "Notes" : t == Tab.HOST && !inTeam() ? "Join" : tabName(t), fx + 30, y + (h - 8) / 2, on ? 0xFFFFFFFF : hov ? TXT : 0xFFB4B6BE, on);
 			int n = badge(t);
 			if (n > 0) {
 				String s2 = n > 99 ? "99" : String.valueOf(n);
@@ -2830,8 +2813,7 @@ public class DeflinkScreen extends Screen {
 	/** Page title, team, connection and search. */
 	private void renderHead(DrawContext ctx, int mx, int my) {
 		int hx = fx + rail + 3, x1 = fx + fw - 1;
-		Theme.wall(ctx, hx, fy + 1, x1, fy + HEAD - 1, 0xB4);
-		Theme.trimH(ctx, hx, x1, fy + HEAD - 1);
+		ctx.fill(hx + 5, fy + HEAD, x1 - 7, fy + HEAD + 1, 0x30FFFFFF);
 		View.item(ctx, new ItemStack(tabIcon(tab)), hx + 8, fy + 7, 16);
 		var m = ctx.getMatrices();
 		m.pushMatrix();
@@ -2867,12 +2849,10 @@ public class DeflinkScreen extends Screen {
 
 	@Override
 	public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
-		if (client.world == null) super.renderBackground(ctx, mouseX, mouseY, delta);
-		else {
-			// darker at the edges, lighter in the middle
-			ctx.fillGradient(0, 0, width, height / 2, 0xA0000000, 0x60000000);
-			ctx.fillGradient(0, height / 2, width, height, 0x60000000, 0xA0000000);
-		}
+		Theme.frame();
+		if (cfg().liveScene) Theme.scene(ctx, width, height);
+		else if (client.world == null) super.renderBackground(ctx, mouseX, mouseY, delta);
+		else ctx.fill(0, 0, width, height, 0x80000000);
 	}
 
 	@Override
@@ -3073,9 +3053,9 @@ public class DeflinkScreen extends Screen {
 			int x = getX(), y = getY(), w = getWidth(), h = getHeight();
 			hover += ((isSelected() ? 1 : 0) - hover) * (Theme.moves() ? 0.25f : 1);
 			Theme.well(ctx, x, y, x + w, y + h);
-			int k = x + 2 + (int) ((w - 8) * value);
-			ctx.fillGradient(x + 1, y + 1, k + 2, y + h - 1, Theme.acc(0x58), Theme.acc(0x30));
-			ctx.fill(k + 1, y + 1, k + 3, y + h - 1, Theme.mix(Theme.ACC, 0xFFFFFFFF, 0.15f + hover * 0.35f));
+			int k = x + (int) ((w - 7) * value);
+			ctx.fillGradient(x + 1, y + 2, k + 2, y + h - 2, Theme.acc(0x70), Theme.acc(0x40));
+			Theme.button(ctx, k, y, 7, h, hover, true, 0, true);
 			var tr = net.minecraft.client.MinecraftClient.getInstance().textRenderer;
 			String s = getMessage().getString();
 			if (tr.getWidth(s) > w - 8) s = tr.trimToWidth(s, w - 12) + "…";

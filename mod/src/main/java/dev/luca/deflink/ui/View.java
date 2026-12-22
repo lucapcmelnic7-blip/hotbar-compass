@@ -91,22 +91,14 @@ abstract class View {
 	int btn(DrawContext ctx, int bx, int by, int bw, int bh, String label, String icon, int color, Runnable r) {
 		boolean on = r != null, hv = on && over(bx, by, bw, bh);
 		float f = hover(label + bx + "," + (by + Math.round(scroll)), hv);
-		int t = Theme.mix(Theme.BTN, 0xFFFFFFFF, f * 0.10f), b = Theme.BTN2;
-		if (color != 0) { t = Theme.mix(t, color, 0.42f + f * 0.12f); b = Theme.mix(b, color, 0.30f); }
-		ctx.fill(bx + 1, by, bx + bw - 1, by + bh, 0xFF08080A);
-		ctx.fill(bx, by + 1, bx + bw, by + bh - 1, 0xFF08080A);
-		ctx.fillGradient(bx + 1, by + 1, bx + bw - 1, by + bh - 1, t, b);
-		ctx.fill(bx + 2, by + 1, bx + bw - 2, by + 2, 0x28FFFFFF);
-		int half = Math.round((bw - 4) / 2f * f);
-		if (half > 0) ctx.fill(bx + bw / 2 - half, by + bh - 2, bx + bw / 2 + half, by + bh - 1, Theme.ACC);
+		int col = Theme.button(ctx, bx, by, bw, bh, f, false, color, on);
 		ItemStack st = icon == null ? ItemStack.EMPTY : item(icon);
 		int iw = st.isEmpty() ? 0 : Math.min(16, bh - 4), gap = iw > 0 && !label.isEmpty() ? 3 : 0;
 		String l = tr.getWidth(label) > bw - 6 - iw - gap ? tr.trimToWidth(label, Math.max(4, bw - 9 - iw - gap)) + "…" : label;
 		int tw = label.isEmpty() ? 0 : tr.getWidth(l), sx = bx + (bw - iw - gap - tw) / 2;
 		if (iw > 0) item(ctx, st, sx, by + (bh - iw) / 2, iw);
-		if (tw > 0) ctx.drawText(tr, l, sx + iw + gap, by + (bh - 8) / 2, on ? Theme.mix(0xFFDFE0E5, 0xFFFFFFFF, f) : DIM, false);
-		if (!on) ctx.fill(bx + 1, by + 1, bx + bw - 1, by + bh - 1, 0x50000000);
-		else area(bx, by, bw, bh, r);
+		if (tw > 0) ctx.drawText(tr, l, sx + iw + gap, by + (bh - 8) / 2, col, true);
+		if (on) area(bx, by, bw, bh, r);
 		return bw;
 	}
 

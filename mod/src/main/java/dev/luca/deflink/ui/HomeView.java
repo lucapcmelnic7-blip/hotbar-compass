@@ -46,9 +46,7 @@ final class HomeView extends View {
 			int k = 0;
 			for (int j = 1; j < cols; j++) if (cy[j] < cy[k] - 4) k = j;
 			int cx = x + k * (cw + gap), yy = cy[k];
-			// cards come in one after the other
-			float in = Theme.in(openedAt + i * 35L, 260);
-			int off = Math.round((1 - in) * 14);
+			int off = 0;
 			if (yy + c.height > y - 20 && yy < y + h) {
 				boolean hot = c.go != null && over(cx, yy, cw, 16);
 				Theme.card(ctx, cx, yy + off, cx + cw, yy + off + c.height, hover("card" + c.title, hot) * 0.6f);
@@ -57,7 +55,6 @@ final class HomeView extends View {
 				if (c.go != null) { right(ctx, "›", cx + cw - 7, yy + off + 6, hot ? TXT : DIM); area(cx, yy, cw, 16, () -> s.go(c.go)); }
 				ctx.fill(cx + 6, yy + off + 18, cx + cw - 6, yy + off + 19, 0x18FFFFFF);
 				c.body.draw(ctx, cx + 7, yy + off + 23, cw - 14);
-				if (in < 1) ctx.fill(cx, yy + off, cx + cw, yy + off + c.height, (int) ((1 - in) * 220) << 24 | Theme.BOTTOM & 0xFFFFFF);
 			}
 			cy[k] = yy + c.height + gap;
 			i++;
@@ -71,16 +68,13 @@ final class HomeView extends View {
 	/** Team banner with the big buttons. */
 	private int hero(DrawContext ctx, int top) {
 		TeamStore ts = ts();
-		int hh = 58;
+		int hh = 64;
 		ctx.enableScissor(x - 2, y, x + w + 2, y + h);
-		ctx.fill(x, top, x + w, top + hh, 0xFF08080A);
-		Theme.wall(ctx, x + 1, top + 1, x + w - 1, top + hh - 1, 0x90);
-		ctx.fillGradient(x + 1, top + 1, x + w - 1, top + hh - 1, Theme.acc(0x26), 0x00000000);
-		Theme.trimH(ctx, x + 1, x + w - 1, top + hh - 3);
+		Theme.banner(ctx, x, top, x + w, top + hh);
 		boolean team = !ts.teamName.isEmpty();
 		var m = ctx.getMatrices();
 		m.pushMatrix();
-		m.translate(x + 8, top + 8 + (Theme.fancy() ? (float) Math.sin(System.currentTimeMillis() / 900.0) * 1.2f : 0));
+		m.translate(x + 8, top + 8);
 		m.scale(1.8f, 1.8f);
 		ctx.drawItem(ts.teamIconStack(), 0, 0);
 		m.popMatrix();
@@ -96,7 +90,7 @@ final class HomeView extends View {
 				{"Invite here", "minecraft:ender_pearl", (Runnable) ts::inviteToServer},
 				{"Photo", "minecraft:spyglass", (Runnable) () -> Photos.take("")},
 				{"Copy code", "minecraft:name_tag", (Runnable) () -> { mc.keyboard.setClipboard(dev.luca.deflink.team.TeamActions.currentCode()); ts.notice("Code copied. They paste it in Deflink › Join."); }}};
-		int n = b.length, bw = Math.min(92, (w - 16 - 3 * (n - 1)) / n), bx = x + 8, by = top + hh - 22;
+		int n = b.length, bw = (w - 16 - 3 * (n - 1)) / n, bx = x + 8, by = top + hh - 22;
 		for (Object[] o : b) { btn(ctx, bx, by, bw, 17, (String) o[0], bw < 70 ? null : (String) o[1], 0, (Runnable) o[2]); bx += bw + 3; }
 		ctx.disableScissor();
 		return hh;

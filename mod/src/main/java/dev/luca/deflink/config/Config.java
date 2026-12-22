@@ -256,6 +256,9 @@ public class Config {
 	public String theme = "auto";
 	/** The team's colour as accent instead of the theme's. */
 	public boolean themeTeamColor = false;
+	/** The place (with its creatures) behind the menu, and how dark the window over it is. */
+	public boolean liveScene = true;
+	public float panelDark = 0.68f;
 	/** Animations: 0 none, 1 some, 2 all. */
 	public int animations = 2;
 	/** Lite mode: everything heavy off, for weaker PCs. */
@@ -417,7 +420,9 @@ public class Config {
 			if (shareFps == 30) shareFps = 60;
 			if (shareRes == 720 || shareRes == 0) shareRes = 1080;
 		}
-		configVersion = 2;
+		if (configVersion < 3) theme = "axolotl"; // the new living places: start with one
+		panelDark = clamp(panelDark, 0.3f, 0.95f);
+		configVersion = 3;
 	}
 
 	private static float clamp(float v, float lo, float hi) {
