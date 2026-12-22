@@ -63,8 +63,8 @@ public class DeflinkClient implements ClientModInitializer {
 		deafenKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.deafen", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		panicKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.panic", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		shotKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.screenshot", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
-		noteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.note", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_N, cat));
-		photoKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.photo", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, cat));
+		noteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.note", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_X, cat));
+		photoKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.photo", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_I, cat));
 		KeyBinding.Category visualsCat = KeyBinding.Category.create(Identifier.of(MOD_ID, "visuals"));
 		emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.emotes", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Y, visualsCat));
 		wardrobeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.wardrobe", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, visualsCat));
