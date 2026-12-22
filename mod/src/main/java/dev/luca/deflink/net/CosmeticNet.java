@@ -40,6 +40,21 @@ public final class CosmeticNet {
 	private static final Map<String, byte[]> myImages = new ConcurrentHashMap<>();
 	private static volatile boolean started;
 
+	/** One sender per relay: writing to a dead or slow line can take ages, so the game thread never does it itself. */
+	private static final Map<String, java.util.concurrent.ThreadPoolExecutor> SENDERS = new ConcurrentHashMap<>();
+
+	private interface Send { void to(Mqtt m) throws Exception; }
+
+	private static void all(Send what) {
+		for (Map.Entry<String, Mqtt> e : conns.entrySet()) {
+			Mqtt m = e.getValue();
+			SENDERS.computeIfAbsent(e.getKey(), b -> new java.util.concurrent.ThreadPoolExecutor(1, 1, 0, java.util.concurrent.TimeUnit.SECONDS,
+					new java.util.concurrent.LinkedBlockingQueue<>(500), r -> { Thread t = new Thread(r, "Deflink cosmetics out " + b); t.setDaemon(true); return t; },
+					new java.util.concurrent.ThreadPoolExecutor.DiscardPolicy())) // 500 waiting = that relay is stuck; it gets everything again when it reconnects
+					.execute(() -> { try { what.to(m); } catch (Exception ignored) {} });
+		}
+	}
+
 	public static String id(String uuid) {
 		return uuid.replace("-", "").toLowerCase(java.util.Locale.ROOT);
 	}
@@ -123,11 +138,11 @@ public final class CosmeticNet {
 
 	/** Publish my cosmetics (kept by the brokers). */
 	public static void setMine(String uuid, JsonObject profile) {
-		myTopic = P + "p/" + id(uuid);
-		myProfile = Ident.seal(profile.toString());
-		for (Mqtt m : conns.values()) {
-			try { m.publish(myTopic, myProfile, true); } catch (Exception ignored) {}
-		}
+		String topic = P + "p/" + id(uuid);
+		byte[] sealed = Ident.seal(profile.toString());
+		myTopic = topic;
+		myProfile = sealed;
+		all(m -> { m.publish(topic, sealed, true); });
 	}
 
 	/** Publish a cape picture (kept by the brokers). */
@@ -135,16 +150,12 @@ public final class CosmeticNet {
 		if (png.length > MAX_IMAGE) return;
 		myImages.put(hash, png);
 		while (myImages.size() > 4) myImages.remove(myImages.keySet().iterator().next());
-		for (Mqtt m : conns.values()) {
-			try { m.publish(P + "i/" + hash, png, true); } catch (Exception ignored) {}
-		}
+		all(m -> { m.publish(P + "i/" + hash, png, true); });
 	}
 
 	public static void emote(String uuid, JsonObject e) {
 		byte[] d = Ident.seal(e.toString());
-		for (Mqtt m : conns.values()) {
-			try { m.publish(P + "e/" + id(uuid), d, false); } catch (Exception ignored) {}
-		}
+		all(m -> { m.publish(P + "e/" + id(uuid), d, false); });
 	}
 
 	/** Players we can see: get their cosmetics and emotes; stop listening for ones out of sight. */
@@ -174,9 +185,7 @@ public final class CosmeticNet {
 	// ---- used by the team list
 
 	static void publish(String topic, byte[] data, boolean retain) {
-		for (Mqtt m : conns.values()) {
-			try { m.publish(topic, data, retain); } catch (Exception ignored) {}
-		}
+		all(m -> { m.publish(topic, data, retain); });
 	}
 
 	/** Keep listening on a topic (also after reconnects). */
@@ -185,8 +194,6 @@ public final class CosmeticNet {
 	}
 
 	private static void sub(String t, boolean on) {
-		for (Mqtt m : conns.values()) {
-			try { if (on) m.subscribe(t); else m.unsubscribe(t); } catch (Exception ignored) {}
-		}
+		all(m -> { if (on) m.subscribe(t); else m.unsubscribe(t); });
 	}
 }
