@@ -1,0 +1,9 @@
+Deflink is MIT licensed (LICENSE-deflink.txt). It includes:
+
+- Concentus, a pure Java Opus codec (package dev.luca.deflink.opus). BSD licence, see LICENSE-concentus-opus.txt.
+  https://github.com/lostromb/concentus
+- JLayer 1.0.1 by JavaZOOM, the MP3 decoder (unchanged, as its own file in META-INF/jars). LGPL, see LICENSE-jlayer-LGPL.txt.
+  Source: https://repo1.maven.org/maven2/javazoom/jlayer/1.0.1/
+
+The backgrounds and creatures in the menu are pictures taken in Minecraft. NOT AN OFFICIAL MINECRAFT PRODUCT.
+NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.

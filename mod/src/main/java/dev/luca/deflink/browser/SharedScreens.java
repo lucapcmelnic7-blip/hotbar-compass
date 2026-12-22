@@ -142,7 +142,9 @@ public final class SharedScreens {
 		lastSend = now;
 		wasSharing = true;
 		JsonObject d = new JsonObject();
-		d.addProperty("url", url.length() > 600 ? url.substring(0, 600) : url);
+		// only the plain address: what comes after a ? can hold searches or logins
+		String shown = url.replaceFirst("[?#].*$", "");
+		d.addProperty("url", shown.length() > 200 ? shown.substring(0, 200) : shown);
 		d.addProperty("x", c.b3x); d.addProperty("y", c.b3y); d.addProperty("z", c.b3z);
 		d.addProperty("yaw", c.b3yaw);
 		d.addProperty("size", c.b3size);

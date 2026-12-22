@@ -10,6 +10,14 @@ public final class Version {
 	/** The jar we're running from, or null (development). */
 	public static volatile Path jar;
 
+	/**
+	 * Whether a new version may come straight from the host's PC. Only in the build passed around between friends: in the one
+	 * for everybody, the host can be a stranger, and nobody should be able to hand you a mod file.
+	 */
+	public static volatile boolean hostUpdates;
+	/** Where the mod can be downloaded, or "". */
+	public static volatile String page = "";
+
 	/** Is a newer than b? Compares numbers piece by piece ("2.10.0" > "2.9.3"). */
 	public static boolean newer(String a, String b) {
 		String[] x = a.split("[^0-9]+"), y = b.split("[^0-9]+");

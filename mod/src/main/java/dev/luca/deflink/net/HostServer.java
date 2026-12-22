@@ -722,7 +722,7 @@ public final class HostServer {
 	private void sendUpdate(Conn c, String nonce) throws Exception {
 		JsonObject u = Wire.msg("update");
 		Path jar = Version.jar;
-		if (jar == null || !Files.isRegularFile(jar) || Files.size(jar) > 7_000_000 || backupMode) u.addProperty("error", "The host can't share its version");
+		if (jar == null || !Files.isRegularFile(jar) || Files.size(jar) > 8_800_000 || backupMode || !Version.hostUpdates) u.addProperty("error", "The host can't share its version");
 		else {
 			byte[] d = Files.readAllBytes(jar);
 			u.addProperty("ver", Version.value);

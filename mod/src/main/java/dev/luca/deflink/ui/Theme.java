@@ -181,8 +181,10 @@ public final class Theme {
 		Scene.photo(ctx, look.id, false, w, h, 0, 0, w, h, 0xFFFFFFFF);
 		float k = fading();
 		if (k > 0) Scene.photo(ctx, before.id, false, w, h, 0, 0, w, h, alpha(0xFFFFFF, (int) (255 * k)));
-		Scene.actors(ctx, look.actors, w, h, 255);
-		Scene.air(ctx, look.air, w, h);
+		Scene.actors(ctx, Scene.guests(look.actors), w, h, 255);
+		// snow over the holidays (not under water or in the Nether, where it would look wrong)
+		boolean cold = Scene.season().equals("winter") && !look.air.equals("bubble") && !look.air.equals("ember");
+		Scene.air(ctx, cold ? "snow" : look.air, w, h);
 	}
 
 	private static float fading() { return before == null || anim() == 0 ? 0 : 1 - in(changedAt, 500); }

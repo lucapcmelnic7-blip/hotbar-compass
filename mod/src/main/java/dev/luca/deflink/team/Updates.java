@@ -11,7 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * One-click updates: the host has a newer Deflink, you say yes, and it comes straight from the host's PC.
+ * One-click updates between friends (not in the public build, see Version.hostUpdates): the host has a newer Deflink, you say yes, and it comes straight from the host's PC.
  * The file has to be signed by the host you know (checked while downloading); nothing is ever installed without your click.
  */
 public final class Updates {
@@ -42,12 +42,23 @@ public final class Updates {
 		}
 		if (asked) return;
 		asked = true;
+		if (!Version.hostUpdates) {
+			ts.toast("Deflink " + v + " is out", "Get it where you downloaded Deflink (yours: " + Version.value + ")", "minecraft:nether_star", 0xFF8FE388, null);
+			return;
+		}
 		ts.ask("Update Deflink to " + v + "?", "The host already has it. It's downloaded from the host's PC, checked, and put in place when you close Minecraft.",
 				"minecraft:nether_star", "Update", "Not now", Updates::install, null);
 	}
 
+	/** What the button on the home page does: fetch it from the host, or open the download page. */
+	public static void get() {
+		if (Version.hostUpdates) install();
+		else if (Version.page.startsWith("https://")) net.minecraft.util.Util.getOperatingSystem().open(java.net.URI.create(Version.page));
+		else TeamStore.get().notice("Get the new version where you downloaded Deflink");
+	}
+
 	public static void install() {
-		if (busy || ready != null) return;
+		if (!Version.hostUpdates || busy || ready != null) return;
 		busy = true;
 		state = "Downloading the update from the host...";
 		StandIn.background(() -> {
@@ -89,16 +100,7 @@ public final class Updates {
 	public static void onExit() {
 		if (ready == null || Version.jar == null || !Files.isRegularFile(Version.jar)) return;
 		try {
-			Path helper = ready.resolveSibling("swap.jar");
-			Files.copy(ready, helper, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-			String bin = System.getProperty("java.home") + java.io.File.separator + "bin" + java.io.File.separator;
-			Path java = Path.of(bin + "javaw.exe");
-			if (!Files.exists(java)) java = Path.of(bin + "java");
-			if (!Files.exists(java)) java = Path.of(bin + "java.exe");
-			// keeps the old file's name, so nothing is ever there twice
-			new ProcessBuilder(java.toString(), "-cp", helper.toString(), "dev.luca.deflink.util.Swap",
-					Long.toString(ProcessHandle.current().pid()), ready.toAbsolutePath().toString(), Version.jar.toAbsolutePath().toString())
-					.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+			dev.luca.deflink.util.Swap.launch(ready, Version.jar);
 		} catch (Exception e) {
 			DeflinkClient.LOGGER.warn("Could not start the update helper", e);
 		}

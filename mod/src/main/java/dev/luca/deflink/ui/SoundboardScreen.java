@@ -43,9 +43,16 @@ public class SoundboardScreen extends PanelScreen {
 		}
 		int by = py + ph - 50;
 		button(x, by, 90, "Add sound…", () -> {
-			String r = Soundboard.importWithPicker();
-			if (!r.isEmpty()) status = r;
-			rebuild();
+			if (picking) return;
+			picking = true;
+			// on its own thread: the file window and reading the sound would freeze the game
+			Thread t = new Thread(() -> {
+				String r;
+				try { r = Soundboard.importWithPicker(); } finally { picking = false; }
+				client.execute(() -> { if (!r.isEmpty()) status = r; if (client.currentScreen == this) rebuild(); });
+			}, "Deflink sound import");
+			t.setDaemon(true);
+			t.start();
 		});
 		button(x + 94, by, 60, "Stop", Soundboard::stop);
 		button(x + 158, by, w - 158, "For others: " + Math.round(c.soundboardVolume * 100) + "%", () -> {
@@ -60,6 +67,8 @@ public class SoundboardScreen extends PanelScreen {
 		});
 		button(x + 158, by + 24, w - 158, "Done", this::close);
 	}
+
+	private static volatile boolean picking;
 
 	private void rebuild() { clearAndInit(); }
 

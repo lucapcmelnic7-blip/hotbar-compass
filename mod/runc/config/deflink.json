@@ -235,6 +235,7 @@
   "theme": "auto",
   "themeTeamColor": false,
   "liveScene": true,
+  "seasons": true,
   "panelDark": 0.6,
   "animations": 0,
   "lite": false,

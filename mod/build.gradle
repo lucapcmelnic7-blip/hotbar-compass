@@ -81,3 +81,18 @@ fabricApi {
 		eula = true
 	}
 }
+
+// The jar for Modrinth / CurseForge: the same mod without "updates from the host's PC" (there the host can be a stranger)
+tasks.register('publicJar', Zip) {
+	dependsOn tasks.remapJar
+	archiveBaseName = 'deflink'
+	archiveVersion = project.version
+	archiveClassifier = 'public'
+	archiveExtension = 'jar'
+	destinationDirectory = layout.buildDirectory.dir('libs')
+	from(zipTree(tasks.remapJar.archiveFile)) {
+		exclude 'dev/luca/deflink/util/Swap*.class'
+		filesMatching('fabric.mod.json') { filter { it.replaceAll(/"deflink:channel":\s*"friends"/, '"deflink:channel": "public"') } }
+	}
+}
+tasks.build.dependsOn 'publicJar'

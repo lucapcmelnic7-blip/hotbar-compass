@@ -28,7 +28,8 @@ public final class KillEffects {
 	private static int lastTarget = -1;
 	private static long lastHit;
 	private static Vec3d lastPos;
-	private static final java.util.Set<Integer> done = new java.util.HashSet<>();
+	/** Kills just counted (a death message and the body both tell me): entity id -> when. A player keeps their id when they respawn, so this wears off. */
+	private static final java.util.Map<Integer, Long> done = new java.util.HashMap<>();
 
 	/** I hit something: if it dies soon after, that's my kill (works for mobs, and on servers that hide death messages). */
 	public static void onAttack(net.minecraft.entity.Entity e) {
@@ -64,8 +65,9 @@ public final class KillEffects {
 	}
 
 	private static void kill(int id, Vec3d at) {
-		if (!done.add(id)) return;
-		if (done.size() > 200) done.clear();
+		long now = System.currentTimeMillis();
+		done.values().removeIf(t -> now - t > 3000);
+		if (done.putIfAbsent(id, now) != null) return;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player == null || mc.world == null) return;
 		net.minecraft.entity.Entity victim = mc.world.getEntityById(id);

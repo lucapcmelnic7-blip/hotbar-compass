@@ -59,6 +59,7 @@ public final class Scene {
 		if (Theme.lite()) return;
 		double t = Theme.moves() ? System.currentTimeMillis() % 86_400_000L / 1000.0 : 9;
 		int i = 0;
+		DRAWN.clear();
 		for (Actor a : list) {
 			i++;
 			Sprite s = SPRITES.get(a.sprite);
@@ -76,6 +77,13 @@ public final class Scene {
 				x = a.y * w + (float) Math.sin(t * 0.7 + i * 1.7) * a.wave * w - sw / 2;
 			}
 			int f = (int) (t * s.frames / s.loop) % s.frames;
+			DRAWN.add(new Object[]{i, a.sprite, x, y, sw, sh});
+			// clicked just now: it hops (and the little hearts are drawn below)
+			Long pk = POKED.get(i);
+			if (pk != null) {
+				float pt = (System.currentTimeMillis() - pk) / 650f;
+				if (pt >= 1) POKED.remove(i); else y -= (float) Math.sin(pt * Math.PI) * sh * 0.35f;
+			}
 			boolean left = a.speed < 0;
 			var m = ctx.getMatrices();
 			m.pushMatrix();
@@ -85,6 +93,60 @@ public final class Scene {
 			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, pic("c_" + a.sprite), 0, 0, left ? (f + 1) * s.fw : f * s.fw, 0, s.fw, s.fh, left ? -s.fw : s.fw, s.fh, s.frames * s.fw, s.fh, alpha << 24 | 0xFFFFFF);
 			m.popMatrix();
 		}
+		// hearts from clicked creatures
+		long now = System.currentTimeMillis();
+		HEARTS.removeIf(o -> now - (long) o[2] > 1100);
+		for (double[] o : HEARTS) {
+			float k = (now - (long) o[2]) / 1100f;
+			int hx = (int) (o[0] + Math.sin(k * 5 + o[3]) * 5), hy = (int) (o[1] - k * 34), al = (int) (255 * Math.min(1, (1 - k) * 2)) << 24;
+			ctx.fill(hx + 1, hy, hx + 3, hy + 1, al | 0xFF7A9A); ctx.fill(hx + 4, hy, hx + 6, hy + 1, al | 0xFF7A9A);
+			ctx.fill(hx, hy + 1, hx + 7, hy + 3, al | 0xFF4A6E); ctx.fill(hx + 1, hy + 3, hx + 6, hy + 4, al | 0xF03A5E);
+			ctx.fill(hx + 2, hy + 4, hx + 5, hy + 5, al | 0xE02E52); ctx.fill(hx + 3, hy + 5, hx + 4, hy + 6, al | 0xD02448);
+		}
+	}
+
+	/** Where the creatures are right now {number, sprite, x, y, w, h}, which were clicked, and the hearts {x, y, when, turn}. */
+	private static final List<Object[]> DRAWN = new java.util.ArrayList<>();
+	private static final Map<Integer, Long> POKED = new HashMap<>();
+	private static final List<double[]> HEARTS = new java.util.ArrayList<>();
+
+	/** A click beside the window: if a creature is there it is happy about it. */
+	static boolean poke(double mx, double my) {
+		for (int n = DRAWN.size() - 1; n >= 0; n--) {
+			Object[] d = DRAWN.get(n);
+			float x = (Float) d[2], y = (Float) d[3], w = (Float) d[4], h = (Float) d[5];
+			if (mx < x || my < y || mx > x + w || my > y + h) continue;
+			if (POKED.containsKey((Integer) d[0])) return true;
+			long now = System.currentTimeMillis();
+			POKED.put((Integer) d[0], now);
+			for (int i = 0; i < 4; i++) HEARTS.add(new double[]{x + w * (0.25 + Math.random() * 0.5), y + Math.random() * h * 0.3, now, Math.random() * 6});
+			String s = (String) d[1];
+			String snd = s.startsWith("axolotl") ? "entity.axolotl.idle_air" : s.startsWith("parrot") ? "entity.parrot.ambient" : s.startsWith("fish") ? "entity.tropical_fish.flop" : switch (s) {
+				case "allay" -> "entity.allay.ambient_without_item"; case "bat" -> "entity.bat.ambient"; case "bee" -> "entity.bee.pollinate"; case "chicken" -> "entity.chicken.ambient";
+				case "dolphin" -> "entity.dolphin.play"; case "ghast" -> "entity.ghast.ambient"; case "happy_ghast" -> "entity.happy_ghast.ambient"; case "phantom" -> "entity.phantom.ambient"; default -> "entity.strider.happy";
+			};
+			net.minecraft.client.MinecraftClient.getInstance().getSoundManager().play(net.minecraft.client.sound.PositionedSoundInstance.master(
+					net.minecraft.sound.SoundEvent.of(Identifier.ofVanilla(snd)), 1.1f + (float) Math.random() * 0.2f, 0.5f));
+			return true;
+		}
+		return false;
+	}
+
+	/** "winter" around the holidays, "halloween" at the end of October, else "". */
+	static String season() {
+		if (!dev.luca.deflink.config.Config.get().seasons) return "";
+		var d = java.time.LocalDate.now();
+		int m = d.getMonthValue(), day = d.getDayOfMonth();
+		return m == 12 && day >= 10 || m == 1 && day <= 6 ? "winter" : m == 10 && day >= 24 || m == 11 && day == 1 ? "halloween" : "";
+	}
+
+	private static final List<Actor> BATS = List.of(swim("bat", 0.08f, 0.16f, 3.1f, 0.1f), swim("bat", 0.06f, 0.36f, -2.6f, 0.5f), swim("bat", 0.05f, 0.74f, 3.6f, 0.8f));
+
+	static List<Actor> guests(List<Actor> own) {
+		if (!season().equals("halloween")) return own;
+		List<Actor> l = new java.util.ArrayList<>(own);
+		l.addAll(BATS);
+		return l;
 	}
 
 	private static float rnd(int i, int k) { double v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return (float) (v - Math.floor(v)); }

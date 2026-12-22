@@ -119,6 +119,7 @@ public final class CustomSounds {
 
 	private static boolean play(Path path, float gain) {
 		if (!Files.isRegularFile(path)) return false;
+		while (AL10.alGetError() != AL10.AL_NO_ERROR) {} // an old error from something else is not ours
 		int buffer = buffer(path);
 		if (buffer == 0) return false;
 		int source = AL10.alGenSources();
@@ -138,6 +139,7 @@ public final class CustomSounds {
 		Iterator<Integer> it = playing.iterator();
 		while (it.hasNext()) {
 			int src = it.next();
+			if (!AL10.alIsSource(src)) { it.remove(); continue; } // the sound engine was restarted
 			if (AL10.alGetSourcei(src, AL10.AL_SOURCE_STATE) != AL10.AL_PLAYING) {
 				AL10.alDeleteSources(src);
 				it.remove();
@@ -153,7 +155,8 @@ public final class CustomSounds {
 			return 0;
 		}
 		Integer cached = buffers.get(key);
-		if (cached != null) return cached;
+		// after F3+T or a new audio device the old ones are gone
+		if (cached != null && AL10.alIsBuffer(cached)) return cached;
 		int buf = load(path);
 		if (buf != 0) buffers.put(key, buf);
 		return buf;
@@ -236,7 +239,7 @@ public final class CustomSounds {
 
 	/**
 	 * Opens the system file picker (on a background thread), copies the chosen file into
-	 * config/hotbarcompass/sounds and saves it in the config. The callback gets a status message.
+	 * the Deflink folder and saves it in the config. The callback gets a status message.
 	 */
 	public static void pickFile(Slot slot, Consumer<String> done) {
 		Thread t = new Thread(() -> {
@@ -248,7 +251,7 @@ public final class CustomSounds {
 				}
 				done.accept(install(slot, Path.of(chosen)));
 			});
-		}, "Hotbar Compass file picker");
+		}, "Deflink file picker");
 		t.setDaemon(true);
 		t.start();
 	}

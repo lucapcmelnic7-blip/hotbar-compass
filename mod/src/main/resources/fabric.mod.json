@@ -3,7 +3,7 @@
 	"id": "deflink",
 	"version": "${version}",
 	"name": "Deflink",
-	"description": "Private teammate mod: team chat, live teammate HP/armor/inventory, pings, shared marks, chess, voice and the hotbar compass. Hosted on your own PC. Open with J.",
+	"description": "Everything a group of friends needs, inside Minecraft: team chat and calls, screen share, pings, shared waypoints and builds, games, plus pets, emotes and cosmetics everyone with Deflink can see. No account, no server. Press J.",
 	"authors": [
 		"Luca"
 	],
@@ -26,6 +26,9 @@
 		"minecraft": "~1.21.11",
 		"java": ">=21",
 		"fabric-api": "*"
+	},
+	"custom": {
+		"deflink:channel": "friends"
 	},
 	"mixins": [
 		"deflink.mixins.json"

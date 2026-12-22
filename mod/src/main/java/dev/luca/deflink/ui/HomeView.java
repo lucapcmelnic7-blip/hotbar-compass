@@ -96,6 +96,30 @@ final class HomeView extends View {
 		return hh;
 	}
 
+	private static final String[] TIPS = {
+			"Hold %e for the emote wheel. Scroll for the second page, tap it quickly to repeat your last emote.",
+			"Tap %g to ping what you look at. Double tap means danger, hold it for all pings.",
+			"Give yourself a pet in Wardrobe › Pet. Crouch and look at it to stroke it.",
+			"Point at any item in the Wardrobe to try it on before you wear it.",
+			"Drop a PNG or GIF on the Wardrobe to make it your cape.",
+			"Hold %x to send a voice note, tap it to listen to the next one.",
+			"Click the animals behind this window.",
+			"Paste a list of materials into a project and the team sees what's still missing.",
+			"Ctrl+F finds any setting, page, emote or cosmetic.",
+			"Type @ and a name in the chat and that teammate hears a ping.",
+			"Your schematics from Litematica show up for the whole team on the same server.",
+			"Every theme has its own animals. Change it in Settings › Look & speed.",
+			"With the Photo button everybody gets the picture in the album, with the place it was taken.",
+			"Watching a teammate's screen? Ask for control and they decide with one click.",
+	};
+	private static int tip = (int) (System.currentTimeMillis() / 3_600_000 % TIPS.length);
+
+	private static String tipText() {
+		return TIPS[tip % TIPS.length].replace("%e", key(DeflinkClient.emoteKey)).replace("%g", key(DeflinkClient.pingKey)).replace("%x", key(DeflinkClient.noteKey));
+	}
+
+	private static String key(net.minecraft.client.option.KeyBinding k) { return k.isUnbound() ? "(a key you choose)" : k.getBoundKeyLocalizedText().getString(); }
+
 	private List<Card> cards() {
 		TeamStore ts = ts();
 		List<Card> l = new ArrayList<>();
@@ -103,7 +127,7 @@ final class HomeView extends View {
 		if (!Updates.available().isEmpty() || !Updates.state.isEmpty())
 			l.add(new Card("Update", "minecraft:nether_star", null, 58, (ctx, cx, cy, cw) -> {
 				para(ctx, Updates.state.isEmpty() ? "The host has Deflink " + Updates.available() + " (yours is " + dev.luca.deflink.net.Version.value + ")." : Updates.state, cx, cy, cw - 70, TXT, 3);
-				if (!Updates.isReady()) btn(ctx, cx + cw - 64, cy + 4, 64, 18, Updates.busy() ? "..." : "Update", null, Theme.ACC, Updates.busy() ? null : Updates::install);
+				if (!Updates.isReady()) btn(ctx, cx + cw - 64, cy + 4, 64, 18, Updates.busy() ? "..." : "Get it", null, Theme.ACC, Updates.busy() ? null : Updates::get);
 			}));
 		// who's there
 		List<TeamStore.Member> mates = new ArrayList<>();
@@ -213,6 +237,10 @@ final class HomeView extends View {
 				}
 			}));
 		}
+		l.add(new Card("Did you know?", "minecraft:lantern", null, 62, (ctx, cx, cy, cw) -> {
+			para(ctx, tipText(), cx, cy, cw, TXT, 3);
+			area(cx - 7, cy - 23, cw + 14, 62, () -> tip++);
+		}));
 		return l;
 	}
 

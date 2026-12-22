@@ -49,6 +49,9 @@ public class DeflinkClient implements ClientModInitializer {
 		Config.load();
 		net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(MOD_ID).ifPresent(mod -> {
 			dev.luca.deflink.net.Version.value = mod.getMetadata().getVersion().getFriendlyString();
+			var channel = mod.getMetadata().getCustomValue("deflink:channel");
+			dev.luca.deflink.net.Version.hostUpdates = channel != null && "friends".equals(channel.getAsString());
+			mod.getMetadata().getContact().get("homepage").ifPresent(p -> dev.luca.deflink.net.Version.page = p);
 			try { dev.luca.deflink.net.Version.jar = mod.getOrigin().getPaths().get(0); } catch (Exception ignored) {} // a dev build has no jar
 		});
 		dev.luca.deflink.net.StandIn.init();

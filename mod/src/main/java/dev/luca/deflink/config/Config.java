@@ -260,6 +260,8 @@ public class Config {
 	public boolean themeTeamColor = false;
 	/** The place (with its creatures) behind the menu, and how dark the window over it is. */
 	public boolean liveScene = true;
+	/** Snow over the holidays, bats around Halloween. */
+	public boolean seasons = true;
 	public float panelDark = 0.68f;
 	/** Animations: 0 none, 1 some, 2 all. */
 	public int animations = 2;

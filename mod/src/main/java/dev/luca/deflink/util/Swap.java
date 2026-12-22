@@ -25,4 +25,18 @@ public final class Swap {
 			}
 		}
 	}
+
+	/** Start the helper (from the game, as it closes). */
+	public static void launch(Path fresh, Path old) throws java.io.IOException {
+			Path helper = fresh.resolveSibling("swap.jar");
+			Files.copy(fresh, helper, StandardCopyOption.REPLACE_EXISTING);
+			String bin = System.getProperty("java.home") + java.io.File.separator + "bin" + java.io.File.separator;
+			Path java = Path.of(bin + "javaw.exe");
+			if (!Files.exists(java)) java = Path.of(bin + "java");
+			if (!Files.exists(java)) java = Path.of(bin + "java.exe");
+			// keeps the old file's name, so nothing is ever there twice
+			new ProcessBuilder(java.toString(), "-cp", helper.toString(), "dev.luca.deflink.util.Swap",
+					Long.toString(ProcessHandle.current().pid()), fresh.toAbsolutePath().toString(), old.toAbsolutePath().toString())
+					.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+	}
 }

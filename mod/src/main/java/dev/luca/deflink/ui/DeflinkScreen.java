@@ -1868,6 +1868,8 @@ public class DeflinkScreen extends Screen {
 				toggle(x, y, h2, "Voice notes in the world", () -> c.showNotes, v -> c.showNotes = v);
 				toggle(x2, y, h2, "Litematica layers together", () -> c.followLayers, v -> c.followLayers = v);
 				y += 22;
+				toggle(x, y, h2, "Snow and bats on holidays", () -> c.seasons, v -> c.seasons = v);
+				y += 22;
 				lookNoteY = y + 2;
 			}
 			case FRAMES -> {
@@ -2558,12 +2560,23 @@ public class DeflinkScreen extends Screen {
 
 	/** Pick a picture file for the cape (the system file picker). */
 	private void chooseCape() {
+		// the file window waits for you, so it gets its own thread (else the game would freeze behind it)
+		if (picking) return;
+		picking = true;
+		Thread t = new Thread(() -> { try { pickCape(); } finally { picking = false; } }, "Deflink file picker");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static volatile boolean picking;
+
+	private void pickCape() {
 		try (org.lwjgl.system.MemoryStack stack = org.lwjgl.system.MemoryStack.stackPush()) {
 			org.lwjgl.PointerBuffer filters = stack.mallocPointer(4);
 			for (String f : new String[]{"*.png", "*.gif", "*.jpg", "*.jpeg"}) filters.put(stack.UTF8(f));
 			filters.flip();
 			String file = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_openFileDialog("Pick a cape picture", null, filters, "Pictures (PNG, GIF, JPG)", false);
-			if (file != null) useCapeFile(java.nio.file.Path.of(file));
+			if (file != null) client.execute(() -> useCapeFile(java.nio.file.Path.of(file)));
 		} catch (Throwable t) {
 			wardStatus = "No file picker here: drop the picture on this window instead";
 		}
@@ -2982,7 +2995,9 @@ public class DeflinkScreen extends Screen {
 				return true;
 			}
 		}
-		return false;
+		// beside the window: the creatures like to be clicked
+		boolean inside = click.x() >= fx && click.x() < fx + fw && click.y() >= fy && click.y() < fy + fh;
+		return !inside && cfg().liveScene && Scene.poke(click.x(), click.y());
 	}
 
 	@Override

@@ -1,6 +1,7 @@
 package dev.luca.deflink.hud;
 
 import dev.luca.deflink.config.Config;
+import dev.luca.deflink.team.StateSender;
 import dev.luca.deflink.team.MateState;
 import dev.luca.deflink.team.TeamStore;
 import dev.luca.deflink.ui.Theme;
@@ -90,6 +91,8 @@ public final class TeamHud {
 		if (cfg.killFeed) killFeed(ctx, tr, w, h, ts);
 		if (cfg.voiceList) voiceList(ctx, tr, w, h, ts, mc);
 		toasts(ctx, tr, w, h, cfg, ts);
+		String pet = mc.currentScreen == null ? dev.luca.deflink.cosmetics.Pets.lookedAt(mc) : null;
+		if (pet != null) ctx.drawCenteredTextWithShadow(tr, pet, w / 2, h / 2 + 12, 0xE0FFFFFF);
 		if (!ts.notice.isEmpty() && System.currentTimeMillis() - ts.noticeTime < 5000) {
 			long age = System.currentTimeMillis() - ts.noticeTime;
 			float k = Math.min(Theme.in(ts.noticeTime, 200), Theme.moves() ? Math.min(1, (5000 - age) / 300f) : 1);
@@ -247,9 +250,12 @@ public final class TeamHud {
 		} else ctx.drawCenteredTextWithShadow(tr, Math.round(s[2]) + "m", (int) x, (int) (y + r + 3), 0xFFB9BECC);
 	}
 
+	private static int pinnedBottom;
+
 	/** The project you pinned, and an event that's about to start. */
 	private static void pinned(DrawContext ctx, TextRenderer tr, int w, int h, Config cfg) {
 		int y = Math.max(h / 2 - 60, cfg.toastPos.ax > 0.5f && cfg.toastPos.ay < 0.5f ? toastBottom : 0); // below the popups
+		pinnedBottom = 0;
 		long now = System.currentTimeMillis();
 		dev.luca.deflink.team.Docs.Doc ev = null;
 		for (var d : dev.luca.deflink.team.Docs.of("poll")) {
@@ -265,6 +271,7 @@ public final class TeamHud {
 			ctx.drawText(tr, t, x + 7, y + 4, 0xFFFFFFFF, true);
 			ctx.drawText(tr, c, x + tw - 6 - tr.getWidth(c), y + 4, s < 60 ? 0xFFFF7A6B : Theme.ACC, true);
 			y += 20;
+			pinnedBottom = y;
 		}
 		var p = cfg.pinnedProject.isEmpty() ? null : dev.luca.deflink.team.Docs.get("project", cfg.pinnedProject);
 		if (p == null) return;
@@ -272,6 +279,7 @@ public final class TeamHud {
 		String srv = dev.luca.deflink.net.Wire.str(p.d(), "srv", "");
 		int n = Math.min(6, goals.size()), pw = 118, ph = 17 + n * 13, x = w - pw - 4;
 		float all = dev.luca.deflink.team.Projects.progress(p.d());
+		pinnedBottom = y + ph + 6;
 		glass(ctx, x, y, pw, ph, 0x98, all >= 1 ? Theme.GOOD : Theme.ACC);
 		String pc = (int) (all * 100) + "%";
 		ctx.drawText(tr, tr.trimToWidth(dev.luca.deflink.net.Wire.str(p.d(), "title", ""), pw - 40), x + 7, y + 4, 0xFFFFFFFF, true);
@@ -613,7 +621,7 @@ public final class TeamHud {
 	/** Kill feed on the right: teammates' kills in green, teammates dying in red. */
 	private static void killFeed(DrawContext ctx, TextRenderer tr, int w, int h, TeamStore ts) {
 		long now = System.currentTimeMillis();
-		int y = h / 3;
+		int y = Math.max(h / 3, Math.max(pinnedBottom, Config.get().toastPos.ax > 0.5f && Config.get().toastPos.ay < 0.5f ? toastBottom : 0) + 2); // under the other things on the right
 		for (TeamStore.Kill k : new ArrayList<>(ts.kills)) {
 			long age = now - k.time;
 			if (age > 8000) continue;
@@ -775,7 +783,7 @@ public final class TeamHud {
 			if (sa == null || sb == null) return sa == null ? (sb == null ? a.name.compareToIgnoreCase(b.name) : 1) : -1;
 			return switch (cfg.frameSort) {
 				case NAME -> a.name.compareToIgnoreCase(b.name);
-				case DISTANCE -> Double.compare(sa.pos == null ? 1e9 : sa.pos.distanceTo(me), sb.pos == null ? 1e9 : sb.pos.distanceTo(me));
+				case DISTANCE -> Double.compare(far(sa, me, mc), far(sb, me, mc));
 				default -> Float.compare(sa.hp, sb.hp);
 			};
 		});
@@ -797,6 +805,10 @@ public final class TeamHud {
 			i++;
 		}
 		m.popMatrix();
+	}
+
+	private static double far(MateState s, Vec3d me, MinecraftClient mc) {
+		return s.pos == null || mc.world == null || !sameWorldAs(s.name, s.dim, s.server, mc.world.getRegistryKey().getValue().toString(), StateSender.currentServer(mc)) ? 1e9 : s.pos.distanceTo(me);
 	}
 
 	private static final java.util.Map<String, Long> FRAME_IN = new java.util.HashMap<>();
@@ -849,8 +861,10 @@ public final class TeamHud {
 			return;
 		}
 		String d = "";
-		if (cfg.frameDistance && ms.pos != null && !dead) d = Math.round(ms.pos.distanceTo(me)) + "m";
-		int dw = d.isEmpty() ? 0 : tr.getWidth(d) + (cfg.frameArrow ? 10 : 0) + 4;
+		// metres only make sense in the same world; otherwise say where they are
+		boolean here = mc.world != null && sameWorldAs(ms.name, ms.dim, ms.server, mc.world.getRegistryKey().getValue().toString(), StateSender.currentServer(mc));
+		if (cfg.frameDistance && ms.pos != null && !dead) d = here ? Math.round(ms.pos.distanceTo(me)) + "m" : elsewhere(ms, mc);
+		int dw = d.isEmpty() ? 0 : tr.getWidth(d) + (cfg.frameArrow && here ? 10 : 0) + 4;
 		if (dead) ctx.drawText(tr, "died", tx, y + 14, 0xFFFF6B6B, true);
 		else if (cfg.frameHearts && !ms.hidden.contains("health")) {
 			if (cfg.frameStyle == Config.FrameStyle.BAR) {
@@ -870,7 +884,7 @@ public final class TeamHud {
 		if (!d.isEmpty()) {
 			ctx.drawText(tr, d, rx - tr.getWidth(d), y + 14, 0xFFB4B6BE, true);
 			// a real arrow, turning towards them
-			if (cfg.frameArrow) {
+			if (cfg.frameArrow && here) {
 				float yaw = mc.player.getYaw(mc.getRenderTickCounter().getTickProgress(true)) + 180f;
 				pointer(ctx, rx - tr.getWidth(d) - 7, y + 17.5f, (float) Math.toRadians(Project.bearing(me, ms.pos) - yaw), Theme.ACC);
 			}
@@ -894,6 +908,16 @@ public final class TeamHud {
 			}
 		}
 		if (cfg.frameHidden && !ms.hidden.isEmpty()) ctx.fill(x + W - 3, y + 1, x + W - 1, y + 4, 0xFFFFAA00);
+	}
+
+	/** Short words for a teammate who isn't in my world. */
+	private static String elsewhere(MateState ms, MinecraftClient mc) {
+		if (ms.server != null && !ms.server.isEmpty() && !sameServer(ms.server, StateSender.currentServer(mc))) return "away";
+		String d = ms.dim == null ? "" : ms.dim.substring(ms.dim.indexOf(':') + 1);
+		return switch (d) {
+			case "overworld" -> "Overworld"; case "the_nether" -> "Nether"; case "the_end" -> "End";
+			default -> d.isEmpty() ? "away" : d.length() > 10 ? d.substring(0, 10).replace('_', ' ') : d.replace('_', ' ');
+		};
 	}
 
 	/** A small solid arrow, turned by an angle (0 = up). */
