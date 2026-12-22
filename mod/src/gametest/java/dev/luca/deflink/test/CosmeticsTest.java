@@ -42,6 +42,7 @@ public class CosmeticsTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		TestSpeed.set(context);
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
 			sp.getServer().runCommand("gamerule doDaylightCycle false");
 			sp.getServer().runCommand("time set 6000");

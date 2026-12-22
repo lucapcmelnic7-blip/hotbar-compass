@@ -22,7 +22,7 @@ public class HudTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		context.runOnClient(mc -> { mc.options.getViewDistance().setValue(3); mc.options.getSimulationDistance().setValue(5); });
+		TestSpeed.set(context);
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
 			sp.getServer().runCommand("gamerule doDaylightCycle false");
 			sp.getServer().runCommand("time set 6000");

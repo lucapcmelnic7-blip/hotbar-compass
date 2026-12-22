@@ -20,7 +20,7 @@ public class TeamFlowTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
-		context.runOnClient(mc -> { mc.options.getViewDistance().setValue(3); mc.options.getSimulationDistance().setValue(5); });
+		TestSpeed.set(context);
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
 			context.waitTicks(20);
 			context.runOnClient(mc -> TeamActions.create());
