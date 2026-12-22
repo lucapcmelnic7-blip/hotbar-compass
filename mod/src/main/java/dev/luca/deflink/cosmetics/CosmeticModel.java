@@ -48,7 +48,7 @@ public final class CosmeticModel {
 
 	final Identifier texture;
 	final float tw, th;
-	final boolean translucentGlow, hasGlow, hasQuads;
+	final boolean translucentGlow, hasGlow;
 	final String attach;
 	/** Default main / accent colours (RGB) for the tinted parts; null when nothing can be recoloured. */
 	public final int[] tints;
@@ -76,10 +76,9 @@ public final class CosmeticModel {
 			JsonArray t = j.getAsJsonArray("tints");
 			tints = new int[]{t.get(0).getAsInt(), t.size() > 1 ? t.get(1).getAsInt() : t.get(0).getAsInt()};
 		} else tints = null;
-		boolean[] glow = {false, false};
+		boolean[] glow = {false};
 		for (JsonElement e : j.getAsJsonArray("parts")) parts.add(part(e.getAsJsonObject(), glow));
 		hasGlow = glow[0];
-		hasQuads = glow[1];
 	}
 
 	private static float[] f3(JsonArray a) { return new float[]{a.get(0).getAsFloat(), a.get(1).getAsFloat(), a.get(2).getAsFloat()}; }
@@ -121,7 +120,6 @@ public final class CosmeticModel {
 			}
 			if (quad.glow) glow[0] = true;
 			p.quads.add(quad);
-			glow[1] = true;
 		}
 		for (JsonElement ce : o.getAsJsonArray("children")) p.children.add(part(ce.getAsJsonObject(), glow));
 		return p;
@@ -133,13 +131,12 @@ public final class CosmeticModel {
 	/** colors: the wearer's main and accent colour (RGB), or null for the defaults. */
 	public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, Animator anim, int[] colors) {
 		int[] c = colorsFor(colors);
-		queue.submitCustom(matrices, RenderLayers.entityCutoutNoCull(texture), (e, vc) -> emit(e, vc, light, false, anim, c, 1));
-		// flat pieces have two sides of their own, each with its own light: only the one you look at is drawn
-		if (hasQuads) queue.submitCustom(matrices, RenderLayers.entityCutout(texture), (e, vc) -> emit(e, vc, light, false, anim, c, 2));
+		// every piece has all its sides, each with its own light: only the ones you look at are drawn
+		queue.submitCustom(matrices, RenderLayers.entityCutout(texture), (e, vc) -> emit(e, vc, light, false, anim, c));
 		if (hasGlow) {
 			int full = LightmapTextureManager.MAX_LIGHT_COORDINATE;
 			// after the solid pieces, which it lies right on top of
-			queue.getBatchingQueue(1).submitCustom(matrices, RenderLayers.entityTranslucentEmissive(texture), (e, vc) -> emit(e, vc, full, true, anim, c, 3));
+			queue.getBatchingQueue(1).submitCustom(matrices, RenderLayers.entityTranslucentEmissive(texture), (e, vc) -> emit(e, vc, full, true, anim, c));
 		}
 	}
 
@@ -155,16 +152,16 @@ public final class CosmeticModel {
 	public void renderDirect(MatrixStack matrices, net.minecraft.client.render.VertexConsumerProvider vcp, int light) {
 		MatrixStack.Entry e = matrices.peek();
 		int[] c = colorsFor(null);
-		emit(e, vcp.getBuffer(RenderLayers.entityCutoutNoCull(texture)), light, false, null, c, 3);
-		if (hasGlow) emit(e, vcp.getBuffer(RenderLayers.entityTranslucentEmissive(texture)), LightmapTextureManager.MAX_LIGHT_COORDINATE, true, null, c, 3);
+		emit(e, vcp.getBuffer(RenderLayers.entityCutout(texture)), light, false, null, c);
+		if (hasGlow) emit(e, vcp.getBuffer(RenderLayers.entityTranslucentEmissive(texture)), LightmapTextureManager.MAX_LIGHT_COORDINATE, true, null, c);
 	}
 
-	private void emit(MatrixStack.Entry e, VertexConsumer vc, int light, boolean glowPass, Animator anim, int[] cols, int what) {
+	private void emit(MatrixStack.Entry e, VertexConsumer vc, int light, boolean glowPass, Animator anim, int[] cols) {
 		Matrix4f m = new Matrix4f();
-		for (Part p : parts) emitPart(p, m, e, vc, light, glowPass, anim, cols, what);
+		for (Part p : parts) emitPart(p, m, e, vc, light, glowPass, anim, cols);
 	}
 
-	private void emitPart(Part p, Matrix4f parent, MatrixStack.Entry e, VertexConsumer vc, int light, boolean glowPass, Animator anim, int[] cols, int what) {
+	private void emitPart(Part p, Matrix4f parent, MatrixStack.Entry e, VertexConsumer vc, int light, boolean glowPass, Animator anim, int[] cols) {
 		float rx = p.rot[0], ry = p.rot[1], rz = p.rot[2];
 		if (p.anim != null && anim != null) {
 			float[] d = anim.rot(p.name, p.anim);
@@ -172,9 +169,9 @@ public final class CosmeticModel {
 		}
 		Matrix4f m = new Matrix4f(parent).translate(p.pivot[0] / 16f, p.pivot[1] / 16f, p.pivot[2] / 16f)
 				.rotateZYX((float) Math.toRadians(rz), (float) Math.toRadians(ry), (float) Math.toRadians(rx));
-		if ((what & 1) != 0) for (Box b : p.boxes) if (b.glow == glowPass) { COLOR = cols[Math.min(2, Math.max(0, b.tint))]; box(b, m, e, vc, light); }
-		if ((what & 2) != 0) for (Quad q : p.quads) if (q.glow == glowPass) { COLOR = cols[Math.min(2, Math.max(0, q.tint))]; quad(q, m, e, vc, light); }
-		for (Part c : p.children) emitPart(c, m, e, vc, light, glowPass, anim, cols, what);
+		for (Box b : p.boxes) if (b.glow == glowPass) { COLOR = cols[Math.min(2, Math.max(0, b.tint))]; box(b, m, e, vc, light); }
+		for (Quad q : p.quads) if (q.glow == glowPass) { COLOR = cols[Math.min(2, Math.max(0, q.tint))]; quad(q, m, e, vc, light); }
+		for (Part c : p.children) emitPart(c, m, e, vc, light, glowPass, anim, cols);
 	}
 
 	private static final Vector3f TMP = new Vector3f(), NRM = new Vector3f();
@@ -188,14 +185,20 @@ public final class CosmeticModel {
 
 	private static void face(VertexConsumer vc, MatrixStack.Entry e, Matrix4f m, float[][] c, float[] uv, int light, float nx, float ny, float nz) {
 		m.transformDirection(nx, ny, nz, NRM).normalize();
-		Vector3f n = new Vector3f(NRM);
+		Vector3f n = thin ? lit(NRM.x, NRM.y, NRM.z) : new Vector3f(NRM);
 		vert(vc, e, m, c[0][0], c[0][1], c[0][2], uv[0], uv[1], light, n);
 		vert(vc, e, m, c[1][0], c[1][1], c[1][2], uv[2], uv[1], light, n);
 		vert(vc, e, m, c[2][0], c[2][1], c[2][2], uv[2], uv[3], light, n);
 		vert(vc, e, m, c[3][0], c[3][1], c[3][2], uv[0], uv[3], light, n);
 	}
 
+	/** True while drawing a thin piece (a feather, a board): its light comes from above on both sides. */
+	private static boolean thin;
+
+	private static Vector3f lit(float x, float y, float z) { return new Vector3f(x, -Math.max(0.8f, Math.abs(y)), z).normalize(); }
+
 	private static void box(Box b, Matrix4f m, MatrixStack.Entry e, VertexConsumer vc, int light) {
+		thin = !b.glow && Math.min(b.t[0] - b.f[0], Math.min(b.t[1] - b.f[1], b.t[2] - b.f[2])) <= 0.6f;
 		float x1 = b.f[0], y1 = b.f[1], z1 = b.f[2], x2 = b.t[0], y2 = b.t[1], z2 = b.t[2];
 		face(vc, e, m, new float[][]{{x1, y1, z1}, {x2, y1, z1}, {x2, y1, z2}, {x1, y1, z2}}, b.uv[0], light, 0, -1, 0);
 		face(vc, e, m, new float[][]{{x1, y2, z2}, {x2, y2, z2}, {x2, y2, z1}, {x1, y2, z1}}, b.uv[1], light, 0, 1, 0);
@@ -203,6 +206,7 @@ public final class CosmeticModel {
 		face(vc, e, m, new float[][]{{x1, y1, z2}, {x2, y1, z2}, {x2, y2, z2}, {x1, y2, z2}}, b.uv[3], light, 0, 0, 1);
 		face(vc, e, m, new float[][]{{x1, y1, z1}, {x1, y1, z2}, {x1, y2, z2}, {x1, y2, z1}}, b.uv[4], light, -1, 0, 0);
 		face(vc, e, m, new float[][]{{x2, y1, z2}, {x2, y1, z1}, {x2, y2, z1}, {x2, y2, z2}}, b.uv[5], light, 1, 0, 0);
+		thin = false;
 	}
 
 	private static void quad(Quad q, Matrix4f m, MatrixStack.Entry e, VertexConsumer vc, int light) {
@@ -213,9 +217,8 @@ public final class CosmeticModel {
 			for (int i = 0; i < 4; i++) {
 				m.transformDirection(q.n[i][0], q.n[i][1], q.n[i][2], NRM).normalize();
 				// thin things like wings get light from above on both sides (y points down here), so neither side looks dirty
-				float up = -Math.max(0.8f, Math.abs(NRM.y));
-				n[i] = new Vector3f(NRM.x, up, NRM.z).normalize();
-				b[i] = new Vector3f(-NRM.x, up, -NRM.z).normalize();
+				n[i] = q.glow ? new Vector3f(NRM) : lit(NRM.x, NRM.y, NRM.z);
+				b[i] = q.glow ? new Vector3f(NRM).negate() : lit(-NRM.x, -NRM.y, -NRM.z);
 			}
 			float[] uv = q.uv;
 			vert(vc, e, m, p[0][0], p[0][1], p[0][2], uv[0], uv[1], light, n[0]);
