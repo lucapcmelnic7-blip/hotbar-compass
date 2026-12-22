@@ -1,69 +1,51 @@
 # Deflink
 
-A private Fabric 1.21.11 client mod for one team of friends. Only the mod is needed: one teammate presses
-**Create a team** and gets a code (`DFL-XXXX-XXXX-XXXX`); everyone else pastes it (or clicks it in Minecraft
-chat) and the host accepts them. The host's PC keeps the team; messages travel encrypted through free public
-relays, so there's no server, port forwarding or tunnel. (A direct playit.gg address still works under Advanced.)
-It also includes the hotbar compass.
+**Deflink is everything a group of friends needs, inside Minecraft.** One of you presses *Create a team* and gets a code. The others paste it. That's all: no account, no server to rent, no ports to open.
 
-`mod/` is the mod. `cd mod && ./gradlew build` puts the jar in `mod/build/libs/` (GitHub Actions builds it on
-every push to the `deflink` branch and puts the jar on the `deflink-builds` branch).
-Everyone in a team needs the same Deflink version.
+Press **J**.
 
-## What it does
+## Together
+- **Team chat and calls** with voice notes, pictures, polls and events
+- **Screen share** inside the game, up to 1080p. You can ask to take control; the other one decides, and Esc always takes it back
+- **Live team frames**: health, armour, totems, distance. Everybody chooses what they share
+- **Pings**: tap **G** on anything, double tap for danger, hold for the wheel
+- **Projects**: paste a list of materials and see what is still missing from the chests you've opened
+- **Waypoints, death markers, a stash search, a photo album, weekly awards**
+- **Games** while you wait: chess (with bots), battleship, checkers and poker with chips that are worth nothing
+- With **Litematica**: your schematics show up for the whole team, and so do layer changes
 
-The menu (J) has two halves: **Team** (everything Deflink) and **Visuals** (cosmetics, emotes, the compass,
-shield and sounds).
+## Look good
+Everyone with Deflink sees these, also people who aren't in your team.
+- **32 pets** that follow you: axolotls, a mini dragon, a ghastling, a puppy, a copper golem... Name yours. Crouch and look at it to stroke it
+- **43 emotes** and 6 for two people. Hold **Y** for the wheel
+- **Wings, hats, tails, capes, auras, trails and kill effects.** Drop any picture or GIF on the wardrobe to make it your cape
+- Point at anything in the wardrobe to try it on first
 
-- **Cosmetics** that every Deflink player sees: angel, demon, dragon and butterfly wings, backpack, quiver,
-  halo, crown, top/witch/cowboy hats, beanie, santa hat, sunglasses, mask, capes (3 built in, or your own
-  PNG/GIF, animated too), particle auras and trails. Wardrobe with a live, turnable preview of you.
-  Shared through the free public relays (retained messages), so no server is needed.
-  `/deflink hidecosmetics NAME` hides someone's; "Only teammates'" shows just your team's
-- **Emotes**: 17 smooth keyframed emotes (wave, clap, cheer, groove, disco, headbang, bow, flex...), an emote
-  wheel (hold Y), third-person camera while emoting (`/deflink emote NAME`)
-- **Kill effects**: lightning, confetti, blood, souls, boom, void, where players you kill die
-- **Cosmetic sets**: save looks and switch in one click; optional "hide cosmetics in fights"
-- **3D chunk share**: the "3D" button in chat sends the chunk you stand in; teammates turn it around
-  with real block textures
-- **Powder snow outline** (Visuals > Compass & more)
-- **Who's talking**: a Discord-style list with heads that light up
+## A menu you want to open
+15 themes with real Minecraft places and animals swimming, flying or falling through them. Click the animals.
 
-- **Setup wizard** on first open (join or create, a PvP / Survival / Minimal look, the keys)
-- **Team chat** and private messages, with history saved on the host's PC; `@name` mentions, typing indicator
-- **Live teammate info**: health, armor, effects, totem/cart/pearl counters, inventory, position and server,
-  above their heads and in team frames. Each player chooses what they share (also per teammate)
-- **Sound warnings**: teammate low on health, totem popped, out of totems, armor breaking, died
-- **Pings** like CS2: round badges with icons and pulse rings. Tap G: mobs and enemy players = enemy, dropped items,
-  chests and ores = loot; double tap = danger, sneak = loot, **hold G for the round ping wheel**
-  (go, enemy, defend, help, loot, danger, screenshot, quick chat). Shared enemy marks, death beacons
-- **Item requests** from any item (creative-style browser with search), answered with R
-- **Team waypoints** (in the world and on the compass), **team stash** (search every chest teammates opened;
-  ender chests never), **kill feed** and **team stats** (K/D, pops)
-- **Screen share** (~8 fps, 480p, smaller when the line is slow) and **remote control** of a teammate's Minecraft:
-  only after they press R, Esc takes control back, a banner shows while it's on
-- **Litematica**: your schematic placements show up for teammates on the same server (they need Litematica too)
-- **Voice**: hold B to talk. Opus-compressed (about 5 KB/s instead of 43), with gap filling for lost packets
-- **Screenshots** to the chat (compressed, about 10x smaller), **join a teammate's server**
-- **Chess** with teammates or 5 bots by strength (400 to 2000), detailed pieces, premoves, right-drag arrows,
-  arrow keys to review the game
-- **Above heads**: Full, Compact, Minimal or Bar style with a live preview, durability %, own armor HUD
-- **Invites**: "Copy invite", or `/deflink invite`; a team code in Minecraft chat gets a clickable [Join team]
-- **Fix-it** button (Join/Members tab, or `/deflink fix`): checks internet, relays, Minecraft login and the host,
-  says what to do, and reconnects
-- **Fast reconnect**: all relays are tried at once and the one that worked last is used first
-- **Hosting**: admins can keep a backup copy and take over while the host is offline
-- The **hotbar compass** with teammates, pings and deaths on it; shield colour and custom sounds
+## Works with
+Needs **Fabric API**. Tried together with Sodium, Iris, Lithium, Entity Culling, Simple Voice Chat, Litematica, Mod Menu, 3D Skin Layers, Not Enough Animations, First-person Model, AppleSkin, Jade and others.
+Optional: *Simple Voice Chat* (your soundboard plays there too), *Litematica*, *MCEF Modern* (a web browser in the menu, on your screen or pinned in the world).
 
-Keys: **J** menu, **G** ping (hold = wheel), **B** talk. Chat wheel, screenshot and hide-everything keys can be
-bound in Controls. Commands: `/deflink`, `/deflink join CODE`, `/deflink invite`, `/deflink waypoint NAME`, `/deflink stash`,
-`/deflink fix`, `/deflink setup`.
+The server doesn't need Deflink. Some servers don't allow mods that show teammates or mark enemies: read their rules, and switch off what they don't want in Settings.
 
-Voice uses [Concentus](https://github.com/lostromb/concentus), a pure-Java Opus port, included under its BSD
-license (`META-INF/LICENSE-concentus-opus.txt`) in the package `dev.luca.deflink.opus`.
+## Privacy, in plain words
+Deflink has no server of its own, so here is where things go:
+- **Team messages, calls and screen share** are encrypted between you and your team. They travel through free public message relays (HiveMQ, EMQX and Mosquitto), or straight between your PCs when that is possible. For the straight line, your teammate's PC learns your IP address, and a public STUN server (Google or Cloudflare) is asked for it.
+- **The team's history** (chat, projects, album) is stored on the host's PC, with a copy on the PCs of its admins.
+- **Your cosmetics and emotes** are public: your Minecraft id and what you wear are kept on those same relays, so others can see them. This happens when you join a world.
+- **To prove who you are**, Deflink uses the normal Minecraft login check (the one every server does). It never sees your password.
+- Your team is in the public list only if the host turns that on.
+- Links to YouTube or Spotify in the chat are looked up on those sites to show a title and picture.
 
-## Tests
+*Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.*
 
-`mod/devtests/run.sh` runs plain-Java tests for the chess rules (perft), the team host
-(login, approval, chat, DMs, history, keepalives, flood, removal, saving) and team codes through MQTT brokers.
-See the script for what it needs.
+
+## Building
+`cd mod && ./gradlew build` makes two jars in `mod/build/libs/`: the one for friends, and `-public`, which cannot take updates from a host's PC (that one is for Modrinth). GitHub Actions builds both on every push to the `deflink` branch and puts them on `deflink-builds`.
+
+Tests: `mod/devtests/run.sh` (chess rules, games, team host, relays, direct line; plain Java) and `./gradlew runClientGameTest` (in the real game).
+
+## Licences
+Deflink is MIT licensed. It includes [Concentus](https://github.com/lostromb/concentus) (Opus, BSD) and JLayer (MP3, LGPL): see `META-INF/THIRD-PARTY.txt` in the jar.
