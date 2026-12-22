@@ -54,7 +54,7 @@ public class ChatWheelScreen extends Screen {
 		float deg = (float) ((Math.toDegrees(Math.atan2(dx, -dy)) + 360) % 360);
 		hover = dist < r1 * 0.6 ? -1 : Math.floorMod(Math.round(deg / (360f / n)), n);
 		int[] colors = new int[n];
-		java.util.Arrays.fill(colors, 0xFFE89868);
+		java.util.Arrays.fill(colors, dev.luca.deflink.ui.Theme.ACC);
 		Ring.draw(ctx, cx, cy, r1, r2, n, hover, colors, dist < r1 * 0.6 ? Float.NaN : deg);
 		for (int i = 0; i < n; i++) {
 			double a = Math.toRadians(i * 360.0 / n);
@@ -63,7 +63,7 @@ public class ChatWheelScreen extends Screen {
 			ctx.drawItem(ICONS[i % ICONS.length], x - 8, y - 13);
 			ctx.drawCenteredTextWithShadow(textRenderer, textRenderer.trimToWidth(opts.get(i), r2 - r1 + 10), x, y + 5, i == hover ? 0xFFFFFFFF : 0xFFB8BAC0);
 		}
-		ctx.drawCenteredTextWithShadow(textRenderer, hover < 0 ? "TEAM" : "SEND", cx, cy - 4, hover < 0 ? 0xFF8A8C92 : 0xFFE89868);
+		ctx.drawCenteredTextWithShadow(textRenderer, hover < 0 ? "TEAM" : "SEND", cx, cy - 4, hover < 0 ? 0xFF8A8C92 : dev.luca.deflink.ui.Theme.ACC);
 		ctx.drawCenteredTextWithShadow(textRenderer, clickMode ? "Click to send  ·  Esc = cancel" : "Release to send  ·  Right-click = ping", cx, cy + r2 + 8, 0xFF9A9CA2);
 	}
 

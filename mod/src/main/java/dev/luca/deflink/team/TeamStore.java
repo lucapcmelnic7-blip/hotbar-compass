@@ -119,7 +119,7 @@ public final class TeamStore {
 
 	public void ask(String text, String sub, String item, String yesLabel, String noLabel, Runnable yes, Runnable no) {
 		Toast t = new Toast();
-		t.text = text; t.sub = sub; t.item = item; t.color = 0xFFE89868; t.time = System.currentTimeMillis();
+		t.text = text; t.sub = sub; t.item = item; t.color = dev.luca.deflink.ui.Theme.ACC; t.time = System.currentTimeMillis();
 		t.yes = yes; t.no = no; t.yesLabel = yesLabel; t.noLabel = noLabel;
 		toasts.add(t);
 		while (toasts.size() > 4) toasts.remove(0);
@@ -306,6 +306,37 @@ public final class TeamStore {
 	}
 
 	private long reconnectAt;
+	/** When the line to the team broke (0 = fine). */
+	private long lostAt;
+	/** Which team this is (stays the same when its code or name changes). */
+	public String teamId = "";
+
+	/** Forget everything about the team. */
+	public void reset() {
+		teamId = teamName = teamIcon = teamTag = role = code = "";
+		teamColor = 0xE89868;
+		hostIsBackup = false;
+		lostAt = reconnectAt = 0;
+		openChat = "team";
+		members.clear(); mates.clear(); chats.clear(); unread.clear(); pendingList.clear(); pings.clear();
+		waypoints.clear(); kills.clear(); stash.clear(); deaths.clear(); requests.clear(); toasts.clear(); stats.clear();
+		typing.clear(); chessInbox.clear(); historyLoading.clear(); historyEnd.clear();
+		ScreenShare.stopAll();
+		RemoteControl.stopAll(null);
+		LitematicaShare.clear();
+		dev.luca.deflink.browser.SharedScreens.clear();
+		StashTracker.reset();
+		Docs.reset();
+		dev.luca.deflink.team.games.Games.reset();
+	}
+
+	/** Everyone looks offline until we're back. */
+	private void allOffline() {
+		for (Member mem : members.values()) mem.online = false;
+		for (MateState ms : mates.values()) ms.offline = true;
+		LitematicaShare.clear();
+		ScreenShare.stopAll();
+	}
 
 	/** Keep the code we join with in sync with the team's current code. Returns true if it changed. */
 	private boolean rememberCode(Config cfg) {
@@ -321,6 +352,9 @@ public final class TeamStore {
 		String t = Wire.str(m, "t", "");
 		switch (t) {
 			case "welcome" -> {
+				String id = Wire.str(m, "id", "");
+				if (!id.equals(teamId)) reset(); // another team than last time: nothing of the old one stays
+				teamId = id;
 				teamName = Wire.str(m, "team", "");
 				readStyle(m);
 				role = Wire.str(m, "role", "MEMBER");
@@ -332,6 +366,7 @@ public final class TeamStore {
 				historyLoading.clear();
 				historyEnd.clear();
 				stats.clear();
+				Docs.welcome(m);
 				for (JsonElement e : m.getAsJsonArray("history")) addChat(e.getAsJsonObject(), false);
 				if (m.has("marks")) for (JsonElement e : m.getAsJsonArray("marks")) applyMark(e.getAsJsonObject());
 				if (m.has("stats")) for (Map.Entry<String, JsonElement> e : m.getAsJsonObject("stats").entrySet()) stats.put(e.getKey(), e.getValue().getAsJsonObject());
@@ -349,7 +384,24 @@ public final class TeamStore {
 					b.addProperty("address", cfg.publicAddress);
 					TeamClient.get().send(b);
 				}
-				notice(hostIsBackup ? "Connected to the backup host" : "Connected to " + teamName);
+				notice(hostIsBackup ? "Connected (a teammate stands in for the host)" : "Connected to " + teamName);
+				if (!Updates.available().isEmpty()) Updates.offer(); // works together, but the host has something newer
+				long tookOver = dev.luca.deflink.net.StandIn.tookOverAt();
+				if (!HostServer.isRunning()) dev.luca.deflink.net.StandIn.background(() -> {
+					if (tookOver > 0 && !Wire.bool(m, "backup")) {
+						// we stood in as host: hand everything from that time back (the host keeps the higher-ranked version of conflicts)
+						JsonObject mine = HostServer.replicaSince(tookOver);
+						JsonObject mm = TeamClient.mergeMessage(mine.getAsJsonArray("history"));
+						if (mine.has("team")) mm.add("team", mine.get("team"));
+						TeamClient.get().sendBulk(mm);
+						dev.luca.deflink.net.StandIn.handedBack();
+						MinecraftClient.getInstance().execute(() -> notice("The host is back. Everything from while you stood in was handed over."));
+					}
+					// my copy of the team (to stand in with): ask for what it's missing
+					JsonObject q = Wire.msg("sync_req");
+					q.addProperty("since", HostServer.replicaNewest(id));
+					TeamClient.get().send(q);
+				});
 			}
 			case "members" -> {
 				teamName = Wire.str(m, "team", teamName);
@@ -363,7 +415,7 @@ public final class TeamStore {
 				code = Wire.str(m, "code", code);
 				if (rememberCode(Config.get())) Config.save();
 				notice("The team code changed. You're moved over automatically.");
-				reconnectAt = System.currentTimeMillis() + 1500;
+				reconnectAt = System.currentTimeMillis() + 700;
 			}
 			case "presence" -> {
 				String u = Wire.str(m, "uuid", "");
@@ -376,25 +428,46 @@ public final class TeamStore {
 					if (ms != null) ms.offline = true;
 				}
 			}
+			case "roster" -> {
+				// who's really there, every few seconds: puts right anything that got lost on the way
+				java.util.Set<String> on = new java.util.HashSet<>();
+				for (JsonElement e : m.getAsJsonArray("on")) on.add(e.getAsString());
+				for (Member mem : members.values()) mem.online = on.contains(mem.uuid);
+				for (MateState ms : mates.values()) ms.offline = !on.contains(ms.uuid);
+			}
 			case "disconnected" -> {
-				ScreenShare.stopAll();
+				// usually back within a second: keep showing everyone, tick() cleans up if it takes longer
+				lostAt = System.currentTimeMillis();
 				RemoteControl.stopAll("Disconnected");
-				LitematicaShare.clear();
-				for (Member mem : members.values()) mem.online = false;
-				for (MateState ms : mates.values()) ms.offline = true;
 				pendingList.clear();
 				historyLoading.clear();
 			}
+			case "refused" -> {
+				String why = Wire.str(m, "why", "The host said no");
+				if (why.startsWith("You were removed")) TeamActions.thrownOut(why, false);
+				else if (why.startsWith("Different Deflink version")) Updates.offer();
+				else toast("Can't join the team", why, "minecraft:barrier", 0xFFFF7A6B, null);
+			}
+			case "team_gone" -> TeamActions.thrownOut(Wire.str(m, "why", "The host closed this team."), true);
+			case "doc" -> Docs.received(m);
+			case "blob" -> Docs.fileArrived(m);
+			case "week" -> Docs.weekArrived(m);
+			case "p2p" -> dev.luca.deflink.stream.Lines.signalled(m);
+			case "bshare" -> dev.luca.deflink.browser.SharedScreens.receive(m);
+			case "game" -> dev.luca.deflink.team.games.Games.receive(m);
 			case "pending_list" -> {
 				pendingList.clear();
 				for (JsonElement e : m.getAsJsonArray("list")) pendingList.add(e.getAsJsonObject());
-				if (!pendingList.isEmpty()) toast(pendingList.size() + " join request(s)", "Open Deflink > Host", "minecraft:name_tag", 0xFFE89868, null);
+				if (!pendingList.isEmpty()) toast(pendingList.size() + " join request(s)", "Open Deflink > Host", "minecraft:name_tag", dev.luca.deflink.ui.Theme.ACC, null);
 			}
-			case "sync" -> HostServer.saveReplica(m.getAsJsonObject("team"), m.getAsJsonArray("history"));
+			case "sync" -> dev.luca.deflink.net.StandIn.background(() -> HostServer.saveReplica(m.getAsJsonObject("team"),
+					m.has("history") && m.get("history").isJsonArray() ? m.getAsJsonArray("history") : null));
 			case "state" -> {
 				String from = Wire.str(m, "from", "");
 				MateState ms = mates.computeIfAbsent(from, MateState::new);
 				ms.name = nameOf(from);
+				Member who = members.get(from);
+				if (who != null) who.online = true;
 				Warnings.before(ms);
 				ms.update(m);
 				Warnings.after(ms);
@@ -439,16 +512,6 @@ public final class TeamStore {
 			case "share" -> ScreenShare.receive(m);
 			case "ctl" -> RemoteControl.receive(m);
 			case "schem" -> LitematicaShare.receive(m);
-			case "merge_back" -> {
-				// we stood in as host: hand everything from that time back (the host keeps the higher-ranked version of conflicts)
-				long since = TeamClient.get().takeoverTime();
-				JsonObject mine = HostServer.replicaSince(since);
-				JsonObject mm = TeamClient.mergeMessage(mine.getAsJsonArray("history"));
-				if (mine.has("team")) mm.add("team", mine.get("team"));
-				TeamClient.get().send(mm);
-				TeamClient.get().clearTakeover();
-				notice("The host is back. Everything from while you stood in was handed over.");
-			}
 			default -> {}
 		}
 	}
@@ -508,11 +571,11 @@ public final class TeamStore {
 			if (!ch.equals(openChat) || !(MinecraftClient.getInstance().currentScreen instanceof dev.luca.deflink.ui.DeflinkScreen)) {
 				unread.merge(ch, 1, Integer::sum);
 				if (c.kind.equals("text")) {
-					toast(c.mentionsMe ? c.name + " mentioned you" : c.name, c.text, null, c.mentionsMe ? 0xFFE89868 : 0xFFFFFFFF, null);
+					toast(c.mentionsMe ? c.name + " mentioned you" : c.name, c.text, null, c.mentionsMe ? dev.luca.deflink.ui.Theme.ACC : 0xFFFFFFFF, null);
 					if (c.mentionsMe) Warnings.playId("minecraft:block.note_block.bell");
 					else Warnings.play(Config.get().alertMessage);
 				} else if (c.kind.equals("wheel")) {
-					toast(c.name + ": " + c.text, null, null, 0xFFE89868, null);
+					toast(c.name + ": " + c.text, null, null, dev.luca.deflink.ui.Theme.ACC, null);
 					Warnings.playId("minecraft:block.note_block.pling");
 				}
 			}
@@ -541,6 +604,7 @@ public final class TeamStore {
 		m.addProperty("kind", kind);
 		m.addProperty("text", text);
 		if (extra != null) for (Map.Entry<String, JsonElement> e : extra.entrySet()) m.add(e.getKey(), e.getValue());
+		if (kind.equals("text")) Docs.count("msgs", 1);
 		TeamClient.get().send(m);
 	}
 
@@ -566,10 +630,17 @@ public final class TeamStore {
 		Config cfg = Config.get();
 		pings.removeIf(p -> now - p.time > cfg.pingSeconds * 1000L);
 		deaths.removeIf(d -> now - d.time > cfg.deathBeaconSeconds * 1000L);
-		toasts.removeIf(t -> now - t.time > (t.request != null ? 15_000 : 6_000));
+		toasts.removeIf(t -> now - t.time > (t.yes != null ? 45_000 : t.request != null ? 15_000 : 6_000)); // questions wait until you can answer them
 		requests.removeIf(r -> now - r.time > 120_000);
 		mates.values().removeIf(ms -> ms.offline && now - ms.receivedAt > cfg.deadKeepSeconds * 1000L);
 		typing.values().removeIf(v -> now - (Long) v[1] > 5000);
+		if (TeamClient.get().isOnline()) lostAt = 0;
+		else if (lostAt > 0 && now - lostAt > 12_000) { lostAt = 0; allOffline(); }
+		// a teammate who hasn't said anything for a long time while marked online is only "quiet": the roster decides
+		Docs.tick();
+		Projects.tick();
+		Polls.tick();
+		dev.luca.deflink.team.games.Games.tick();
 		if (reconnectAt > 0 && now > reconnectAt) {
 			reconnectAt = 0;
 			TeamClient.get().reconnect();

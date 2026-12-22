@@ -56,6 +56,8 @@ final class WebImpl {
 		if (browser.getTextureView() != null) tex.set(browser.getTexture(), browser.getTextureView());
 	}
 
+	static com.mojang.blaze3d.textures.GpuTextureView view() { return browser == null ? null : browser.getTextureView(); }
+
 	static void open(String url) {
 		Config.get().browserUrl = url;
 		if (browser == null) { pendingUrl = url; start(); return; }

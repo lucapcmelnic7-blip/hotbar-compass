@@ -66,24 +66,24 @@ public class DButton extends ButtonWidget {
 		long now = System.currentTimeMillis();
 		float dt = lastFrame == 0 ? 0 : Math.min(0.1f, (now - lastFrame) / 1000f);
 		lastFrame = now;
-		hoverAnim += ((hover ? 1 : 0) - hoverAnim) * Math.min(1, dt * 14);
+		hoverAnim += ((hover ? 1 : 0) - hoverAnim) * (Theme.moves() ? Math.min(1, dt * 14) : 1);
 		pressAnim = Math.max(0, pressAnim - dt * 5);
 		float hv = hoverAnim;
 		// body with rounded corners and a soft vertical gradient
-		int top = selected ? 0xFF4A3426 : mix(0xFF34343C, 0xFF464652, hv);
-		int bot = selected ? 0xFF2E2019 : mix(0xFF24242A, 0xFF30303A, hv);
+		int top = selected ? Theme.mix(Theme.BTN, Theme.ACC, 0.30f) : mix(Theme.BTN, Theme.mix(Theme.BTN, 0xFFFFFFFF, 0.12f), hv);
+		int bot = selected ? Theme.mix(Theme.BTN2, Theme.ACC, 0.16f) : mix(Theme.BTN2, Theme.mix(Theme.BTN2, 0xFFFFFFFF, 0.08f), hv);
 		ctx.fill(x + 1, y, x + w - 1, y + h, 0xFF09090B);
 		ctx.fill(x, y + 1, x + w, y + h - 1, 0xFF09090B);
 		ctx.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, top, bot);
 		// top light and bottom accent
-		ctx.fill(x + 2, y + 1, x + w - 2, y + 2, selected ? 0x50FFC090 : mix(0x22FFFFFF, 0x48FFFFFF, hv));
-		if (selected) ctx.fill(x + 2, y + h - 2, x + w - 2, y + h - 1, 0xFFE89868);
+		ctx.fill(x + 2, y + 1, x + w - 2, y + 2, selected ? Theme.acc(0x60) : mix(0x22FFFFFF, 0x48FFFFFF, hv));
+		if (selected) ctx.fill(x + 2, y + h - 2, x + w - 2, y + h - 1, dev.luca.deflink.ui.Theme.ACC);
 		else if (hv > 0.02f) {
 			// the copper line grows out from the middle on hover
 			int half = Math.round((w - 4) / 2f * hv);
-			ctx.fill(x + w / 2 - half, y + h - 2, x + w / 2 + half, y + h - 1, 0xE0E89868);
+			ctx.fill(x + w / 2 - half, y + h - 2, x + w / 2 + half, y + h - 1, dev.luca.deflink.ui.Theme.acc(0xE0));
 		}
-		if (pressAnim > 0) ctx.fill(x + 1, y + 1, x + w - 1, y + h - 1, ((int) (pressAnim * 70) << 24) | 0xFFD0A0);
+		if (pressAnim > 0) ctx.fill(x + 1, y + 1, x + w - 1, y + h - 1, ((int) (pressAnim * 70) << 24) | 0xFFFFFF & Theme.mix(Theme.ACC, 0xFFFFFFFF, 0.4f));
 		if (!active && !selected) ctx.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0x60000000);
 
 		TextRenderer tr = MinecraftClient.getInstance().textRenderer;

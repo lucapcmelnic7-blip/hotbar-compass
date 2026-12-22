@@ -1,18 +1,15 @@
 package dev.luca.deflink.ui;
 
-import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 
 /** A small Deflink-styled window (deepslate header, copper trim, solid dark body). */
 abstract class PanelScreen extends Screen {
-	static final int ACC = 0xFFE89868, TXT = 0xFFEBECF0, MUT = 0xFF96989F, DIM = 0xFF64666E;
+	static int ACC = dev.luca.deflink.ui.Theme.acc(0xFF);
+	static final int TXT = 0xFFEBECF0, MUT = 0xFF96989F, DIM = 0xFF64666E;
 	static final int GOOD = 0xFF55FF55, WARN = 0xFFFFD24A, BAD = 0xFFFF5555;
-	private static final Identifier DEEPSLATE = Identifier.ofVanilla("textures/block/deepslate_tiles.png");
-	private static final Identifier COPPER = Identifier.ofVanilla("textures/block/cut_copper.png");
 
 	protected final Screen parent;
 	protected int px, py, pw, ph;
@@ -44,22 +41,16 @@ abstract class PanelScreen extends Screen {
 
 	@Override
 	public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+		Theme.frame();
+		ACC = Theme.ACC;
 		ctx.fill(0, 0, width, height, 0x90000000);
-		float open = Math.min(1f, (System.currentTimeMillis() - openedAt) / 70f);
-		ctx.fill(px, py, px + pw, py + ph, 0xFF000000);
-		ctx.fill(px + 1, py + 1, px + pw - 1, py + ph - 1, 0xFF1C1C1F);
-		ctx.enableScissor(px + 1, py + 1, px + pw - 1, py + 29);
-		for (int tx = px + 1; tx < px + pw - 1; tx += 16) {
-			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, DEEPSLATE, tx, py + 1, 0f, 0f, 16, 16, 16, 16);
-			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, DEEPSLATE, tx, py + 17, 0f, 0f, 16, 16, 16, 16);
-			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, COPPER, tx, py + 27, 0f, 6f, 16, 2, 16, 16);
-		}
-		ctx.disableScissor();
-		ctx.fill(px + 1, py + 1, px + pw - 1, py + 27, 0xB4101012);
-		ctx.fill(px + 1, py + 29, px + pw - 1, py + 30, 0xFF0E0E10);
-		ctx.fill(px + 1, py + 1, px + pw - 1, py + 2, 0x30FFFFFF);
+		Theme.shadow(ctx, px, py, px + pw, py + ph);
+		Theme.body(ctx, px, py, px + pw, py + ph);
+		Theme.wall(ctx, px + 1, py + 1, px + pw - 1, py + 27, 0xB0);
+		Theme.trimH(ctx, px + 1, px + pw - 1, py + 27);
 		ctx.drawText(textRenderer, "Deflink", px + 10, py + 10, ACC, true);
 		ctx.drawText(textRenderer, getTitle().getString(), px + 56, py + 10, MUT, false);
+		float open = Theme.in(openedAt, 110);
 		if (open < 1f) ctx.fill(px, py, px + pw, py + ph, ((int) ((1 - open) * 160) << 24) | 0x101012);
 	}
 

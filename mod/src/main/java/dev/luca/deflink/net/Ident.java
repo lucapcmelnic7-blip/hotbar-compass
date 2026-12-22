@@ -122,6 +122,44 @@ public final class Ident {
 		}
 	}
 
+	/** My signature under some text: {"pk": my key, "s": signature}. */
+	public static JsonObject sign(String text) {
+		JsonObject o = new JsonObject();
+		try {
+			Signature s = Signature.getInstance("Ed25519");
+			s.initSign(me().getPrivate());
+			s.update(text.getBytes(StandardCharsets.UTF_8));
+			o.addProperty("pk", myPub());
+			o.addProperty("s", B64.encodeToString(s.sign()));
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+		return o;
+	}
+
+	/** Did the holder of this key sign this text? */
+	public static boolean check(String pk, String text, String sig) {
+		try {
+			Signature s = Signature.getInstance("Ed25519");
+			s.initVerify(KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(D64.decode(pk))));
+			s.update(text.getBytes(StandardCharsets.UTF_8));
+			return s.verify(D64.decode(sig));
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
+	/** Opens a signed envelope if it was signed by exactly this key; else null. */
+	public static String openFrom(String pk, byte[] payload) {
+		try {
+			JsonObject env = JsonParser.parseString(new String(payload, StandardCharsets.UTF_8)).getAsJsonObject();
+			String d = env.get("d").getAsString();
+			return pk.equals(env.get("pk").getAsString()) && check(pk, d, env.get("s").getAsString()) ? d : null;
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
 	/** First key seen for a player is remembered; a different one later is refused. */
 	private static synchronized boolean pinned(String id, String pk) {
 		loadPins();
@@ -166,7 +204,7 @@ public final class Ident {
 
 	public static String pub(KeyPair k) { return B64.encodeToString(k.getPublic().getEncoded()); }
 
-	private static SecretKeySpec shared(PrivateKey mine, String theirPub) throws Exception {
+	static SecretKeySpec shared(PrivateKey mine, String theirPub) throws Exception {
 		PublicKey their = KeyFactory.getInstance("X25519").generatePublic(new X509EncodedKeySpec(D64.decode(theirPub)));
 		KeyAgreement ka = KeyAgreement.getInstance("X25519");
 		ka.init(mine);

@@ -42,11 +42,17 @@ public class DeflinkClient implements ClientModInitializer {
 	public static final String MOD_ID = "deflink";
 	public static final Logger LOGGER = LoggerFactory.getLogger("Deflink");
 
-	public static KeyBinding openKey, wheelKey, pingKey, talkKey, panicKey, shotKey, muteKey, deafenKey;
+	public static KeyBinding openKey, wheelKey, pingKey, talkKey, panicKey, shotKey, muteKey, deafenKey, noteKey, photoKey;
 
 	@Override
 	public void onInitializeClient() {
 		Config.load();
+		net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(MOD_ID).ifPresent(mod -> {
+			dev.luca.deflink.net.Version.value = mod.getMetadata().getVersion().getFriendlyString();
+			try { dev.luca.deflink.net.Version.jar = mod.getOrigin().getPaths().get(0); } catch (Exception ignored) {} // a dev build has no jar
+		});
+		dev.luca.deflink.net.StandIn.init();
+		dev.luca.deflink.stream.Lines.init();
 		KeyBinding.Category cat = KeyBinding.Category.create(Identifier.of(MOD_ID, "main"));
 		openKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, cat));
 		// only 3 keys by default: J menu, G ping (hold = wheel), B talk. The rest can be bound in Controls.
@@ -57,6 +63,8 @@ public class DeflinkClient implements ClientModInitializer {
 		deafenKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.deafen", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		panicKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.panic", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		shotKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.screenshot", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
+		noteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.note", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_N, cat));
+		photoKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.photo", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, cat));
 		KeyBinding.Category visualsCat = KeyBinding.Category.create(Identifier.of(MOD_ID, "visuals"));
 		emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.emotes", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Y, visualsCat));
 		wardrobeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.wardrobe", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, visualsCat));
@@ -69,9 +77,6 @@ public class DeflinkClient implements ClientModInitializer {
 				(ctx, tc) -> Safe.run("compass", () -> compass.render(ctx, tc)));
 		HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR, Identifier.of(MOD_ID, "team"),
 				(ctx, tc) -> {
-					// once per frame: screen share pictures and remote control input go out at full speed
-					Safe.run("screen share", dev.luca.deflink.team.ScreenShare::tick);
-					Safe.run("remote control", () -> dev.luca.deflink.team.RemoteControl.tick(MinecraftClient.getInstance()));
 					Safe.run("team HUD", () -> TeamHud.render(ctx, tc));
 				});
 		dev.luca.deflink.ui.PauseCard.register();
@@ -107,6 +112,8 @@ public class DeflinkClient implements ClientModInitializer {
 			}
 			return net.minecraft.util.ActionResult.PASS;
 		});
+		// weekly awards: blocks placed and mined
+		net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents.AFTER.register((world, player, pos, state) -> dev.luca.deflink.team.Docs.count("mined", 1));
 		// cosmetics on players
 		net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
 			if (renderer instanceof net.minecraft.client.render.entity.PlayerEntityRenderer pr) {
@@ -119,7 +126,7 @@ public class DeflinkClient implements ClientModInitializer {
 			TeamClient.get().retryNow(); // a world join often means the network is back
 			Config cfg = Config.get();
 			if (!cfg.wizardDone && !setUpAlready()) {
-				TeamStore.get().toast("Press J to set up Deflink", "Takes 20 seconds", "minecraft:spyglass", 0xFFE89868, null);
+				TeamStore.get().toast("Press J to set up Deflink", "Takes 20 seconds", "minecraft:spyglass", dev.luca.deflink.ui.Theme.ACC, null);
 			}
 		}));
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
@@ -130,12 +137,16 @@ public class DeflinkClient implements ClientModInitializer {
 			Config cfg = Config.get();
 			if (cfg.hostOnStart) {
 				TeamStore ts = TeamStore.get();
-				HostServer.start(false, ts.myUuid(), ts.myName());
+				String err = HostServer.start(false, ts.myUuid(), ts.myName());
+				if (err != null) ts.notice("Your team couldn't be opened: " + err);
 			}
 			if (HostServer.isRunning() || !cfg.teamAddress.isBlank() || dev.luca.deflink.net.Link.isTeamCode(cfg.inviteCode)) TeamClient.get().start();
 		}));
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+			Safe.run("update", dev.luca.deflink.team.Updates::onExit);
 			Safe.run("voice stop", Voice::stop);
+			Safe.run("lines stop", dev.luca.deflink.stream.Lines::stop);
+			Safe.run("team stop", () -> TeamClient.get().stop());
 			Safe.run("host stop", HostServer::stop);
 		});
 
@@ -144,9 +155,18 @@ public class DeflinkClient implements ClientModInitializer {
 		if (Boolean.getBoolean("deflink.shots")) ClientTickEvents.END_CLIENT_TICK.register(Shots::tick);
 	}
 
+	/** Every frame, when the whole picture is drawn. */
+	public static void frameEnd() {
+		Safe.run("screen share", dev.luca.deflink.team.ScreenShare::tick);
+		Safe.run("browser share", dev.luca.deflink.browser.SharedScreens::frameEnd);
+		Safe.run("photos", dev.luca.deflink.team.Photos::frameEnd);
+		Safe.run("remote control", () -> dev.luca.deflink.team.RemoteControl.tick(MinecraftClient.getInstance()));
+	}
+
 	private static void tick(MinecraftClient mc) {
-		Safe.run("team messages", () -> TeamClient.get().drain());
+		Safe.run("team messages", () -> TeamClient.get().drain(TeamStore.get()::handle));
 		Safe.run("team", () -> TeamStore.get().tick());
+		Safe.run("stand-in", dev.luca.deflink.net.StandIn::tick);
 		Safe.run("sounds", CustomSounds::tick);
 		Safe.run("sharing", StateSender::tick);
 		Safe.run("voice", Voice::tick);
@@ -157,6 +177,9 @@ public class DeflinkClient implements ClientModInitializer {
 		Safe.run("kill fx", () -> { dev.luca.deflink.cosmetics.KillEffects.tick(mc); dev.luca.deflink.cosmetics.KillEffects.tickRuns(mc); dev.luca.deflink.team.Streaks.tick(mc); });
 		Safe.run("emote fx", () -> dev.luca.deflink.cosmetics.EmoteFx.tick(mc));
 		Safe.run("browser", () -> dev.luca.deflink.browser.BrowserHud.tick(mc));
+		Safe.run("voice notes", () -> dev.luca.deflink.team.VoiceNotes.tick(mc));
+		Safe.run("awards", () -> dev.luca.deflink.team.Awards.tick(mc));
+		Safe.run("death markers", () -> Events.tick(mc));
 		Safe.run("team list", dev.luca.deflink.net.TeamDirectory::tick);
 		Safe.run("duo emotes", () -> dev.luca.deflink.team.DuoEmotes.tick(mc));
 		if (mc.world != null && mc.world.getTime() % 1200 == 0) Safe.run("keys", dev.luca.deflink.net.Ident::savePins);
@@ -191,6 +214,8 @@ public class DeflinkClient implements ClientModInitializer {
 		}
 		while (pingKey.wasPressed()) {} // handled below by watching the key itself
 		pingKey(mc);
+		while (photoKey.wasPressed()) if (mc.currentScreen == null && mc.player != null) dev.luca.deflink.team.Photos.take("");
+		while (noteKey.wasPressed()) {} // VoiceNotes watches the key itself
 		while (shotKey.wasPressed()) Images.sendScreenshot("team");
 		if (wheelKey.isPressed() && mc.currentScreen == null && mc.player != null) {
 			mc.setScreen(new ChatWheelScreen());
@@ -203,7 +228,7 @@ public class DeflinkClient implements ClientModInitializer {
 
 	/** Every Deflink key, for the key editor in the menu. */
 	public static KeyBinding[] allKeys() {
-		return new KeyBinding[]{openKey, pingKey, talkKey, muteKey, deafenKey, emoteKey, wheelKey, shotKey, wardrobeKey, panicKey};
+		return new KeyBinding[]{openKey, pingKey, talkKey, noteKey, photoKey, muteKey, deafenKey, emoteKey, wheelKey, shotKey, wardrobeKey, panicKey};
 	}
 
 	private static net.minecraft.client.gui.screen.Screen pendingScreen;

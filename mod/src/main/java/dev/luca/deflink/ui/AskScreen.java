@@ -38,11 +38,12 @@ public class AskScreen extends PanelScreen {
 				|| cur instanceof net.minecraft.client.gui.screen.ingame.HandledScreen<?>
 				|| cur instanceof net.minecraft.client.gui.screen.GameMenuScreen;
 		if (!over || cur instanceof AskScreen) return;
+		if (cur == null && dev.luca.deflink.cosmetics.Cosmetics.fighting()) return; // not in the middle of a fight: it waits
 		long now = System.currentTimeMillis();
 		for (TeamStore.Toast t : TeamStore.get().toasts) {
 			if (!t.isPopup() || t.answered || t.shown) continue;
 			if (t.request != null && t.request.dismissed) continue;
-			if (now - t.time > LIFE) continue;
+			if (now - t.time > 45_000) continue;
 			mc.setScreen(new AskScreen(t, cur));
 			return;
 		}

@@ -1,26 +1,19 @@
-#!/bin/sh
-# Plain-Java tests for the parts of Deflink that don't need Minecraft: chess rules, the team host,
-# and team-code connections through MQTT brokers.
-# Needs a JDK and a Gson jar: GSON_JAR=/path/to/gson.jar ./run.sh
-# The team-code test also needs two MQTT brokers on 127.0.0.1:1883 and :1884 (e.g. node + aedes);
-# it is skipped unless LINK_TEST=1.
+#!/bin/bash
+# Plain-Java tests for the parts of Deflink that don't need Minecraft: chess, the other games, the team connection
+# (host, reconnecting, slow relays, updates), the direct PC-to-PC line and the video codec.
+# Needs a JDK (21+) and a Gson jar: GSON_JAR=/path/to/gson.jar ./run.sh
 set -e
 cd "$(dirname "$0")"
 SRC=../src/main/java/dev/luca/deflink
 OUT=$(mktemp -d)
-NET="$SRC/net/CosmeticNet.java $SRC/net/HostServer.java $SRC/net/Outbox.java $SRC/net/Wire.java $SRC/net/Link.java $SRC/net/Mqtt.java $SRC/net/Pipe.java $SRC/util/SafeFiles.java"
-
 echo "== chess"
-javac -d "$OUT/chess" $(find stubs/chess -name '*.java') $SRC/team/Chess.java ChessTest.java
-java -cp "$OUT/chess" dev.luca.deflink.team.ChessTest
-
-echo "== team host"
-javac -cp "$GSON_JAR" -d "$OUT/host" $(find stubs/host -name '*.java') $NET HostTest.java LinkTest.java CosmeticTest.java
-java -cp "$OUT/host:$GSON_JAR" dev.luca.deflink.net.HostTest
-
-if [ "$LINK_TEST" = "1" ]; then
-  echo "== team code (brokers)"
-  java -cp "$OUT/host:$GSON_JAR" dev.luca.deflink.net.LinkTest
-  echo "== cosmetics (brokers)"
-  java -Ddeflink.brokers=127.0.0.1:1883,127.0.0.1:1884 -cp "$OUT/host:$GSON_JAR" dev.luca.deflink.net.CosmeticTest
-fi
+javac -cp "$GSON_JAR" -d "$OUT/chess" $(find stubs/chess -name '*.java') $SRC/team/Chess.java ChessTest.java
+java -cp "$OUT/chess:$GSON_JAR" dev.luca.deflink.team.ChessTest
+echo "== games"
+javac -cp "$GSON_JAR" -d "$OUT/games" $SRC/team/games/{Engine,Checkers,Battleship,Poker}.java GamesTest.java
+java -cp "$OUT/games:$GSON_JAR" dev.luca.deflink.team.games.GamesTest
+echo "== team connection"
+javac -cp "$GSON_JAR" -d "$OUT/net" $(find stubs/host -name '*.java') $SRC/net/{HostServer,Outbox,Wire,Link,Mqtt,Pipe,Relay,TeamClient,TeamDocs,Version,Ident,Direct}.java $SRC/util/SafeFiles.java TinyBroker.java TeamTest.java DirectTest.java
+java -cp "$OUT/net:$GSON_JAR" dev.luca.deflink.net.TeamTest
+java -cp "$OUT/net:$GSON_JAR" dev.luca.deflink.net.DirectTest
+# video: javac -d /tmp/v $SRC/video/*.java VideoTest.java; java -Xmx3g -cp /tmp/v dev.luca.deflink.video.VideoTest picture.png 1280 720 1000 60

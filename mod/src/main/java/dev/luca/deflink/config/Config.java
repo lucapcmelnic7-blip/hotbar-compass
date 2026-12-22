@@ -69,8 +69,8 @@ public class Config {
 	public String teamAddress = "";
 	/** Invite code typed when joining. */
 	public String inviteCode = "";
-	/** The message relay that worked last time (tried first, for instant reconnect). */
-	public String lastBroker = "";
+	/** Team code -> the key of its host, remembered the first time we joined (proves updates and "team closed" notes). */
+	public Map<String, String> hostKeys = new LinkedHashMap<>();
 	/** False until the first-time setup has been done or skipped. */
 	public boolean wizardDone = false;
 	/** Backup host addresses the host told us about. */
@@ -127,6 +127,8 @@ public class Config {
 			cardPearls = true, cardGapples = false, cardCrystals = false, cardDistance = true, cardHidden = true;
 	/** Above heads: the item in their hand, and their whole hotbar. */
 	public boolean cardHand = true, cardHotbar = true;
+	/** Health above heads as a smooth bar instead of hearts. */
+	public boolean cardBar = false;
 	/** Armor durability as a % under each piece (cards), and lowest armor % (frames). */
 	public boolean cardDurability = true, frameDurability = false;
 	/** Your own armor with durability, above the hotbar. */
@@ -145,6 +147,8 @@ public class Config {
 	public boolean shareStash = true;
 	/** Share my Litematica placements with the team (and show theirs). */
 	public boolean shareLitematica = true;
+	/** Litematica render layers move together for the whole team. */
+	public boolean followLayers = true;
 	/** Cosmetics I wear: slot name -> id. */
 	public Map<String, String> cosmetics = new java.util.LinkedHashMap<>();
 	/** My own cape picture (hash), frames and ms per frame (GIFs). */
@@ -194,7 +198,7 @@ public class Config {
 	public boolean powderSnowOutline = true;
 	/** Screen share I ask for when watching: frames per second, lines (0 = full size), JPEG quality. */
 	public boolean openMic = false;
-	public int shareFps = 30, shareRes = 720;
+	public int shareFps = 60, shareRes = 1080;
 	public double shareQuality = 0.82;
 	/** Hide all cosmetics for a few seconds after you hit or get hit. */
 	public boolean hideCosmeticsInFights = false;
@@ -248,6 +252,20 @@ public class Config {
 	/** Per-teammate overrides: uuid -> list of hidden keys. */
 	public Map<String, List<String>> hideFrom = new LinkedHashMap<>();
 	public boolean panicHidden = false;
+	/** Menu look: "auto" (follows where you are) or a theme id, see Theme. */
+	public String theme = "auto";
+	/** The team's colour as accent instead of the theme's. */
+	public boolean themeTeamColor = false;
+	/** Animations: 0 none, 1 some, 2 all. */
+	public int animations = 2;
+	/** Lite mode: everything heavy off, for weaker PCs. */
+	public boolean lite = false;
+	/** Voice notes in the world; awards above heads; pictures of F2 go into the album too. */
+	public boolean showNotes = true, showAwards = true;
+	/** The project shown on the HUD ("" = none). */
+	public String pinnedProject = "";
+	/** Screens go straight from PC to PC when possible (much faster; teammates' PCs then see each other's internet address). */
+	public boolean directLines = true;
 
 	// --- Chat wheel
 	public List<String> wheel = new ArrayList<>(List.of(
@@ -326,6 +344,8 @@ public class Config {
 		marks.values().removeIf(m -> m == null || m.name == null);
 		marks.values().forEach(m -> { if (m.style == null) m.style = defaultMarkStyle; });
 		if (backupAddresses == null) backupAddresses = new ArrayList<>();
+		if (hostKeys == null) hostKeys = new LinkedHashMap<>();
+		hostKeys.values().removeIf(java.util.Objects::isNull);
 		if (hideFrom == null) hideFrom = new LinkedHashMap<>();
 		if (wheel == null || wheel.size() != 8) wheel = d.wheel;
 		if (cosmetics == null) cosmetics = new LinkedHashMap<>();
@@ -336,6 +356,9 @@ public class Config {
 		capeMs = Math.max(30, Math.min(1000, capeMs));
 		if (hideCosmeticsOf == null) hideCosmeticsOf = new ArrayList<>();
 		if (inviteLinkId == null || !inviteLinkId.matches("[0-9a-f]{16}")) inviteLinkId = "";
+		if (theme == null) theme = "auto";
+		if (pinnedProject == null) pinnedProject = "";
+		animations = Math.max(0, Math.min(2, animations));
 		if (listDesc == null) listDesc = "";
 		if (listDesc.length() > 80) listDesc = listDesc.substring(0, 80);
 		if (browserUrl == null || browserUrl.isBlank()) browserUrl = d.browserUrl;
@@ -389,7 +412,12 @@ public class Config {
 		deadKeepSeconds = Math.max(0, Math.min(3600, deadKeepSeconds));
 		framesMax = Math.max(1, Math.min(20, framesMax));
 		for (HudPos p : new HudPos[]{framesPos, toastPos, pingListPos}) p.scale = clamp(p.scale, 0.25f, 4f);
-		configVersion = 1;
+		if (configVersion < 2) {
+			// the new screen share can do far more than the old one's defaults
+			if (shareFps == 30) shareFps = 60;
+			if (shareRes == 720 || shareRes == 0) shareRes = 1080;
+		}
+		configVersion = 2;
 	}
 
 	private static float clamp(float v, float lo, float hi) {

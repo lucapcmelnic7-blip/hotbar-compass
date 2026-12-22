@@ -86,7 +86,7 @@ public final class Doctor {
 			// 3. login
 			if (!online) login.set(State.SKIP, "Skipped (no internet)", null);
 			else {
-				String err = TeamClient.get().checkSession();
+				String err = StandIn.checkSession();
 				if (err == null) login.set(State.OK, "Valid", null);
 				else if (err.equals("login expired")) login.set(State.FAIL, "Expired", "Close Minecraft and open it again from the launcher (log in again if asked).");
 				else login.set(State.WARN, err, "If teammates can't see you, restart Minecraft from the launcher.");
@@ -115,17 +115,14 @@ public final class Doctor {
 			} else if (n == 0) {
 				team.set(State.SKIP, "Can't check (relays blocked)", null);
 			} else {
-				boolean here = false;
-				for (int i = 0; i < brokers.length && !here; i++) if (up[i]) here = TeamClient.probe(code, brokers[i]);
+				boolean here = tc.hostAnswers(code);
 				if (here) team.set(State.WARN, "Host is online", "Reconnecting now...");
 				else team.set(State.FAIL, "Host isn't answering", "The host's Minecraft must be open. If it is, ask them to press Fix-it too. (An admin can stand in.)");
 			}
 
-			// fixes we can do ourselves: forget the remembered relay and reconnect right away
-			cfg.lastBroker = "";
-			Config.save();
+			// a fix we can do ourselves: reconnect right away
 			if (tc.status() != TeamClient.Status.OFF || h != null || Link.isTeamCode(code) || advanced) {
-				if (!tc.isOnline()) tc.start();
+				if (!tc.isOnline() && tc.status() != TeamClient.Status.WAITING_APPROVAL) tc.start();
 			}
 			int fails = 0, warns = 0;
 			for (Check c : checks) {

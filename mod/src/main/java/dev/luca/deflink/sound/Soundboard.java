@@ -27,13 +27,13 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * Call soundboard: import .mp3 / .ogg / .wav clips, press one and everyone in the call hears it
  * (mixed into your voice, in the Deflink call and in Simple Voice Chat if you have it).
- * Clips are stored as 48 kHz mono 16-bit in the Deflink data folder, at most 15 seconds each.
+ * Clips are stored as 48 kHz mono 16-bit in the Deflink data folder, at most 3 minutes each.
  */
 public final class Soundboard {
 	private Soundboard() {}
 
 	public static final int RATE = 48_000;
-	private static final int MAX_SECONDS = 15;
+	private static final int MAX_SECONDS = 180;
 
 	/** The clip playing now (null = none) and an id so every listener (Deflink call, SVC, my speakers) plays it once. */
 	private static volatile short[] clip;
@@ -73,8 +73,9 @@ public final class Soundboard {
 			clip = s;
 			clipName = name;
 			clipStart = System.nanoTime();
-			clipId.incrementAndGet();
-			playLocal(s);
+			long id = clipId.incrementAndGet();
+			playLocal(s, id);
+			dev.luca.deflink.team.Voice.playBoard();
 		} catch (Exception e) {
 			DeflinkClient.LOGGER.warn("Soundboard: can't play {}", name, e);
 		}
@@ -83,6 +84,7 @@ public final class Soundboard {
 	public static void stop() {
 		clip = null;
 		clipId.incrementAndGet();
+		clipName = "";
 		SourceDataLine l = local;
 		if (l != null) try { l.stop(); l.flush(); } catch (Exception ignored) {}
 	}
@@ -120,7 +122,7 @@ public final class Soundboard {
 	// so you hear it too
 	private static volatile SourceDataLine local;
 
-	private static void playLocal(short[] s) {
+	private static void playLocal(short[] s, long myId) {
 		Thread t = new Thread(() -> {
 			try {
 				AudioFormat f = new AudioFormat(RATE, 16, 1, true, false);
@@ -140,8 +142,9 @@ public final class Soundboard {
 					b[i * 2] = (byte) v;
 					b[i * 2 + 1] = (byte) (v >> 8);
 				}
-				long myId = clipId.get();
 				for (int off = 0; off < b.length && clipId.get() == myId; off += 4800) l.write(b, off, Math.min(4800, b.length - off));
+				// a little silence behind it pushes the last bit out of the sound card's buffer
+				if (clipId.get() == myId) l.write(new byte[RATE / 5 * 2], 0, RATE / 5 * 2);
 			} catch (Exception e) {
 				DeflinkClient.LOGGER.debug("Soundboard local playback failed", e);
 			}
@@ -180,11 +183,22 @@ public final class Soundboard {
 			ByteBuffer out = ByteBuffer.allocate(pcm.length * 2).order(ByteOrder.LITTLE_ENDIAN);
 			out.asShortBuffer().put(pcm);
 			Files.write(dir().resolve(name + ".pcm"), out.array());
-			return "Added \"" + name + "\"" + (cut ? " (cut to " + MAX_SECONDS + "s)" : "");
+			return "Added \"" + name + "\"" + (cut ? " (cut to " + MAX_SECONDS / 60 + " minutes)" : "");
 		} catch (Throwable t) {
 			DeflinkClient.LOGGER.warn("Soundboard import failed", t);
 			return "Couldn't import that file";
 		}
+	}
+
+	/** How long a clip is, in seconds. */
+	public static double seconds(String name) {
+		try { return Files.size(dir().resolve(safe(name) + ".pcm")) / 2.0 / RATE; } catch (Exception e) { return 0; }
+	}
+
+	/** How far the clip playing now is (0..1). */
+	public static float progress() {
+		short[] c = clip;
+		return c == null || c.length == 0 ? 0 : (float) Math.min(1, (System.nanoTime() - clipStart) / 1e9 * RATE / c.length);
 	}
 
 	public static void delete(String name) {
@@ -238,7 +252,9 @@ public final class Soundboard {
 				rate = sb.getSampleFrequency();
 				short[] b = sb.getBuffer();
 				int len = sb.getBufferLength();
-				for (int i = 0; i < len; i++) { raw.write(b[i]); raw.write(b[i] >> 8); }
+				byte[] part = new byte[len * 2];
+				for (int i = 0; i < len; i++) { part[i * 2] = (byte) b[i]; part[i * 2 + 1] = (byte) (b[i] >> 8); }
+				raw.write(part, 0, part.length);
 				total += len;
 				bs.closeFrame();
 				if (rate > 0 && total / Math.max(1, channels) > (long) rate * (MAX_SECONDS + 1)) break;
@@ -275,12 +291,12 @@ public final class Soundboard {
 	private static short[] wav(byte[] b) {
 		ByteBuffer bb = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN);
 		if (b.length < 12 || !"RIFF".equals(new String(b, 0, 4)) || !"WAVE".equals(new String(b, 8, 4))) return null;
-		int pos = 12, channels = 0, rate = 0, bits = 0, off = -1, len = 0;
+		int pos = 12, format = 1, channels = 0, rate = 0, bits = 0, off = -1, len = 0;
 		while (pos + 8 <= b.length) {
 			String id = new String(b, pos, 4);
 			int size = bb.getInt(pos + 4);
 			if (size < 0) break;
-			if (id.equals("fmt ")) { channels = bb.getShort(pos + 10); rate = bb.getInt(pos + 12); bits = bb.getShort(pos + 22); }
+			if (id.equals("fmt ")) { format = bb.getShort(pos + 8); if (format == -2 && size >= 26) format = bb.getShort(pos + 32); channels = bb.getShort(pos + 10); rate = bb.getInt(pos + 12); bits = bb.getShort(pos + 22); }
 			else if (id.equals("data")) { off = pos + 8; len = Math.min(size, b.length - off); break; }
 			pos += 8 + size + (size & 1);
 		}
@@ -292,6 +308,13 @@ public final class Soundboard {
 		} else if (bits == 8) {
 			s = new short[len];
 			for (int i = 0; i < len; i++) s[i] = (short) (((b[off + i] & 0xFF) - 128) << 8);
+		} else if (bits == 24) {
+			s = new short[len / 3];
+			for (int i = 0; i < s.length; i++) s[i] = bb.getShort(off + i * 3 + 1);
+		} else if (bits == 32) {
+			boolean floats = format == 3;
+			s = new short[len / 4];
+			for (int i = 0; i < s.length; i++) s[i] = floats ? (short) Math.max(-32768, Math.min(32767, Math.round(bb.getFloat(off + i * 4) * 32767))) : bb.getShort(off + i * 4 + 2);
 		} else return null;
 		return toMono48(s, channels, rate);
 	}

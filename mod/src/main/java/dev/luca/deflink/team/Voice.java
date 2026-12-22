@@ -52,10 +52,12 @@ public final class Voice {
 		final short[] pcm = new short[FRAME * 6];
 		final byte[] bytes = new byte[FRAME * 6 * 2];
 
-		Speaker() throws Exception {
+		long clip = -1;
+
+		Speaker(boolean board) throws Exception {
 			decoder = new OpusDecoder(RATE, 1);
 			line = AudioSystem.getSourceDataLine(OUT);
-			line.open(OUT, FRAME * 2 * 16); // ~320 ms room
+			line.open(OUT, FRAME * 2 * (board ? 90 : 30)); // room for 0.6 s of voice, 1.8 s of soundboard
 			line.start();
 			// a little silence first so small network hiccups don't cut the sound
 			byte[] lead = new byte[FRAME * 2 * 3];
@@ -153,8 +155,7 @@ public final class Voice {
 		boolean openMic = inCall && Config.get().openMic;
 		boolean want = TeamClient.get().isOnline() && inCall && !muted
 				&& ((openMic || DeflinkClient.held(DeflinkClient.talkKey))
-				&& (openMic || mc.currentScreen == null || mc.currentScreen instanceof dev.luca.deflink.ui.DeflinkScreen)
-				|| BOARD.busy()); // a soundboard clip keeps the line open until it's done
+				&& (openMic || mc.currentScreen == null || mc.currentScreen instanceof dev.luca.deflink.ui.DeflinkScreen));
 		if (want && !talking) startTalking();
 		else if (!want && talking) talking = false;
 		long now = System.currentTimeMillis();
@@ -196,8 +197,53 @@ public final class Voice {
 		}
 	}
 
-	/** The soundboard's share of my outgoing audio. */
-	private static final dev.luca.deflink.sound.Soundboard.Tap BOARD = new dev.luca.deflink.sound.Soundboard.Tap();
+	private static volatile Thread boardThread;
+
+	/**
+	 * Sends the soundboard clip that just started to the call. It has its own stream, on its own clock: it doesn't need
+	 * the microphone or the talk key, and is sent a little ahead so a slow moment on the line can't cut it.
+	 */
+	public static void playBoard() {
+		if (!inCall || !TeamClient.get().isOnline()) return;
+		Thread old = boardThread;
+		Thread t = new Thread(() -> {
+			try {
+				if (old != null) old.join(500);
+				var tap = new dev.luca.deflink.sound.Soundboard.Tap();
+				OpusEncoder enc = new OpusEncoder(RATE, 1, OpusApplication.OPUS_APPLICATION_AUDIO);
+				enc.setBitrate(64_000);
+				enc.setComplexity(7);
+				enc.setSignalType(OpusSignal.OPUS_SIGNAL_MUSIC);
+				byte[] packet = new byte[1275];
+				long run = System.nanoTime(), start = System.nanoTime() - 500_000_000L, seq = 0; // half a second ahead
+				boolean more = true;
+				while (more && inCall && boardThread == Thread.currentThread()) {
+					JsonArray batch = new JsonArray();
+					for (int k = 0; k < 4 && more; k++) {
+						short[] pcm = new short[FRAME];
+						more = tap.mix(pcm, FRAME, RATE);
+						if (!more && k == 0) break;
+						int len = enc.encode(pcm, 0, FRAME, packet, 0, packet.length);
+						batch.add(Base64.getEncoder().encodeToString(java.util.Arrays.copyOf(packet, len)));
+					}
+					if (batch.isEmpty()) break;
+					JsonObject m = Wire.msg("voice");
+					m.add("o", batch);
+					m.addProperty("sq", seq);
+					m.addProperty("bd", run & 0xFFFFFFFFL); // which clip
+					TeamClient.get().send(m);
+					seq += batch.size();
+					long wait = start + seq * 20_000_000L - System.nanoTime();
+					if (wait > 0) Thread.sleep(wait / 1_000_000L);
+				}
+			} catch (Exception e) {
+				DeflinkClient.LOGGER.debug("Soundboard stream", e);
+			}
+		}, "Deflink soundboard out");
+		boardThread = t;
+		t.setDaemon(true);
+		t.start();
+	}
 
 	private static void capture(TargetDataLine line, int rate) {
 		int frame = rate / 50; // 20 ms
@@ -221,15 +267,14 @@ public final class Voice {
 				}
 				if (got < buf.length) break;
 				float gain = Config.get().micVolume;
-				// my voice only while I'm actually talking (push-to-talk held or open mic); the soundboard on top
+				// my voice only while I'm actually talking (push-to-talk held or open mic)
 				boolean voice = Config.get().openMic || DeflinkClient.held(DeflinkClient.talkKey);
 				for (int i = 0; i < frame; i++) {
 					int s = (short) ((buf[i * 2] & 0xFF) | (buf[i * 2 + 1] << 8));
 					pcm[i] = voice ? (short) Math.max(-32768, Math.min(32767, Math.round(s * gain))) : 0;
 				}
-				boolean board = BOARD.mix(pcm, frame, rate);
-				if (!voice && !board) continue;
-				if (!board && Config.get().openMic && !DeflinkClient.held(DeflinkClient.talkKey)) {
+				if (!voice) continue;
+				if (Config.get().openMic && !DeflinkClient.held(DeflinkClient.talkKey)) {
 					long sum = 0;
 					for (int i = 0; i < frame; i++) sum += (long) pcm[i] * pcm[i];
 					double rms = Math.sqrt(sum / (double) frame);
@@ -270,13 +315,15 @@ public final class Voice {
 		JsonArray frames = m.getAsJsonArray("o");
 		if (frames.isEmpty() || frames.size() > 6) return;
 		long now = System.currentTimeMillis();
+		boolean board = m.has("bd");
 		speaking.put(from, now);
+		if (board) from += "#";
 		lastHeard.put(from, now);
 		float gain = Config.get().voiceVolume;
 		if (gain <= 0f) return;
 		Speaker sp = speakers.computeIfAbsent(from, k -> {
 			try {
-				return new Speaker();
+				return new Speaker(board);
 			} catch (Exception e) {
 				DeflinkClient.LOGGER.warn("Speaker unavailable", e);
 				return null;
@@ -285,6 +332,13 @@ public final class Voice {
 		if (sp == null) return;
 		long seq = Wire.lng(m, "sq", -1);
 		try {
+			if (board && sp.clip != Wire.lng(m, "bd", 0)) {
+				// a new clip replaces the one before at once
+				if (sp.clip != -1) { sp.line.flush(); }
+				sp.clip = Wire.lng(m, "bd", 0);
+				sp.lastSeq = -1;
+			}
+			if (seq == 0 && sp.lastSeq > 50) sp.lastSeq = -1; // they pressed talk again: counting starts over
 			if (seq >= 0 && seq <= sp.lastSeq) return; // old or duplicate
 			int samples = 0;
 			// a few packets went missing: let Opus fill the gap smoothly instead of a click
@@ -306,7 +360,15 @@ public final class Voice {
 				sp.bytes[i * 2 + 1] = (byte) (s >> 8);
 			}
 			int n = samples * 2;
-			if (sp.line.available() >= n) sp.line.write(sp.bytes, 0, n); // never block the game thread
+			// voice that piled up after a hiccup: skip the quiet bits until we're live again
+			int waiting = sp.line.getBufferSize() - sp.line.available();
+			if (!board && waiting > FRAME * 2 * 14) {
+				long sum = 0;
+				for (int i = 0; i < samples; i++) sum += (long) sp.pcm[i] * sp.pcm[i];
+				if (Math.sqrt(sum / (double) Math.max(1, samples)) < 500) return;
+			}
+			n = Math.min(n, sp.line.available() & ~1);
+			if (n > 0) sp.line.write(sp.bytes, 0, n); // never block the game thread
 		} catch (Exception e) {
 			DeflinkClient.LOGGER.debug("Bad voice packet", e);
 		}

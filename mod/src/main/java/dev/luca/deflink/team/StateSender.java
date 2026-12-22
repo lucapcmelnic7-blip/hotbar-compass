@@ -29,6 +29,8 @@ public final class StateSender {
 	private static int tick;
 	private static String lastSent = "";
 	private static long lastSentAt, lastInvAt;
+	private static String lastInv = "";
+	private static long lastFullInv;
 	private static boolean wasDead;
 	private static JsonObject lastDropSummary = new JsonObject();
 
@@ -138,7 +140,10 @@ public final class StateSender {
 				JsonArray arr = new JsonArray();
 				PlayerInventory pi = p.getInventory();
 				for (int i = 0; i < 36; i++) arr.add(MateState.json(pi.getStack(i)));
-				s.add("inv", arr);
+				// the whole inventory only goes out when it changed (and now and then, for people who just joined)
+				String key = arr.toString();
+				long now = System.currentTimeMillis();
+				if (!key.equals(lastInv) || now - lastFullInv > 8000 || !Config.get().hideFrom.isEmpty()) { lastInv = key; lastFullInv = now; s.add("inv", arr); }
 			}
 		} else hidden.add("inventory");
 		if (distance || coords) {

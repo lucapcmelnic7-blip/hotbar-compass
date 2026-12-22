@@ -37,6 +37,8 @@ public final class SkinHeads {
 	});
 	private static final long CACHE_MS = 24L * 3600 * 1000;
 
+	private static final Map<String, int[]> PLAIN = new ConcurrentHashMap<>();
+
 	private SkinHeads() {}
 
 	/** 64 ARGB colours, row by row. Never null: a placeholder face until the real one loads. */
@@ -46,7 +48,7 @@ public final class SkinHeads {
 		if (uuid != null && uuid.length() == 32 && LOADING.putIfAbsent(uuid, true) == null) {
 			POOL.execute(() -> load(uuid));
 		}
-		return placeholder(uuid);
+		return PLAIN.computeIfAbsent(uuid == null ? "" : uuid, SkinHeads::placeholder);
 	}
 
 	private static Path cacheFile(String uuid) {

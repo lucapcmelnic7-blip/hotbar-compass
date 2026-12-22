@@ -77,14 +77,14 @@ public final class BrowserHud {
 			ctx.drawCenteredTextWithShadow(tr, tr.trimToWidth(s, w - 6), 0, -4, 0xFFB0B2B8);
 		}
 		if (editing) {
-			ctx.fill(-w / 2 - 1, -h / 2 - 1, w / 2 + 1, -h / 2, 0xFFE89868);
-			ctx.fill(-w / 2 - 1, h / 2, w / 2 + 1, h / 2 + 1, 0xFFE89868);
-			ctx.fill(-w / 2 - 1, -h / 2, -w / 2, h / 2, 0xFFE89868);
-			ctx.fill(w / 2, -h / 2, w / 2 + 1, h / 2, 0xFFE89868);
+			ctx.fill(-w / 2 - 1, -h / 2 - 1, w / 2 + 1, -h / 2, dev.luca.deflink.ui.Theme.ACC);
+			ctx.fill(-w / 2 - 1, h / 2, w / 2 + 1, h / 2 + 1, dev.luca.deflink.ui.Theme.ACC);
+			ctx.fill(-w / 2 - 1, -h / 2, -w / 2, h / 2, dev.luca.deflink.ui.Theme.ACC);
+			ctx.fill(w / 2, -h / 2, w / 2 + 1, h / 2, dev.luca.deflink.ui.Theme.ACC);
 			// resize handle (bottom right) and rotate handle (top middle)
-			ctx.fill(w / 2 - 6, h / 2 - 6, w / 2 + 2, h / 2 + 2, 0xFFE89868);
-			ctx.fill(-1, -h / 2 - 14, 1, -h / 2, 0xFFE89868);
-			ctx.fill(-4, -h / 2 - 18, 4, -h / 2 - 10, 0xFFE89868);
+			ctx.fill(w / 2 - 6, h / 2 - 6, w / 2 + 2, h / 2 + 2, dev.luca.deflink.ui.Theme.ACC);
+			ctx.fill(-1, -h / 2 - 14, 1, -h / 2, dev.luca.deflink.ui.Theme.ACC);
+			ctx.fill(-4, -h / 2 - 18, 4, -h / 2 - 10, dev.luca.deflink.ui.Theme.ACC);
 		}
 		m.popMatrix();
 	}

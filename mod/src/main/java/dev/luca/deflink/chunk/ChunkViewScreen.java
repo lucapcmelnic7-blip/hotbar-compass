@@ -85,7 +85,7 @@ public class ChunkViewScreen extends Screen {
 		m.scale((float) (1 / gs), (float) (1 / gs));
 		ctx.drawTexture(RenderPipelines.GUI_TEXTURED, TEX, 0, 0, 0f, 0f, texW, texH, texW, texH);
 		m.popMatrix();
-		ctx.drawText(textRenderer, title, 8, 11, 0xFFE89868, true);
+		ctx.drawText(textRenderer, title, 8, 11, dev.luca.deflink.ui.Theme.ACC, true);
 		ctx.drawCenteredTextWithShadow(textRenderer, "Drag to turn  ·  scroll to zoom  ·  orange = where they stood", width / 2, height - 14, 0xFF8A8C92);
 	}
 

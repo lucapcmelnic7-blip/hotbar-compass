@@ -44,7 +44,7 @@ public class WatchScreen extends Screen {
 		addDrawableChild(DButton.make(Text.literal("Stop watching"), b -> close()).dimensions(width - 98, 4, 94, 18).build());
 		var c = dev.luca.deflink.config.Config.get();
 		addDrawableChild(DButton.make(Text.literal(resLabel(c.shareRes)), b -> {
-			int[] opts = {480, 720, 1080, 0};
+			int[] opts = {480, 720, 1080, 1440};
 			int i = 0;
 			while (i < opts.length && opts[i] != c.shareRes) i++;
 			c.shareRes = opts[(i + 1) % opts.length];
@@ -63,7 +63,7 @@ public class WatchScreen extends Screen {
 		}).dimensions(width - 346, 4, 52, 18).build());
 	}
 
-	private static String resLabel(int r) { return r == 0 ? "Full size" : r + "p"; }
+	private static String resLabel(int r) { return r == 0 ? "1440p" : r + "p"; }
 
 	@Override
 	public void close() {
@@ -99,17 +99,17 @@ public class WatchScreen extends Screen {
 	public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
 		boolean ctl = RemoteControl.controlling != null;
 		// pointer only while their menu is open (to click in it); otherwise the mouse turns their head
-		if (ctl && !ScreenShare.remoteScreenOpen) grab(); else release();
+		if (ctl && !ScreenShare.remoteScreenOpen()) grab(); else release();
 		controlBtn.setMessage(Text.literal(ctl ? "Give back" : "Take control"));
 		controlBtn.active = ScreenShare.hasFrame();
 		super.render(ctx, mouseX, mouseY, delta);
 		String name = TeamStore.get().nameOf(uuid);
-		ctx.drawText(textRenderer, name, 8, 9, 0xFFE89868, true);
-		String info = ScreenShare.hasFrame() ? ScreenShare.fps + " fps  ·  " + ScreenShare.kbps + " KB/s" : "";
+		ctx.drawText(textRenderer, name, 8, 9, dev.luca.deflink.ui.Theme.ACC, true);
+		String info = ScreenShare.hasFrame() ? ScreenShare.fps() + " fps  ·  " + ScreenShare.kbps() + " KB/s" + (dev.luca.deflink.stream.Lines.straight(uuid) ? "  ·  direct, " + dev.luca.deflink.stream.Lines.ping(uuid) + " ms" : "  ·  through the team host") : "";
 		ctx.drawText(textRenderer, info, 14 + textRenderer.getWidth(name), 9, 0xFF8A8C92, false);
 		// the picture, as big as fits under the top bar, keeping its shape
 		int top = 26;
-		String cs = ctl ? (ScreenShare.remoteScreenOpen ? "Controlling · use their menu like your own · Shift+Esc = give back"
+		String cs = ctl ? (ScreenShare.remoteScreenOpen() ? "Controlling · use their menu like your own · Shift+Esc = give back"
 				: "Controlling · every key works (E, Q, 1-9, F5...) · Esc = give back") : RemoteControl.controlState;
 		// the hint gets its own strip under the picture, so it never covers their hotbar or a menu
 		int bottom = cs.isEmpty() ? 4 : 16;
@@ -121,22 +121,22 @@ public class WatchScreen extends Screen {
 			if (fh > availH) { fh = availH; fw = (int) (fh * ar); }
 			fx = (width - fw) / 2;
 			fy = top + (availH - fh) / 2;
-			ctx.fill(fx - 1, fy - 1, fx + fw + 1, fy + fh + 1, ctl ? 0xFFE89868 : 0xFF2A2A30);
+			ctx.fill(fx - 1, fy - 1, fx + fw + 1, fy + fh + 1, ctl ? dev.luca.deflink.ui.Theme.ACC : 0xFF2A2A30);
 			var m = ctx.getMatrices();
 			m.pushMatrix();
 			m.translate(fx, fy);
 			m.scale(fw / (float) ScreenShare.frameW(), fh / (float) ScreenShare.frameH());
-			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, ScreenShare.FRAME_ID, 0, 0, 0f, 0f,
+			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, ScreenShare.picture(), 0, 0, 0f, 0f,
 					ScreenShare.frameW(), ScreenShare.frameH(), ScreenShare.frameW(), ScreenShare.frameH());
 			m.popMatrix();
-			if (System.currentTimeMillis() - ScreenShare.lastFrameAt > 3000)
+			if (System.currentTimeMillis() - ScreenShare.lastFrameAt() > 3000)
 				ctx.drawCenteredTextWithShadow(textRenderer, "Picture paused (slow connection)...", width / 2, fy + 8, 0xFFFFD24A);
 		} else {
 			String st = ScreenShare.watchState.isEmpty() ? "Waiting..." : ScreenShare.watchState;
 			ctx.drawCenteredTextWithShadow(textRenderer, st, width / 2, height / 2 - 4, 0xFFB8BAC0);
 			ctx.drawCenteredTextWithShadow(textRenderer, name + " has to accept it in the popup.", width / 2, height / 2 + 8, 0xFF64666E);
 		}
-		if (!cs.isEmpty()) ctx.drawCenteredTextWithShadow(textRenderer, cs, width / 2, height - 12, ctl ? 0xFFE89868 : 0xFFB8BAC0);
+		if (!cs.isEmpty()) ctx.drawCenteredTextWithShadow(textRenderer, cs, width / 2, height - 12, ctl ? dev.luca.deflink.ui.Theme.ACC : 0xFFB8BAC0);
 	}
 
 	// ------------------------------------------------------------------ input while controlling
@@ -144,7 +144,7 @@ public class WatchScreen extends Screen {
 	@Override
 	public boolean keyPressed(KeyInput key) {
 		if (RemoteControl.controlling != null) {
-			if (key.key() == GLFW.GLFW_KEY_ESCAPE && !ScreenShare.remoteScreenOpen) { RemoteControl.stopControlling(); return true; }
+			if (key.key() == GLFW.GLFW_KEY_ESCAPE && !ScreenShare.remoteScreenOpen()) { RemoteControl.stopControlling(); return true; }
 			// Esc with their menu open closes their menu; Shift+Esc gives back control any time
 			if (key.key() == GLFW.GLFW_KEY_ESCAPE && (key.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0) { RemoteControl.stopControlling(); return true; }
 			RemoteControl.key(key, true);
@@ -169,7 +169,7 @@ public class WatchScreen extends Screen {
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
 		if (RemoteControl.controlling != null) {
-			if (ScreenShare.remoteScreenOpen) {
+			if (ScreenShare.remoteScreenOpen()) {
 				if (!inFrame(click.x(), click.y()) && super.mouseClicked(click, doubled)) return true;
 				if (inFrame(click.x(), click.y())) RemoteControl.pointer((click.x() - fx) / fw, (click.y() - fy) / fh);
 			}
@@ -207,7 +207,7 @@ public class WatchScreen extends Screen {
 				return;
 			}
 			long now = System.currentTimeMillis();
-			if (ScreenShare.remoteScreenOpen && inFrame(mouseX, mouseY) && now - lastPointer > 30) {
+			if (ScreenShare.remoteScreenOpen() && inFrame(mouseX, mouseY) && now - lastPointer > 30) {
 				lastPointer = now;
 				RemoteControl.pointer((mouseX - fx) / fw, (mouseY - fy) / fh);
 			}
@@ -218,7 +218,7 @@ public class WatchScreen extends Screen {
 
 	@Override
 	public boolean mouseDragged(Click click, double dx, double dy) {
-		if (RemoteControl.controlling != null && ScreenShare.remoteScreenOpen && inFrame(click.x(), click.y())) {
+		if (RemoteControl.controlling != null && ScreenShare.remoteScreenOpen() && inFrame(click.x(), click.y())) {
 			RemoteControl.pointer((click.x() - fx) / fw, (click.y() - fy) / fh);
 			return true;
 		}

@@ -119,7 +119,7 @@ public final class TeamDirectory {
 		REQUEST_SENT.put(l.id, System.currentTimeMillis());
 		CosmeticNet.listen(CosmeticNet.P + "a/" + ts.myUuid(), true);
 		Thread t = new Thread(() -> {
-			String err = TeamClient.get().proveAccount(Ident.proofId(l.id, epk));
+			String err = StandIn.proveAccount(Ident.proofId(l.id, epk));
 			MinecraftClient.getInstance().execute(() -> {
 				if (err != null) { REQUEST_SENT.remove(l.id); ts.notice("Couldn't send the request: " + err); return; }
 				JsonObject r = new JsonObject();

@@ -133,14 +133,14 @@ public final class Link {
 		private static final class Partial {
 			final byte[][] parts;
 			int have;
-			final long started = System.currentTimeMillis();
+			long touched = System.currentTimeMillis();
 			Partial(int n) { parts = new byte[n][]; }
 		}
 
 		private final SecretKeySpec key;
 		private final int expectDir;
 		private final Map<Key, Partial> partial = new ConcurrentHashMap<>();
-		private final Map<String, Long> lastSeq = new ConcurrentHashMap<>();
+		private final Map<String, Long> lastSeq = new java.util.LinkedHashMap<>();
 
 		Assembler(SecretKeySpec key, int expectDir) {
 			this.key = key;
@@ -169,6 +169,7 @@ public final class Link {
 				Partial p = partial.computeIfAbsent(k, x -> new Partial(count));
 				if (p.parts.length != count || p.parts[idx] != null) return null;
 				p.parts[idx] = piece;
+				p.touched = System.currentTimeMillis();
 				if (++p.have < count) return null;
 				partial.remove(k);
 				ByteArrayOutputStream o = new ByteArrayOutputStream();
@@ -185,6 +186,7 @@ public final class Link {
 				Long last = lastSeq.get(sid);
 				if (last != null && seq <= last) return null; // replayed
 				lastSeq.put(sid, seq);
+				trim();
 				byte[] frame = new byte[plain.length - 8];
 				System.arraycopy(plain, 8, frame, 0, frame.length);
 				return new Object[]{sid, frame};
@@ -193,13 +195,14 @@ public final class Link {
 			}
 		}
 
-		void forget(String sid) {
-			lastSeq.remove(sid);
+		/** Remembers the newest sessions only (a closed one stays remembered for a while, so old packets can't reopen it). */
+		private void trim() {
+			while (lastSeq.size() > 2000) lastSeq.remove(lastSeq.keySet().iterator().next());
 		}
 
 		private void cleanup() {
 			long now = System.currentTimeMillis();
-			partial.values().removeIf(p -> now - p.started > 30_000);
+			partial.values().removeIf(p -> now - p.touched > 30_000);
 		}
 	}
 
@@ -302,20 +305,35 @@ public final class Link {
 		}
 	}
 
+	// ------------------------------------------------------------------ small team notes
+
+	/** Encrypts a short note for everyone holding the team code (see {@link #status}). */
+	static byte[] box(String code, byte[] data) throws Exception {
+		return seal(key(code), 2, new byte[8], System.currentTimeMillis(), RND.nextInt(), data).get(0);
+	}
+
+	static byte[] unbox(String code, byte[] payload) {
+		Object[] got = new Assembler(key(code), 2).add(payload);
+		return got == null ? null : (byte[]) got[1];
+	}
+
+	/** Where a team's host says "I'm here" (so waiting teammates connect at once) or "this team is gone". */
+	static String statusTopic(String code) { return topic(code, "s"); }
+
 	// ------------------------------------------------------------------ host side
 
 	/**
-	 * Listens for teammates on every public broker at once, so it doesn't matter which one
+	 * Listens for teammates on every public relay at once, so it doesn't matter which one
 	 * their network can reach. Each new session becomes a {@link Pipe} for the host.
+	 * A relay that drops and comes back doesn't end the sessions on it.
 	 */
 	static final class HostListener {
-		private final String code;
-		private final String box;
+		private final String code, box;
 		private final Consumer<Pipe> accept;
 		private final SecretKeySpec key;
 		private final Assembler assembler;
 		private final Map<String, LinkPipe> sessions = new ConcurrentHashMap<>();
-		private final List<Mqtt> conns = new ArrayList<>();
+		private final List<Relay> relays = new ArrayList<>();
 		private final AtomicInteger msgIds = new AtomicInteger(RND.nextInt());
 		private volatile boolean stopped;
 
@@ -326,62 +344,41 @@ public final class Link {
 			this.key = key(code);
 			this.assembler = new Assembler(key, 0);
 			for (String broker : Mqtt.brokers()) {
-				Thread t = new Thread(() -> keepConnected(broker), "Deflink link " + broker);
-				t.setDaemon(true);
-				t.start();
+				Relay[] me = new Relay[1];
+				// tell teammates who are waiting that we're here
+				me[0] = new Relay(broker, () -> { if (me[0] != null) hello(me[0]); });
+				me[0].listen(topic(code, box), payload -> onMessage(me[0], payload));
+				relays.add(me[0]);
+				if (me[0].up()) hello(me[0]);
 			}
 		}
 
-		/** How many brokers we're reachable on right now. */
+		private void hello(Relay r) {
+			if (stopped) return;
+			try { r.tryPublish(statusTopic(code), box(code, "up".getBytes(StandardCharsets.UTF_8)), false); } catch (Exception ignored) {}
+		}
+
+		/** How many relays we're reachable on right now. */
 		int brokersUp() {
-			synchronized (conns) {
-				int n = 0;
-				for (Mqtt m : conns) if (!m.isClosed()) n++;
-				return n;
-			}
+			int n = 0;
+			for (Relay r : relays) if (r.up()) n++;
+			return n;
 		}
 
-		private void keepConnected(String broker) {
-			int wait = 1;
-			while (!stopped) {
-				Mqtt[] holder = new Mqtt[1];
-				long began = System.currentTimeMillis();
-				try {
-					Object lock = new Object();
-					holder[0] = new Mqtt(broker, (t, payload) -> onMessage(holder, payload), () -> { synchronized (lock) { lock.notifyAll(); } });
-					holder[0].subscribe(topic(code, box));
-					synchronized (conns) { conns.add(holder[0]); }
-					synchronized (lock) {
-						while (!stopped && !holder[0].isClosed()) lock.wait(5000);
-					}
-				} catch (Exception e) {
-					DeflinkClient.LOGGER.debug("Broker {} unavailable: {}", broker, e.toString());
-				} finally {
-					if (holder[0] != null) {
-						holder[0].close();
-						synchronized (conns) { conns.remove(holder[0]); }
-					}
-				}
-				// came back quickly before: retry fast; a broker that keeps failing waits longer (max 15s)
-				wait = System.currentTimeMillis() - began > 60_000 ? 1 : Math.min(wait * 2, 15);
-				if (!stopped) sleep(wait * 1000L);
-			}
-		}
-
-		private void onMessage(Mqtt[] via, byte[] payload) {
+		private void onMessage(Relay via, byte[] payload) {
+			if (stopped) return;
 			Object[] got = assembler.add(payload);
 			if (got == null) return;
 			String sid = (String) got[0];
 			byte[] frame = (byte[]) got[1];
 			LinkPipe p = sessions.get(sid);
 			if (p == null) {
-				if (sessions.size() >= 64) return;
-				Mqtt broker = via[0];
+				if (sessions.size() >= 96) return;
 				byte[] sessionBytes = HexFormat.of().parseHex(sid);
 				String replyTopic = topic(code, "c/" + sid);
 				LinkPipe np = new LinkPipe((data, seq) -> {
-					for (byte[] chunk : seal(key, 1, sessionBytes, seq, msgIds.incrementAndGet(), data)) broker.publish(replyTopic, chunk);
-				}, () -> { sessions.remove(sid); assembler.forget(sid); });
+					for (byte[] chunk : seal(key, 1, sessionBytes, seq, msgIds.incrementAndGet(), data)) via.publish(replyTopic, chunk, false);
+				}, () -> sessions.remove(sid));
 				sessions.put(sid, np);
 				np.feed(frame);
 				accept.accept(np);
@@ -390,44 +387,66 @@ public final class Link {
 			p.feed(frame);
 		}
 
+		/** The team is over: leave a note the relays keep, so teammates who were away find out too. */
+		void gone(byte[] signed) {
+			for (Relay r : relays) try { r.tryPublish(statusTopic(code), box(code, signed), true); } catch (Exception ignored) {}
+		}
+
 		void stop() {
 			stopped = true;
-			synchronized (conns) {
-				for (Mqtt m : new ArrayList<>(conns)) m.close();
-			}
 			for (LinkPipe p : new ArrayList<>(sessions.values())) p.close();
+			for (Relay r : relays) r.close();
 		}
 	}
 
 	// ------------------------------------------------------------------ client side
 
-	/** Opens a session to the host (or backup host) of this team code, through one broker. */
-	static Pipe connect(String code, boolean backupBox, String broker) throws IOException {
+	/** This PC's side: one lasting connection to each relay, shared by every attempt to reach a host. */
+	static final class Hub {
+		final List<Relay> relays = new ArrayList<>();
+		private volatile String watching;
+		private volatile Consumer<byte[]> onStatus;
+
+		Hub() { for (String b : Mqtt.brokers()) relays.add(new Relay(b, null)); }
+
+		int up() {
+			int n = 0;
+			for (Relay r : relays) if (r.up()) n++;
+			return n;
+		}
+
+		/** Listen for the host's "I'm here" / "this team is gone" notes. */
+		synchronized void watch(String code, Consumer<byte[]> handler) {
+			onStatus = handler;
+			if (code != null && code.equals(watching)) return;
+			if (watching != null) for (Relay r : relays) r.unlisten(statusTopic(watching));
+			watching = code;
+			if (code != null) for (Relay r : relays) r.listen(statusTopic(code), payload -> {
+				byte[] d = code.equals(watching) ? unbox(code, payload) : null;
+				Consumer<byte[]> h = onStatus;
+				if (d != null && h != null) h.accept(d);
+			});
+		}
+
+		void close() { for (Relay r : relays) r.close(); }
+	}
+
+	/** Opens a session to the host (or stand-in host) of this team code, through one relay. */
+	static Pipe connect(String code, boolean backupBox, Relay relay) {
 		SecretKeySpec key = key(code);
 		byte[] session = new byte[8];
 		RND.nextBytes(session);
 		String sid = HexFormat.of().formatHex(session);
 		Assembler asm = new Assembler(key, 1);
-		LinkPipe[] pipe = new LinkPipe[1];
-		Mqtt mqtt = new Mqtt(broker, (t, payload) -> {
-			Object[] got = asm.add(payload);
-			if (got != null && sid.equals(got[0]) && pipe[0] != null) pipe[0].feed((byte[]) got[1]);
-		}, () -> { if (pipe[0] != null) pipe[0].close(); });
-		try {
-			mqtt.subscribe(topic(code, "c/" + sid));
-		} catch (IOException e) {
-			mqtt.close();
-			throw e;
-		}
-		String hostTopic = topic(code, backupBox ? "b" : "h");
+		String mine = topic(code, "c/" + sid), hostTopic = topic(code, backupBox ? "b" : "h");
 		AtomicInteger ids = new AtomicInteger(RND.nextInt());
-		pipe[0] = new LinkPipe((data, seq) -> {
-			for (byte[] chunk : seal(key, 0, session, seq, ids.incrementAndGet(), data)) mqtt.publish(hostTopic, chunk);
-		}, mqtt::close);
-		return pipe[0];
-	}
-
-	private static void sleep(long ms) {
-		try { Thread.sleep(ms); } catch (InterruptedException ignored) {}
+		LinkPipe pipe = new LinkPipe((data, seq) -> {
+			for (byte[] chunk : seal(key, 0, session, seq, ids.incrementAndGet(), data)) relay.publish(hostTopic, chunk, false);
+		}, () -> relay.unlisten(mine));
+		relay.listen(mine, payload -> {
+			Object[] got = asm.add(payload);
+			if (got != null && sid.equals(got[0])) pipe.feed((byte[]) got[1]);
+		});
+		return pipe;
 	}
 }

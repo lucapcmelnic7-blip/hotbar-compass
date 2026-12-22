@@ -15,7 +15,8 @@
 		"MouseInvoker",
 		"LivingEntityRendererMixin",
 		"WindowFocusMixin",
-		"MouseScrollMixin"
+		"MouseScrollMixin",
+		"FrameEndMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

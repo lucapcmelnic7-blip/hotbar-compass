@@ -139,6 +139,26 @@ public final class Events {
 		d.add("drops", drops);
 		TeamStore.get().sendEvent("death", d);
 		stat("deaths");
+		var src = p.getRecentDamageSource();
+		if (p.isOnFire() || p.isInLava() || src != null && src.isIn(net.minecraft.registry.tag.DamageTypeTags.IS_FIRE)) Docs.count("lava", 1);
+	}
+
+	/** A death marker is done (its owner is back there, or someone removed it): gone for the whole team. */
+	public static void clearDeath(String uuid) {
+		TeamStore.get().deaths.removeIf(o -> o.from.equals(uuid));
+		JsonObject d = new JsonObject();
+		d.addProperty("who", uuid);
+		TeamStore.get().sendEvent("back", d);
+	}
+
+	/** Walked back to where I died: the marker has done its job. */
+	public static void tick(MinecraftClient mc) {
+		if (mc.player == null || mc.world == null || mc.player.isDead()) return;
+		for (TeamStore.Death d : ts().deaths) {
+			if (!d.from.equals(ts().myUuid()) || System.currentTimeMillis() - d.time < 3000) continue;
+			if (!d.dim.equals(mc.world.getRegistryKey().getValue().toString()) || !d.server.equals(StateSender.currentServer(mc))) continue;
+			if (mc.player.getEntityPos().squaredDistanceTo(d.pos) < 6 * 6) { clearDeath(d.from); ts().notice("You're back where you died. Marker removed."); return; }
+		}
 	}
 
 	/** Save a waypoint for the whole team at a spot. */
@@ -260,7 +280,7 @@ public final class Events {
 		if (mc.player != null && id != null && Registries.ITEM.containsId(id)) {
 			int have = dev.luca.deflink.compass.CompassHud.countItem(mc.player, Registries.ITEM.get(id));
 			if (have > 0) {
-				ts.toast(r.name + " needs " + r.count, "You have " + have, r.item, 0xFFE89868, r);
+				ts.toast(r.name + " needs " + r.count, "You have " + have, r.item, dev.luca.deflink.ui.Theme.ACC, r);
 				Warnings.play(Config.get().alertRequest);
 			}
 		}
@@ -314,6 +334,7 @@ public final class Events {
 					Warnings.died(from);
 				}
 			}
+			case "back" -> ts.deaths.removeIf(o -> o.from.equals(Wire.str(m, "who", from)));
 			case "wp" -> ts.readWaypoint(m);
 			case "stash" -> ts.readStash(Wire.str(m, "key", ""), m);
 			case "kill" -> { if (!mine) ts.addKill(Wire.str(m, "killer", "?"), Wire.str(m, "victim", "?")); }

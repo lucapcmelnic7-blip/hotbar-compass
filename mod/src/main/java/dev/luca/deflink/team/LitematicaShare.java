@@ -32,6 +32,7 @@ import java.util.Map;
  *   list  owner -> everyone   my placements {items:[{id, name, hash, x, y, z, rot, mir, srv, dim}]}
  *   need  viewer -> owner     send me the file {hash}
  *   file  owner -> viewer     {hash, data}
+ *   layer anyone -> everyone  I changed the render layer {r: Litematica's own layer settings, srv, dim}: yours follows
  */
 public final class LitematicaShare {
 	private LitematicaShare() {}
@@ -104,6 +105,13 @@ public final class LitematicaShare {
 	public static void tick(MinecraftClient mc) {
 		if (!available() || mc.world == null || mc.player == null) return;
 		long now = System.currentTimeMillis();
+		if (now - lastLayer >= 200) {
+			lastLayer = now;
+			try { layers(mc); } catch (Throwable t) {
+				lastLayer = Long.MAX_VALUE / 2; // this Litematica has no layers we understand: the rest still works
+				DeflinkClient.LOGGER.warn("Litematica layers can't be shared", t);
+			}
+		}
 		if (now - lastScan < 1500) return;
 		lastScan = now;
 		try {
@@ -120,6 +128,56 @@ public final class LitematicaShare {
 			broken = true;
 			DeflinkClient.LOGGER.warn("Litematica sharing turned off (unsupported Litematica version?)", t);
 		}
+	}
+
+	// ------------------------------------------------------------------ render layers
+
+	private static long lastLayer;
+	/** The layer settings the team and I last agreed on. */
+	private static String layer;
+
+	private static Object range() throws Exception {
+		return Class.forName("fi.dy.masa.litematica.data.DataManager").getMethod("getRenderLayerRange").invoke(null);
+	}
+
+	private static JsonObject layerJson(Object range) throws Exception {
+		JsonObject o = ((JsonObject) call(range, "toJson")).deepCopy();
+		o.remove("hotkey_range_min"); // which end my hotkeys move is my own business
+		o.remove("hotkey_range_max");
+		return o;
+	}
+
+	/** I changed my layer: the others' follows. */
+	private static void layers(MinecraftClient mc) throws Exception {
+		if (!Config.get().followLayers) { layer = null; return; }
+		String now = layerJson(range()).toString();
+		if (layer == null) { layer = now; return; }
+		if (now.equals(layer)) return;
+		layer = now;
+		if (!TeamClient.get().isOnline()) return;
+		JsonObject m = Wire.msg("schem");
+		m.addProperty("op", "layer");
+		m.add("r", layerJson(range()));
+		m.addProperty("srv", StateSender.currentServer(mc));
+		m.addProperty("dim", mc.world.getRegistryKey().getValue().toString());
+		TeamClient.get().send(m);
+	}
+
+	private static void follow(String from, JsonObject m) throws Exception {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (!Config.get().followLayers || !available() || mc.world == null || !m.has("r") || !m.get("r").isJsonObject()) return;
+		if (!Wire.str(m, "srv", "").equalsIgnoreCase(StateSender.currentServer(mc)) || !Wire.str(m, "dim", "").equals(mc.world.getRegistryKey().getValue().toString())) return;
+		Object range = range();
+		JsonObject mine = (JsonObject) call(range, "toJson");
+		JsonObject r = m.getAsJsonObject("r").deepCopy();
+		for (String k : new String[]{"hotkey_range_min", "hotkey_range_max"}) if (mine.has(k)) r.add(k, mine.get(k));
+		String before = layerJson(range).toString();
+		call(range, "fromJson", r);
+		layer = layerJson(range).toString();
+		if (layer.equals(before)) return;
+		// setting the mode again makes Litematica redraw everything
+		find(range.getClass(), "setLayerMode", 2).invoke(range, call(range, "getLayerMode"), false);
+		TeamStore.get().notice(TeamStore.get().nameOf(from) + " changed the schematic layer: " + call(range, "getCurrentLayerString"));
 	}
 
 	private static void shareMine(MinecraftClient mc, long now) throws Exception {
@@ -177,9 +235,17 @@ public final class LitematicaShare {
 				String sig = it.toString();
 				Object[] have = received.get(key);
 				if (have != null && have[1].equals(sig)) continue;
+				if (have != null && ((JsonObject) have[2]).get("hash").equals(it.get("hash")) && Wire.str((JsonObject) have[2], "name", "").equals(Wire.str(it, "name", ""))) {
+					// only moved or turned: do the same with ours (keeps what you hid or changed in it)
+					try {
+						place(have[0], it);
+						received.put(key, new Object[]{have[0], sig, it});
+						continue;
+					} catch (Exception ex) { DeflinkClient.LOGGER.debug("Placement can't be moved, making it again", ex); }
+				}
 				if (have != null) call(manager(), "removeSchematicPlacement", have[0]);
 				Object placement = create(file, hash, it, TeamStore.get().nameOf(owner));
-				if (placement != null) received.put(key, new Object[]{placement, sig});
+				if (placement != null) received.put(key, new Object[]{placement, sig, it});
 				else received.remove(key);
 			}
 		}
@@ -211,8 +277,18 @@ public final class LitematicaShare {
 			Object[] vals = m.getParameterTypes()[0].getEnumConstants();
 			if (mir > 0 && mir < vals.length) m.invoke(p, vals[mir], quiet(m.getParameterTypes()[1]));
 		}
+		try { call(p, "setShouldBeSaved", false); } catch (Exception ignored) {} // a teammate's: not written into my world's list
 		call(manager(), "addSchematicPlacement", p, false);
 		return p;
+	}
+
+	private static void place(Object p, JsonObject it) throws Exception {
+		Class<?> c = p.getClass();
+		Method o = find(c, "setOrigin", 2), r = find(c, "setRotation", 2), mi = find(c, "setMirror", 2);
+		o.invoke(p, new BlockPos(Wire.num(it, "x", 0), Wire.num(it, "y", 0), Wire.num(it, "z", 0)), quiet(o.getParameterTypes()[1]));
+		Object[] rs = r.getParameterTypes()[0].getEnumConstants(), ms = mi.getParameterTypes()[0].getEnumConstants();
+		r.invoke(p, rs[Math.floorMod(Wire.num(it, "rot", 0), rs.length)], quiet(r.getParameterTypes()[1]));
+		mi.invoke(p, ms[Math.floorMod(Wire.num(it, "mir", 0), ms.length)], quiet(mi.getParameterTypes()[1]));
 	}
 
 	private static void need(String owner, String hash) {
@@ -240,15 +316,20 @@ public final class LitematicaShare {
 					if (a.size() > 64) return;
 					lists.put(from, a);
 				}
+				case "layer" -> follow(from, m);
 				case "need" -> {
 					Path f = myFiles.get(Wire.str(m, "hash", ""));
-					if (f == null || !Files.isRegularFile(f)) return;
-					JsonObject r = Wire.msg("schem");
-					r.addProperty("to", from);
-					r.addProperty("op", "file");
-					r.addProperty("hash", Wire.str(m, "hash", ""));
-					r.addProperty("data", Base64.getEncoder().encodeToString(Files.readAllBytes(f)));
-					TeamClient.get().send(r);
+					dev.luca.deflink.net.StandIn.background(() -> {
+						try {
+							if (f == null || !Files.isRegularFile(f)) return;
+							JsonObject r = Wire.msg("schem");
+							r.addProperty("to", from);
+							r.addProperty("op", "file");
+							r.addProperty("hash", Wire.str(m, "hash", ""));
+							r.addProperty("data", Base64.getEncoder().encodeToString(Files.readAllBytes(f)));
+							TeamClient.get().sendBulk(r);
+						} catch (Exception e) { DeflinkClient.LOGGER.debug("Could not send a schematic", e); }
+					});
 				}
 				case "file" -> {
 					String hash = Wire.str(m, "hash", "");
@@ -284,6 +365,8 @@ public final class LitematicaShare {
 		}
 		received.clear();
 		lastSent = "";
+		layer = null;
+		asked.clear();
 		cleaned = false; // next world: tidy up leftovers again
 	}
 }

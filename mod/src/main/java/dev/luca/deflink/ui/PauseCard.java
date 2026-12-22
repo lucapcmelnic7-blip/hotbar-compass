@@ -78,14 +78,14 @@ public final class PauseCard extends ClickableWidget {
 		// shadow, body, light rim
 		ctx.fill(x + 2, y + 3, x + w + 2, y + h + 3, (Math.round(a * 0.35f) << 24));
 		ctx.fill(x, y, x + w, y + h, (a << 24) | 0x0A0A0C);
-		ctx.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, (a << 24) | mixRgb(0x26262C, 0x34343C, hover), (a << 24) | 0x18181C);
+		ctx.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, (a << 24) | mixRgb(Theme.TOP & 0xFFFFFF, Theme.BTN & 0xFFFFFF, hover), (a << 24) | Theme.BOTTOM & 0xFFFFFF);
 		ctx.fill(x + 1, y + 1, x + w - 1, y + 2, (Math.round(a * (0.12f + hover * 0.15f)) << 24) | 0xFFFFFF);
-		ctx.fill(x + 1, y + 1, x + 3, y + h - 1, (a << 24) | 0xE89868);
+		ctx.fill(x + 1, y + 1, x + 3, y + h - 1, (a << 24) | Theme.ACC & 0xFFFFFF);
 		int unread = 0;
 		for (int u : TeamStore.get().unread.values()) unread += u;
 		List<Integer> dots = new ArrayList<>();
 		String st = status(dots);
-		ctx.drawText(tr, "Deflink", x + 9, y + 7, (a << 24) | 0xE89868, true);
+		ctx.drawText(tr, "Deflink", x + 9, y + 7, (a << 24) | Theme.ACC & 0xFFFFFF, true);
 		String team = TeamStore.get().teamName;
 		if (team != null && !team.isBlank() && (HostServer.isRunning() || TeamClient.get().isOnline())) {
 			String t = tr.trimToWidth(team, w - 60);
@@ -99,7 +99,7 @@ public final class PauseCard extends ClickableWidget {
 			dx += 7;
 		}
 		String right = unread > 0 ? unread + " new" : "Open ›";
-		int rc = unread > 0 ? 0xFFD24A : mixRgb(0x64666E, 0xE89868, hover);
+		int rc = unread > 0 ? 0xFFD24A : mixRgb(0x64666E, Theme.ACC & 0xFFFFFF, hover);
 		ctx.drawText(tr, right, x + w - 8 - tr.getWidth(right), y + 30, (a << 24) | rc, false);
 	}
 

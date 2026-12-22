@@ -55,6 +55,8 @@ public final class HostServer {
 	public static final class Member {
 		public String uuid, name;
 		public Role role;
+		/** Their Deflink key, remembered after Mojang confirmed the account once: lets them reconnect instantly. */
+		public String pk;
 
 		public Member(String uuid, String name, Role role) {
 			this.uuid = uuid; this.name = name; this.role = role;
@@ -63,6 +65,8 @@ public final class HostServer {
 
 	/** Saved team data. Admins keep a copy of this so they can take over. */
 	public static final class TeamData {
+		/** Random, made once: tells two teams apart even if one host makes them one after the other. */
+		public String id = "";
 		public String name = "My Team";
 		/** Team look: an item id for the icon, a colour, and a short tag shown before names (empty = none). */
 		public String icon = "minecraft:white_banner", tag = "";
@@ -82,6 +86,10 @@ public final class HostServer {
 		public JsonArray waypoints = new JsonArray();
 		/** Chests teammates opened: key (srv|dim|x,y,z) -> {x,y,z, dim, srv, block, by, time, items:{id:count}}. */
 		public JsonObject stash = new JsonObject();
+		/** Everything else a team keeps, by kind and id: projects, polls, voice notes, photos, awards (see {@link TeamDocs}). */
+		public JsonObject docs = new JsonObject();
+		/** This week's counters: {"since": ms, "who": {uuid: {key: n}}}. */
+		public JsonObject week = new JsonObject();
 	}
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -89,7 +97,7 @@ public final class HostServer {
 	private static final int MAX_CHAT_CHARS = 2000;
 	private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
 	private static final Pattern UUID32 = Pattern.compile("[0-9a-fA-F]{32}");
-	private static final Set<String> CHAT_KINDS = Set.of("text", "image", "request", "wheel", "chunk", "invite");
+	private static final Set<String> CHAT_KINDS = Set.of("text", "image", "request", "wheel", "chunk", "invite", "poll", "project", "award", "game");
 	private static volatile HostServer running;
 
 	private final Path dir;
@@ -111,6 +119,9 @@ public final class HostServer {
 	private Link.HostListener link;
 	private volatile boolean stopping;
 	private boolean dirty;
+	/** Something in the team data (not chat) changed: everyone's copy gets refreshed a few seconds later. */
+	private boolean copiesStale;
+	private long copiesSentAt;
 	private final SecureRandom rnd = new SecureRandom();
 
 	private HostServer(Path dir, int port, boolean backupMode) {
@@ -132,9 +143,27 @@ public final class HostServer {
 	public static Path teamDir() { return Config.dataDir().resolve("team"); }
 	public static Path replicaDir() { return Config.dataDir().resolve("team-backup"); }
 
-	/** Start hosting (or take over as backup). The local player becomes owner of a new team. */
+	/** Throw away my saved team (the one this PC hosts) for good: members, chat, waypoints, everything. */
+	public static synchronized void deleteSaved() {
+		if (isRunning() && !running.backupMode) stop();
+		wipe(teamDir());
+	}
+
+	private static void wipe(Path root) {
+		if (!Files.isDirectory(root)) return;
+		try (var all = Files.walk(root)) {
+			for (Path f : all.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(f);
+		} catch (Exception e) {
+			DeflinkClient.LOGGER.warn("Could not delete the old team", e);
+		}
+	}
+
+	/** Is there a team saved on this PC that it was hosting? */
+	public static boolean hasSaved() { return Files.exists(teamDir().resolve("team.json")); }
+
+	/** Start hosting the saved team (or take over as backup). Without a saved team, the local player gets a new one. */
 	public static synchronized String start(boolean backup, String ownerUuid, String ownerName) {
-		if (isRunning()) return null;
+		if (isRunning()) return running.backupMode == backup ? null : "Already hosting";
 		int port = Config.get().hostPort;
 		if (port < 1 || port > 65535) return "Port must be between 1 and 65535";
 		HostServer h = new HostServer(backup ? replicaDir() : teamDir(), port, backup);
@@ -170,29 +199,86 @@ public final class HostServer {
 		t.start();
 		if (teamCode) h.link = new Link.HostListener(h.data.code, backup, h::startConn);
 		h.host.scheduleWithFixedDelay(h::flush, 5, 5, TimeUnit.SECONDS);
+		h.host.scheduleWithFixedDelay(h::upkeep, 3, 3, TimeUnit.SECONDS);
 		DeflinkClient.LOGGER.info("Team host started on port {} (backup={}, team code={})", h.boundPort, backup, teamCode);
 		return null;
 	}
 
-	public static synchronized void stop() {
+	public static void stop() { stop("bye"); }
+
+	/** Close the team for good: everyone is told it's over, and the saved copy is deleted. */
+	public static synchronized void disband() {
+		stop("disbanded");
+		wipe(teamDir());
+	}
+
+	/**
+	 * @param why "bye" (going offline, a teammate can stand in), "handover" (the real host is back, reconnect at once)
+	 *            or "disbanded" (this team is over)
+	 */
+	public static synchronized void stop(String why) {
 		HostServer h = running;
 		if (h == null) return;
 		h.stopping = true;
 		running = null;
 		try { h.server.close(); } catch (Exception ignored) {}
-		if (h.link != null) h.link.stop();
 		try {
 			// save and say goodbye on the host thread, but don't wait forever
 			h.host.submit(() -> {
+				h.dirty = true;
 				h.flush();
-				for (Conn c : h.online.values()) c.close();
-				for (Conn c : h.pending.values()) c.close();
-			}).get(3, TimeUnit.SECONDS);
+				JsonObject bye = Wire.msg("closing");
+				bye.addProperty("why", why);
+				for (Conn c : h.online.values()) { c.send(bye); if (c.outbox != null) c.outbox.finish(); }
+				for (Conn c : h.pending.values()) { c.send(bye); if (c.outbox != null) c.outbox.finish(); }
+				if (h.link != null && why.equals("disbanded")) h.link.gone(Ident.seal("gone|" + h.data.code));
+			}).get(2, TimeUnit.SECONDS);
+			if (!h.online.isEmpty() || why.equals("disbanded")) Thread.sleep(350); // let the goodbyes out
 		} catch (Exception e) {
 			DeflinkClient.LOGGER.warn("Team host didn't stop cleanly", e);
 		}
+		for (Conn c : h.online.values()) c.close();
+		for (Conn c : h.pending.values()) c.close();
+		if (h.link != null) h.link.stop();
 		h.host.shutdownNow();
 	}
+
+	/** Every 3 s: who's really here (so nobody shows as offline by mistake), fresh copies, the weekly awards. */
+	private void upkeep() {
+		try {
+			if (!online.isEmpty() && ++upkeepRuns % 4 == 0) {
+				JsonObject r = Wire.msg("roster");
+				JsonArray on = new JsonArray();
+				for (String u : online.keySet()) on.add(u);
+				r.add("on", on);
+				broadcast(r, null);
+			}
+			long now = System.currentTimeMillis();
+			if (copiesStale && now - copiesSentAt > 20_000 && !online.isEmpty()) {
+				copiesStale = false;
+				copiesSentAt = now;
+				JsonObject sy = Wire.msg("sync");
+				sy.add("team", GSON.toJsonTree(data));
+				byte[] f = Wire.encode(sy);
+				for (Conn c : online.values()) if (!c.uuid.equals(data.owner)) c.sendFrame(f, Outbox.BULK);
+			}
+			if (!backupMode) docs.weekly(now);
+		} catch (Exception e) {
+			DeflinkClient.LOGGER.warn("Team upkeep", e);
+		}
+	}
+
+	private int upkeepRuns;
+	private final TeamDocs docs = new TeamDocs(this);
+
+	/** For {@link TeamDocs}: something changed that must be saved and copied. */
+	void touched() { dirty = true; copiesStale = true; }
+
+	void tellAll(JsonObject m) { broadcast(m, null); }
+
+	int rankOf(String uuid) { return rank(uuid); }
+
+	JsonArray teamOrder() { JsonArray a = new JsonArray(); for (String u : data.order) a.add(u); return a; }
 
 	/** Run on the host thread; a bad message can never take the host down. */
 	private void exec(Runnable r) {
@@ -232,6 +318,9 @@ public final class HostServer {
 		if (data.stats == null) data.stats = new JsonObject();
 		if (data.waypoints == null) data.waypoints = new JsonArray();
 		if (data.stash == null) data.stash = new JsonObject();
+		if (data.docs == null) data.docs = new JsonObject();
+		if (data.week == null) data.week = new JsonObject();
+		if (data.id == null || !data.id.matches("[0-9a-f]{16}")) data.id = String.format("%016x", rnd.nextLong());
 		if (!backupMode && (data.owner == null || data.owner.isEmpty())) {
 			data.owner = ownerUuid;
 			data.name = ownerName + "'s team";
@@ -323,24 +412,75 @@ public final class HostServer {
 	private static boolean replicaDirty;
 	private static long replicaSavedAt;
 
-	/** The host sent the full picture: save it. */
-	public static synchronized void saveReplica(JsonObject team, JsonArray hist) {
-		if (isRunning()) return; // while standing in, the running host owns these files
+	private static String replicaId;
+
+	private static void loadReplica() {
+		if (replicaId != null) return;
+		replicaId = "";
+		REPLICA.clear();
 		try {
-			Path d = replicaDir();
-			SafeFiles.writeString(d.resolve("team.json"), team.toString());
-			SafeFiles.writeString(d.resolve("history.json"), hist.toString());
+			Path tf = replicaDir().resolve("team.json"), hf = replicaDir().resolve("history.json");
+			if (Files.exists(tf)) replicaId = Wire.str(JsonParser.parseString(Files.readString(tf)).getAsJsonObject(), "id", "");
+			if (!replicaId.isEmpty() && Files.exists(hf))
+				for (JsonElement e : JsonParser.parseString(Files.readString(hf)).getAsJsonArray()) if (e.isJsonObject()) REPLICA.add(e.getAsJsonObject());
+		} catch (Exception e) {
+			replicaId = "";
 			REPLICA.clear();
-			for (JsonElement e : hist) if (e.isJsonObject()) REPLICA.add(e.getAsJsonObject());
-			replicaDirty = false;
+		}
+	}
+
+	/** The code of the team I have a copy of ("" = none). */
+	public static synchronized String replicaCode() {
+		try {
+			Path tf = replicaDir().resolve("team.json");
+			return Files.exists(tf) ? Wire.str(JsonParser.parseString(Files.readString(tf)).getAsJsonObject(), "code", "") : "";
+		} catch (Exception e) {
+			return "";
+		}
+	}
+
+	/** Time of the newest message in my copy of this team (0 = I have no copy): the host only sends what came after. */
+	public static synchronized long replicaNewest(String teamId) {
+		loadReplica();
+		return teamId.isEmpty() || !teamId.equals(replicaId) || REPLICA.isEmpty() ? 0 : Wire.lng(REPLICA.get(REPLICA.size() - 1), "time", 0);
+	}
+
+	/** The host sent team data, and maybe messages I didn't have yet: save them. */
+	public static synchronized void saveReplica(JsonObject team, JsonArray hist) {
+		if (isRunning() || team == null) return; // while standing in, the running host owns these files
+		loadReplica();
+		try {
+			String id = Wire.str(team, "id", "");
+			if (!id.equals(replicaId)) { REPLICA.clear(); wipe(replicaDir()); } // a different team: nothing of the old one stays
+			replicaId = id;
+			SafeFiles.writeString(replicaDir().resolve("team.json"), team.toString());
+			if (hist != null) {
+				Set<String> ids = new HashSet<>();
+				for (JsonObject o : REPLICA) ids.add(Wire.str(o, "id", ""));
+				for (JsonElement e : hist) if (e.isJsonObject() && ids.add(Wire.str(e.getAsJsonObject(), "id", ""))) REPLICA.add(e.getAsJsonObject());
+				REPLICA.sort((x, y) -> Long.compare(Wire.lng(x, "time", 0), Wire.lng(y, "time", 0)));
+				while (REPLICA.size() > HISTORY_MAX) REPLICA.remove(0);
+				replicaDirty = true;
+			}
 		} catch (Exception e) {
 			DeflinkClient.LOGGER.warn("Could not save the team copy", e);
 		}
 	}
 
+	/** Left the team: my copy of it goes too. */
+	public static synchronized void deleteReplica() {
+		if (isRunning() && running.backupMode) stop("bye");
+		REPLICA.clear();
+		replicaId = "";
+		replicaDirty = false;
+		wipe(replicaDir());
+	}
+
 	/** A new message arrived: add it to my copy (saved a few seconds later). */
 	public static synchronized void replicaAdd(JsonObject msg) {
 		if (isRunning() || Wire.str(msg, "id", "").isEmpty()) return;
+		loadReplica();
+		if (replicaId.isEmpty()) return; // the first copy hasn't arrived yet and will include this
 		REPLICA.add(msg);
 		while (REPLICA.size() > HISTORY_MAX) REPLICA.remove(0);
 		replicaDirty = true;
@@ -372,7 +512,7 @@ public final class HostServer {
 			if (Files.exists(tf)) {
 				JsonObject t = JsonParser.parseString(Files.readString(tf)).getAsJsonObject();
 				JsonObject team = new JsonObject();
-				for (String k : new String[]{"waypoints", "marks", "stash"}) if (t.has(k)) team.add(k, t.get(k));
+				for (String k : new String[]{"id", "waypoints", "marks", "stash", "docs"}) if (t.has(k)) team.add(k, t.get(k));
 				out.add("team", team);
 			}
 		} catch (Exception e) {
@@ -389,6 +529,7 @@ public final class HostServer {
 			try {
 				Socket s = server.accept();
 				if (online.size() + pending.size() > 64) { s.close(); continue; }
+				s.setKeepAlive(true);
 				s.setTcpNoDelay(true);
 				startConn(Pipe.of(s));
 			} catch (Exception e) {
@@ -410,13 +551,15 @@ public final class HostServer {
 	private final class Conn {
 		final Pipe socket;
 		Outbox outbox;
-		String uuid, name, serverId, code;
+		String uuid, name, serverId, code, pk, inst;
+		/** They proved with their remembered key that they're the same player as last time. */
+		boolean quick, verifying, versionMismatch;
 		volatile boolean authed;
 		volatile boolean closed;
 		/** Told why they can't join; the line is hung up a moment later so the reason arrives. */
 		volatile boolean denied;
-		// flood protection: 300 burst, 150 per second (voice + screen share + remote control fit easily)
-		double tokens = 300;
+		// flood protection: 600 burst, 300 per second (video doesn't count, its lane limits itself)
+		double tokens = 600;
 		long lastRefill = System.nanoTime();
 
 		Conn(Pipe p) { this.socket = p; }
@@ -426,9 +569,11 @@ public final class HostServer {
 			if (o != null) o.send(m);
 		}
 
-		void sendFrame(byte[] f) {
+		void sendFrame(byte[] f) { sendFrame(f, Outbox.NORMAL); }
+
+		void sendFrame(byte[] f, int lane) {
 			Outbox o = outbox;
-			if (o != null) o.sendFrame(f);
+			if (o != null) o.sendFrame(f, lane);
 		}
 
 		void close() {
@@ -438,9 +583,15 @@ public final class HostServer {
 			socket.close();
 		}
 
+		long syncedAt;
+
+		void sendFrameJson(JsonObject m, int lane) {
+			try { sendFrame(Wire.encode(m), lane); } catch (Exception ignored) {}
+		}
+
 		boolean allow() {
 			long now = System.nanoTime();
-			tokens = Math.min(300, tokens + (now - lastRefill) / 1e9 * 150);
+			tokens = Math.min(600, tokens + (now - lastRefill) / 1e9 * 300);
 			lastRefill = now;
 			if (tokens < 1) return false;
 			tokens -= 1;
@@ -449,12 +600,17 @@ public final class HostServer {
 
 		void run() {
 			try {
-				DataInputStream in = new DataInputStream(new BufferedInputStream(socket.in()));
-				outbox = new Outbox(new DataOutputStream(new BufferedOutputStream(socket.out())), "Deflink host send", this::close);
+				Wire.Reader in = new Wire.Reader(new DataInputStream(new BufferedInputStream(socket.in(), 32768)));
+				outbox = new Outbox(new DataOutputStream(new BufferedOutputStream(socket.out(), 32768)), "Deflink host send", this::close);
 				while (!stopping && !closed) {
-					JsonObject m = Wire.read(in, authed ? Wire.MAX_FRAME : Wire.MAX_FRAME_UNAUTHED);
+					Object got = in.next(authed ? Wire.MAX_FRAME : Wire.MAX_FRAME_UNAUTHED);
+					if (got instanceof Wire.Bin b) {
+						if (authed) relay(this, b);
+						continue;
+					}
+					JsonObject m = (JsonObject) got;
 					String t = Wire.str(m, "t", "");
-					if (t.equals(Wire.KEEPALIVE) || t.equals("ping_keepalive")) continue;
+					if (t.equals(Wire.KEEPALIVE)) continue;
 					if (!authed) {
 						if (!preAuth(this, t, m)) break;
 					} else if (allow()) {
@@ -470,12 +626,26 @@ public final class HostServer {
 		}
 	}
 
+	/** Pass a binary frame on without unpacking it (runs on the sender's thread, so video never waits for anything else). */
+	private void relay(Conn c, Wire.Bin b) {
+		if (c.closed || online.get(c.uuid) != c || b.kind() != Wire.BIN_VIDEO) return;
+		b.stamp(c.uuid);
+		String to = b.to();
+		if (to.equals(Wire.EVERYONE)) {
+			for (Map.Entry<String, Conn> e : online.entrySet()) if (!e.getKey().equals(c.uuid)) e.getValue().sendFrame(b.frame, Outbox.VIDEO);
+		} else {
+			Conn t = online.get(to);
+			if (t != null) t.sendFrame(b.frame, Outbox.VIDEO);
+		}
+	}
+
 	/** Login steps; runs on the connection's own thread (the account check can be slow). Returns false to hang up. */
 	private boolean preAuth(Conn c, String t, JsonObject m) throws Exception {
 		switch (t) {
 			case "hello" -> {
 				if (Wire.num(m, "proto", 0) != Wire.PROTOCOL) {
-					deny(c, "Different Deflink version than the host. Everyone needs the same version.");
+					c.versionMismatch = true;
+					deny(c, "Different Deflink version than the host. Everyone needs the same version (host: " + Version.value + ").");
 					return false;
 				}
 				String name = Wire.str(m, "name", "");
@@ -487,49 +657,94 @@ public final class HostServer {
 				c.name = name;
 				c.uuid = uuid;
 				c.code = Wire.str(m, "code", "").trim();
+				c.pk = Wire.str(m, "pk", "");
+				c.inst = Wire.str(m, "inst", "");
+				if (c.pk.length() > 120) c.pk = "";
 				c.serverId = Long.toHexString(rnd.nextLong()) + Long.toHexString(rnd.nextLong());
+				Member known = data.members.get(uuid);
 				JsonObject ch = Wire.msg("challenge");
 				ch.addProperty("serverId", c.serverId);
+				// someone we checked before only has to sign: no waiting for Mojang
+				c.quick = known != null && known.pk != null && !c.pk.isEmpty() && known.pk.equals(c.pk);
+				ch.addProperty("quick", c.quick);
+				// and we prove who we are, so a copycat with the team code can't pose as the host
+				ch.add("proof", Ident.sign("deflink-host|" + Wire.str(m, "nonce", "") + "|" + c.serverId));
 				c.send(ch);
 				return true;
 			}
 			case "probe" -> { // "is the host there?" from a backup host
-				c.send(Wire.msg("here"));
-				c.denied = true;
-				host.schedule(c::close, 500, TimeUnit.MILLISECONDS);
+				c.send(Wire.msg("here")); // the asker may log in on this same line, or just hang up
+				return true;
+			}
+			case "update_get" -> { // a teammate with the code wants our Deflink version (works even when versions don't match)
+				sendUpdate(c, Wire.str(m, "nonce", ""));
 				return false;
 			}
 			case "auth" -> {
 				if (c.uuid == null) { deny(c, "Log in first"); return false; }
-				Boolean ok = verify(c.name, c.serverId, c.uuid);
-				c.socket.timeout(40_000); // the other side sends a keepalive every 10s
+				if (c.verifying) return true;
+				c.verifying = true;
+				boolean signed = !c.pk.isEmpty() && Ident.check(c.pk, "deflink-login|" + c.serverId, Wire.str(m, "sig", ""));
+				if (!signed) c.pk = "";
+				Boolean ok = c.quick && signed ? Boolean.TRUE : verify(c.name, c.serverId, c.uuid);
+				c.socket.timeout(HOST_SILENCE_MS); // the other side sends a keepalive every 4 s
 				exec(() -> finishAuth(c, ok));
 				return true;
 			}
 			default -> {
-				deny(c, "Log in first");
+				if (c.verifying) return true; // sent a moment too early: ignore
+				// a line we already gave up on: ask them to connect again (not a "no")
+				c.send(Wire.msg("expired"));
+				c.denied = true;
+				host.schedule(c::close, 500, TimeUnit.MILLISECONDS);
 				return false;
 			}
 		}
 	}
+
+	/** Our own jar, signed, so they can check it really comes from their host. */
+	private void sendUpdate(Conn c, String nonce) throws Exception {
+		JsonObject u = Wire.msg("update");
+		Path jar = Version.jar;
+		if (jar == null || !Files.isRegularFile(jar) || Files.size(jar) > 7_000_000 || backupMode) u.addProperty("error", "The host can't share its version");
+		else {
+			byte[] d = Files.readAllBytes(jar);
+			u.addProperty("ver", Version.value);
+			u.add("proof", Ident.sign(updateText(nonce, Version.value, d)));
+			u.addProperty("data", java.util.Base64.getEncoder().encodeToString(d));
+		}
+		c.denied = true; // the line stays up until it's sent
+		c.sendFrameJson(u, Outbox.BULK);
+		host.schedule(c::close, 120, TimeUnit.SECONDS);
+	}
+
+	static String updateText(String nonce, String ver, byte[] jar) throws Exception {
+		return "deflink-update|" + nonce + "|" + ver + "|" + java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(jar));
+	}
+
+	/** Silence longer than this means they're gone. */
+	private static final int HOST_SILENCE_MS = 22_000;
 
 	private void finishAuth(Conn c, Boolean verified) {
 		if (c.closed) return;
 		if (verified == null) {
 			// Mojang is down or blocked on this PC: people already in the team still get in (they have the team key);
 			// new people have to try again later
-			if (!data.members.containsKey(c.uuid)) { deny(c, "Mojang's account check isn't reachable right now. Try again in a minute."); return; }
+			Member known = data.members.get(c.uuid);
+			if (known == null || known.pk != null && !known.pk.equals(c.pk)) { denyForNow(c, "Mojang's account check isn't reachable right now. Trying again..."); return; }
 			DeflinkClient.LOGGER.info("Let {} in without the Mojang check (already a member, Mojang unreachable)", c.name);
-		} else if (!verified) { deny(c, "Minecraft account check failed"); return; }
+		} else if (!verified) { denyForNow(c, "Mojang couldn't confirm your account. Trying again... (if it keeps failing, restart Minecraft)"); return; }
 		Member mem = data.members.get(c.uuid);
 		if (mem != null) {
 			mem.name = c.name;
+			if (Boolean.TRUE.equals(verified) && !c.pk.isEmpty() && !c.pk.equals(mem.pk)) { mem.pk = c.pk; dirty = true; }
 			admit(c, mem);
 		} else if (!backupMode && !c.code.isEmpty() && c.code.equalsIgnoreCase(data.code)
 				&& PRE_APPROVED.containsKey(c.uuid) && System.currentTimeMillis() - PRE_APPROVED.get(c.uuid) < 15 * 60_000L) {
 			// the host already let them in from the team list
 			PRE_APPROVED.remove(c.uuid);
 			Member nm = new Member(c.uuid, c.name, Role.MEMBER);
+			nm.pk = c.pk.isEmpty() ? null : c.pk;
 			data.members.put(c.uuid, nm);
 			fixOrder();
 			dirty = true;
@@ -571,7 +786,7 @@ public final class HostServer {
 		if (me == null) { c.close(); return; }
 		String t = Wire.str(m, "t", "");
 		switch (t) {
-			case "state", "voice", "typing", "share", "ctl", "schem", "call" -> {
+			case "state", "voice", "typing", "share", "ctl", "schem", "call", "p2p", "bshare", "game" -> {
 				m.addProperty("from", c.uuid);
 				String to = Wire.str(m, "to", null);
 				if (to != null) sendTo(to, m); else broadcast(m, c.uuid);
@@ -611,6 +826,8 @@ public final class HostServer {
 			}
 			case "merge" -> { // a stand-in host hands back what happened while we were away
 				if (!m.has("history") || !m.get("history").isJsonArray()) return;
+				// only what belongs to this team (a stand-in may still hold an older one)
+				if (!m.has("team") || !data.id.equals(Wire.str(m.getAsJsonObject("team"), "id", ""))) return;
 				if (m.has("team") && m.get("team").isJsonObject()) mergeTeam(m.getAsJsonObject("team"));
 				Set<String> ids = new HashSet<>();
 				for (JsonObject h : history) ids.add(Wire.str(h, "id", ""));
@@ -642,6 +859,15 @@ public final class HostServer {
 				c.close();
 			}
 			case "admin" -> admin(c, me, m);
+			case "sync_req" -> {
+				// everyone keeps a copy, so anyone in the stand-in order can keep the team going: send what theirs is missing
+				if (c.uuid.equals(data.owner)) return;
+				long now = System.currentTimeMillis();
+				if (now - c.syncedAt < 30_000) return;
+				c.syncedAt = now;
+				c.sendFrameJson(syncMsg(c.uuid, Wire.lng(m, "since", 0)), Outbox.BULK);
+			}
+			case "doc", "count", "blob_put", "blob_get" -> docs.handle(c.uuid, me, m, o -> c.sendFrameJson(o, Outbox.NORMAL));
 			case "history" -> sendHistory(c, Wire.str(m, "ch", "team"), Wire.lng(m, "before", Long.MAX_VALUE));
 			default -> {}
 		}
@@ -654,6 +880,7 @@ public final class HostServer {
 	private void mergeTeam(JsonObject t) {
 		data.waypoints = mergeList(data.waypoints, t.get("waypoints"), "id");
 		data.marks = mergeList(data.marks, t.get("marks"), "target");
+		if (t.has("docs") && t.get("docs").isJsonObject()) docs.merge(t.getAsJsonObject("docs"));
 		if (t.has("stash") && t.get("stash").isJsonObject()) {
 			for (Map.Entry<String, JsonElement> e : t.getAsJsonObject("stash").entrySet()) {
 				if (!e.getValue().isJsonObject() || e.getKey().length() > 200) continue;
@@ -691,9 +918,16 @@ public final class HostServer {
 		return Wire.lng(in, "time", 0) > Wire.lng(cur, "time", 0);
 	}
 
-	private void deny(Conn c, String why) {
+	private void deny(Conn c, String why) { deny(c, why, false); }
+
+	/** Not a "no": their Deflink tries again by itself. */
+	private void denyForNow(Conn c, String why) { deny(c, why, true); }
+
+	private void deny(Conn c, String why, boolean retry) {
 		JsonObject d = Wire.msg("denied");
 		d.addProperty("why", why);
+		if (retry) d.addProperty("retry", true);
+		if (c.versionMismatch) d.addProperty("ver", Version.value);
 		c.denied = true;
 		c.closed = true;
 		Outbox o = c.outbox;
@@ -740,8 +974,15 @@ public final class HostServer {
 	private void admit(Conn c, Member mem) {
 		c.authed = true;
 		Conn old = online.put(c.uuid, c);
-		if (old != null && old != c) old.close();
-		pending.remove(c.uuid);
+		if (old != null && old != c) {
+			// the same account in a second Minecraft: tell the first one to stay out, or they'd kick each other forever
+			if (old.inst != null && !old.inst.isEmpty() && !old.inst.equals(c.inst)) {
+				old.send(Wire.msg("elsewhere"));
+				old.closed = true;
+				host.schedule(old::close, 500, TimeUnit.MILLISECONDS);
+			} else old.close();
+		}
+		pending.remove(c.uuid, c);
 		c.send(welcome(mem));
 		JsonObject p = Wire.msg("presence");
 		p.addProperty("uuid", c.uuid);
@@ -749,8 +990,7 @@ public final class HostServer {
 		p.addProperty("online", true);
 		broadcast(p, c.uuid);
 		if (mem.role != Role.MEMBER) sendPendingToAdmins();
-		// everyone keeps a copy, so anyone in the stand-in order can keep the team going
-		c.send(syncMsg(c.uuid));
+		// (their Deflink now asks for whatever its copy of the team is missing, see "sync_req")
 	}
 
 	private JsonObject welcome(Member mem) {
@@ -760,6 +1000,11 @@ public final class HostServer {
 		w.addProperty("role", mem.role.name());
 		w.addProperty("backup", backupMode);
 		w.addProperty("code", data.code);
+		w.addProperty("id", data.id);
+		w.addProperty("ver", Version.value);
+		w.addProperty("clock", System.currentTimeMillis());
+		w.add("docs", data.docs.deepCopy());
+		w.add("week", data.week.deepCopy());
 		w.add("members", membersJson());
 		JsonArray b = new JsonArray();
 		for (String a : data.backups.values()) b.add(a);
@@ -787,11 +1032,12 @@ public final class HostServer {
 	}
 
 	/** Everything a teammate needs to stand in as host: team data and every message they're allowed to read. */
-	private JsonObject syncMsg(String viewer) {
+	private JsonObject syncMsg(String viewer, long since) {
 		JsonObject s = Wire.msg("sync");
 		s.add("team", GSON.toJsonTree(data));
 		JsonArray h = new JsonArray();
 		for (JsonObject m : history) {
+			if (Wire.lng(m, "time", 0) <= since) continue;
 			String ch = Wire.str(m, "ch", "team");
 			if (ch.equals("team") || ch.equals(viewer) || Wire.str(m, "from", "").equals(viewer)) h.add(m);
 		}
@@ -850,6 +1096,7 @@ public final class HostServer {
 				Conn p = pending.remove(target);
 				if (p != null && !p.closed) {
 					Member nm = new Member(p.uuid, p.name, Role.MEMBER);
+					nm.pk = p.pk.isEmpty() ? null : p.pk;
 					data.members.put(p.uuid, nm);
 					fixOrder();
 					dirty = true;
@@ -950,6 +1197,7 @@ public final class HostServer {
 	}
 
 	private void membersChanged() {
+		copiesStale = true;
 		TeamDirectory.changed();
 		JsonObject u = Wire.msg("members");
 		u.addProperty("team", data.name);
@@ -964,7 +1212,6 @@ public final class HostServer {
 			copy.addProperty("code", data.code);
 			if (m != null) copy.addProperty("role", m.role.name());
 			c.send(copy);
-			if (m != null) c.send(syncMsg(c.uuid));
 		}
 	}
 
@@ -987,11 +1234,12 @@ public final class HostServer {
 				}
 				while (keep.size() > 200) keep.remove(0);
 				data.marks = keep;
-				dirty = true;
+				touched();
 			}
 			case "stat" -> {
 				String what = Wire.str(m, "stat", "");
 				if (!what.matches("kills|deaths|pops")) return false;
+				docs.count(c.uuid, what, 1);
 				JsonObject s = data.stats.has(c.uuid) ? data.stats.getAsJsonObject(c.uuid) : new JsonObject();
 				s.addProperty(what, Wire.num(s, what, 0) + 1);
 				data.stats.add(c.uuid, s);
@@ -1021,7 +1269,7 @@ public final class HostServer {
 				}
 				while (keep.size() > 200) keep.remove(0);
 				data.waypoints = keep;
-				dirty = true;
+				touched();
 			}
 			case "stash" -> {
 				String key = Wire.str(m, "srv", "") + "|" + Wire.str(m, "dim", "") + "|" + Wire.num(m, "x", 0) + "," + Wire.num(m, "y", 0) + "," + Wire.num(m, "z", 0);
@@ -1051,9 +1299,9 @@ public final class HostServer {
 					}
 				}
 				m.addProperty("key", key);
-				dirty = true;
+				touched();
 			}
-			case "ping", "death", "pop", "onway", "kill" -> {}
+			case "ping", "death", "pop", "onway", "kill", "back", "layer" -> {}
 			case "wscreen" -> { // a teammate's pinned browser screen (where it is and which page)
 				if (Wire.str(m, "url", "").length() > 600 || Wire.str(m, "dim", "").length() > 100 || Wire.str(m, "srv", "").length() > 100) return false;
 			}

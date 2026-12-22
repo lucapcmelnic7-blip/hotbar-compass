@@ -32,15 +32,22 @@ public final class WorldFx {
 			net.minecraft.util.math.BlockPos me = mc.player.getBlockPos();
 			net.minecraft.util.math.BlockPos.Mutable p = new net.minecraft.util.math.BlockPos.Mutable();
 			int r = 16;
-			for (int dy = -8; dy <= 8; dy++)
-				for (int dz = -r; dz <= r; dz++)
-					for (int dx = -r; dx <= r; dx++) {
-						p.set(me.getX() + dx, me.getY() + dy, me.getZ() + dz);
-						if (mc.world.getBlockState(p).isOf(net.minecraft.block.Blocks.POWDER_SNOW)) {
-							snow.add(p.toImmutable());
-							if (snow.size() > 400) break;
-						}
+			// only chunk sections that have powder snow at all are looked through (nearly always none)
+			int bottom = mc.world.getBottomSectionCoord();
+			for (int cx = me.getX() - r >> 4; cx <= me.getX() + r >> 4; cx++) for (int cz = me.getZ() - r >> 4; cz <= me.getZ() + r >> 4; cz++) {
+				var chunk = mc.world.getChunkManager().getWorldChunk(cx, cz);
+				if (chunk == null) continue;
+				var secs = chunk.getSectionArray();
+				for (int sy = me.getY() - 8 >> 4; sy <= me.getY() + 8 >> 4; sy++) {
+					int i = sy - bottom;
+					if (i < 0 || i >= secs.length || secs[i].isEmpty() || !secs[i].hasAny(st -> st.isOf(net.minecraft.block.Blocks.POWDER_SNOW))) continue;
+					for (int k = 0; k < 4096 && snow.size() < 400; k++) {
+						int x = (cx << 4) + (k & 15), z = (cz << 4) + (k >> 4 & 15), y = (sy << 4) + (k >> 8);
+						if (Math.abs(x - me.getX()) > r || Math.abs(z - me.getZ()) > r || Math.abs(y - me.getY()) > 8) continue;
+						if (secs[i].getBlockState(k & 15, k >> 8, k >> 4 & 15).isOf(net.minecraft.block.Blocks.POWDER_SNOW)) snow.add(p.set(x, y, z).toImmutable());
 					}
+				}
+			}
 		}
 		if (snow.isEmpty()) return;
 		MatrixStack matrices = context.matrices();
@@ -59,7 +66,7 @@ public final class WorldFx {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		Config cfg = Config.get();
 		if (mc.world != null && mc.player != null && cfg.powderSnowOutline && !cfg.panicHidden) powderSnow(context, mc);
-		if (mc.world == null || cfg.panicHidden || !cfg.deathBeacon) return;
+		if (mc.world == null || cfg.panicHidden || !cfg.deathBeacon || cfg.lite) return;
 		TeamStore ts = TeamStore.get();
 		if (ts.deaths.isEmpty()) return;
 		MatrixStack matrices = context.matrices();

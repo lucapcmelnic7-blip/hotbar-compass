@@ -3,7 +3,7 @@ package dev.luca.deflink.hud;
 import dev.luca.deflink.config.Config;
 import dev.luca.deflink.team.MateState;
 import dev.luca.deflink.team.TeamStore;
-import dev.luca.deflink.ui.SkinHeads;
+import dev.luca.deflink.ui.Theme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gl.RenderPipelines;
@@ -38,6 +38,10 @@ public final class TeamHud {
 		Config cfg = Config.get();
 		if (mc.player == null) return;
 		TextRenderer tr = mc.textRenderer;
+		Theme.frame();
+		long nowMs = System.currentTimeMillis();
+		hpDt = hpAt == 0 ? 0 : Math.min(0.1f, (nowMs - hpAt) / 1000f);
+		hpAt = nowMs;
 		int w = ctx.getScaledWindowWidth(), h = ctx.getScaledWindowHeight();
 		liveBanners(ctx, tr, w); // always shown, even with everything hidden
 		if (cfg.panicHidden || mc.options.hudHidden) return;
@@ -48,10 +52,8 @@ public final class TeamHud {
 		// --- world labels: deaths and pings
 		for (TeamStore.Death d : ts.deaths) {
 			if (!sameWorldAs(d.name, d.dim, d.server, myDim, mySrv)) continue;
-			double[] s = Project.toScreen(d.pos.add(0, 2.5, 0), w, h);
-			if (s == null) continue;
-			label(ctx, tr, (int) s[0], (int) s[1], d.name + " died  " + Math.round(s[2]) + "m", 0xFFDDDDEE);
-			ctx.drawItem(new ItemStack(Items.TOTEM_OF_UNDYING), (int) s[0] - 8, (int) s[1] - 28);
+			double[] s = Project.toScreen(d.pos.add(0, 1.6, 0), w, h);
+			if (s != null) death(ctx, tr, d, s, w, h);
 		}
 		if (cfg.showWaypoints) {
 			for (TeamStore.Waypoint wp : ts.waypoints) {
@@ -81,13 +83,22 @@ public final class TeamHud {
 			for (Object[] o : cards) card(ctx, tr, (MateState) o[0], (double[]) o[1], cfg);
 		}
 
+		dev.luca.deflink.team.VoiceNotes.render(ctx, tr, w, h);
+		pinned(ctx, tr, w, h, cfg);
 		if (cfg.framesEnabled) frames(ctx, tr, w, h, cfg, ts, mc);
 		if (cfg.armorHud) armorHud(ctx, tr, w, h, mc);
 		if (cfg.killFeed) killFeed(ctx, tr, w, h, ts);
 		if (cfg.voiceList) voiceList(ctx, tr, w, h, ts, mc);
 		toasts(ctx, tr, w, h, cfg, ts);
 		if (!ts.notice.isEmpty() && System.currentTimeMillis() - ts.noticeTime < 5000) {
-			ctx.drawCenteredTextWithShadow(tr, ts.notice, w / 2, h - 75, 0xFFE89868);
+			long age = System.currentTimeMillis() - ts.noticeTime;
+			float k = Math.min(Theme.in(ts.noticeTime, 200), Theme.moves() ? Math.min(1, (5000 - age) / 300f) : 1);
+			int tw = tr.getWidth(ts.notice), nx = w / 2 - tw / 2 - 8, ny = h - 82 + Math.round((1 - k) * 8), a = (int) (k * 255);
+			if (a > 10 && mc.currentScreen == null) {
+				glass(ctx, nx, ny, tw + 16, 15, a * 0xB8 / 255, 0);
+				ctx.fill(nx + 2, ny + 14, nx + 2 + (int) ((tw + 12) * Math.max(0, 1 - age / 5000f)), ny + 15, a << 24 | Theme.ACC & 0xFFFFFF);
+				ctx.drawText(tr, ts.notice, nx + 8, ny + 4, a << 24 | 0xFFFFFF, true);
+			}
 		}
 	}
 
@@ -211,6 +222,75 @@ public final class TeamHud {
 		}
 	}
 
+	/** Where someone died: a skull badge with their name, fading as time runs out. */
+	private static void death(DrawContext ctx, TextRenderer tr, TeamStore.Death d, double[] s, int w, int h) {
+		float x = (float) s[0], y = (float) s[1];
+		float left = 1 - (System.currentTimeMillis() - d.time) / (Config.get().deathBeaconSeconds * 1000f);
+		double off = Math.hypot(x - w / 2.0, y - h / 2.0);
+		float r = off < 70 ? 9 : 7;
+		Circles.disc(ctx, x, y + 1, r + 1.5f, 0x50000000);
+		Circles.disc(ctx, x, y, r, 0xD015161A);
+		Circles.ring(ctx, x, y, r, 1.4f, 0xFFB9BECC);
+		var m = ctx.getMatrices();
+		m.pushMatrix();
+		m.translate(x, y);
+		m.scale(r / 13f, r / 13f);
+		ctx.drawItem(new ItemStack(Items.SKELETON_SKULL), -8, -8);
+		m.popMatrix();
+		Heads.draw(ctx, d.from, x + r * 0.45f, y + r * 0.35f, 6, 0xFFFFFFFF);
+		if (off < 70) {
+			String t = d.name + " died here · " + Math.round(s[2]) + "m", t2 = Math.max(0, (int) (left * Config.get().deathBeaconSeconds / 60)) + " min left";
+			int tw = tr.getWidth(t);
+			glass(ctx, (int) x - tw / 2 - 4, (int) (y + r + 4), tw + 8, 13, 0xA8, 0);
+			ctx.drawText(tr, t, (int) x - tw / 2, (int) (y + r + 7), 0xFFE4E6EE, false);
+			ctx.fill((int) x - tw / 2 - 3, (int) (y + r + 16), (int) x - tw / 2 - 3 + (int) ((tw + 6) * Math.max(0, left)), (int) (y + r + 17), 0xFFB9BECC);
+		} else ctx.drawCenteredTextWithShadow(tr, Math.round(s[2]) + "m", (int) x, (int) (y + r + 3), 0xFFB9BECC);
+	}
+
+	/** The project you pinned, and an event that's about to start. */
+	private static void pinned(DrawContext ctx, TextRenderer tr, int w, int h, Config cfg) {
+		int y = h / 2 - 60;
+		long now = System.currentTimeMillis();
+		dev.luca.deflink.team.Docs.Doc ev = null;
+		for (var d : dev.luca.deflink.team.Docs.of("poll")) {
+			long at = dev.luca.deflink.team.Polls.at(d);
+			if (at > now && at - now < 900_000 && dev.luca.deflink.team.Polls.myVote(d) != 2 && (ev == null || at < dev.luca.deflink.team.Polls.at(ev))) ev = d;
+		}
+		if (ev != null) {
+			long s = (dev.luca.deflink.team.Polls.at(ev) - now) / 1000;
+			String t = dev.luca.deflink.net.Wire.str(ev.d(), "q", ""), c = s / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", s % 60);
+			t = tr.trimToWidth(t, 110);
+			int tw = Math.max(tr.getWidth(t) + tr.getWidth(c) + 30, 80), x = w - tw - 4;
+			glass(ctx, x, y, tw, 16, 0xA0, Theme.ACC);
+			ctx.drawText(tr, t, x + 7, y + 4, 0xFFFFFFFF, true);
+			ctx.drawText(tr, c, x + tw - 6 - tr.getWidth(c), y + 4, s < 60 ? 0xFFFF7A6B : Theme.ACC, true);
+			y += 20;
+		}
+		var p = cfg.pinnedProject.isEmpty() ? null : dev.luca.deflink.team.Docs.get("project", cfg.pinnedProject);
+		if (p == null) return;
+		var goals = dev.luca.deflink.team.Projects.goals(p.d());
+		String srv = dev.luca.deflink.net.Wire.str(p.d(), "srv", "");
+		int n = Math.min(6, goals.size()), pw = 118, ph = 17 + n * 13, x = w - pw - 4;
+		float all = dev.luca.deflink.team.Projects.progress(p.d());
+		glass(ctx, x, y, pw, ph, 0x98, all >= 1 ? Theme.GOOD : Theme.ACC);
+		String pc = (int) (all * 100) + "%";
+		ctx.drawText(tr, tr.trimToWidth(dev.luca.deflink.net.Wire.str(p.d(), "title", ""), pw - 40), x + 7, y + 4, 0xFFFFFFFF, true);
+		ctx.drawText(tr, pc, x + pw - 5 - tr.getWidth(pc), y + 4, all >= 1 ? Theme.GOOD : Theme.ACC, true);
+		for (int i = 0; i < n; i++) {
+			var g = goals.get(i);
+			int gy = y + 16 + i * 13, have = dev.luca.deflink.team.Projects.have(g.item(), srv);
+			var m = ctx.getMatrices();
+			m.pushMatrix();
+			m.translate(x + 6, gy);
+			m.scale(0.7f, 0.7f);
+			ctx.drawItem(new ItemStack(g.item()), 0, 0);
+			m.popMatrix();
+			String c = Math.min(have, 99999) + "/" + g.want();
+			ctx.drawText(tr, c, x + 20, gy + 1, have >= g.want() ? Theme.GOOD : 0xFFD5D7DE, true);
+			Theme.bar(ctx, x + 20, gy + 9, pw - 26, 3, have / (float) g.want(), have >= g.want() ? Theme.GOOD : Theme.ACC);
+		}
+	}
+
 	private static void outline(DrawContext ctx, int x1, int y1, int x2, int y2, int c) {
 		ctx.fill(x1, y1, x2, y1 + 1, c);
 		ctx.fill(x1, y2 - 1, x2, y2, c);
@@ -249,6 +329,19 @@ public final class TeamHud {
 	 * same address, proxies...). Otherwise compare the server addresses loosely.
 	 */
 	public static boolean sameWorldAs(String who, String dim, String srv, String myDim, String mySrv) {
+		// asked for every teammate, ping and marker every frame: remember the answer for a moment
+		long now = System.currentTimeMillis();
+		if (now - sameAt > 250) { sameAt = now; SAME.clear(); }
+		String key = who + "|" + dim + "|" + srv + "|" + myDim;
+		Boolean b = SAME.get(key);
+		if (b == null) SAME.put(key, b = sameWorldNow(who, dim, srv, myDim, mySrv));
+		return b;
+	}
+
+	private static final java.util.Map<String, Boolean> SAME = new java.util.HashMap<>();
+	private static long sameAt;
+
+	private static boolean sameWorldNow(String who, String dim, String srv, String myDim, String mySrv) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.world != null && who != null) {
 			for (AbstractClientPlayerEntity p : mc.world.getPlayers()) if (p.getName().getString().equalsIgnoreCase(who)) return true;
@@ -270,7 +363,7 @@ public final class TeamHud {
 		return s;
 	}
 
-	static boolean sameServer(String a, String b) {
+	public static boolean sameServer(String a, String b) {
 		String x = normServer(a), y = normServer(b);
 		if (x.equals(y)) return true;
 		// mc.example.net vs play.example.net vs example.net: same main domain counts
@@ -325,15 +418,8 @@ public final class TeamHud {
 		} else if (cfg.cardStyle == Config.CardStyle.BAR) {
 			// a slim health bar (absorption in gold) with totems at the end
 			int w = 60, x0 = -w / 2, y0 = -9;
-			float max = Math.max(1f, ms.maxHp);
-			int hpW = Math.round(w * Math.min(1f, ms.hp / max));
-			int absW = Math.round(w * Math.min(1f, ms.absorption / max));
-			ctx.fill(x0 - 1, y0 - 1, x0 + w + 1, y0 + 5, 0xC0000000);
-			float f = ms.hp / max;
-			int col = f > 0.6f ? 0xFF4CD94C : f > 0.3f ? 0xFFFFD24A : 0xFFFF4A4A;
-			ctx.fill(x0, y0, x0 + hpW, y0 + 4, col);
-			ctx.fill(x0, y0, x0 + hpW, y0 + 1, 0x50FFFFFF);
-			if (absW > 0) ctx.fill(x0, y0 + 3, x0 + absW, y0 + 4, 0xFFFFD24A);
+			hpBar(ctx, ms, x0 - 1, y0 - 2, w + 2, 7, true);
+			title(ctx, tr, ms, y0 - 12, cfg);
 			if (ms.hurtAt > 0 && System.currentTimeMillis() - ms.hurtAt < 300) ctx.fill(x0, y0, x0 + w, y0 + 4, 0x60FFFFFF);
 			if (cfg.cardTotems && ms.totems >= 0) {
 				Matrix3x2fStack mm = ctx.getMatrices();
@@ -372,14 +458,21 @@ public final class TeamHud {
 					+ (showBar ? 15 : 0)
 					+ (!counters.isEmpty() || showHand ? 18 : 0) + 6;
 			int x0 = -w / 2, y0 = -rows - 2;
+			title(ctx, tr, ms, y0 - 9, cfg);
 			ctx.fill(x0 + 1, y0, x0 + w - 1, y0 + rows, bgA);
 			ctx.fill(x0, y0 + 1, x0 + 1, y0 + rows - 1, bgA);
 			ctx.fill(x0 + w - 1, y0 + 1, x0 + w, y0 + rows - 1, bgA);
 			ctx.fill(x0 + 2, y0, x0 + w - 2, y0 + 1, 0xC0000000 | TeamStore.get().teamColor); // team colour strip
+			if (ms.hurtAt > 0 && Theme.moves()) { float hf = 1 - (System.currentTimeMillis() - ms.hurtAt) / 350f; if (hf > 0) ctx.fill(x0, y0, x0 + w, y0 + rows, (int) (hf * 90) << 24 | 0xFF3020); }
 			int y = y0 + 3;
 			if (cfg.cardHearts && !ms.hidden.contains("health")) {
-				hearts(ctx, x0 + 4, y, ms.hp, ms.maxHp, ms.absorption, 9);
-				if (ms.maxHp > 20 || ms.absorption > 0) ctx.drawText(tr, hpText(ms), x0 + w - 4 - tr.getWidth(hpText(ms)), y + 1, 0xFFFFFFFF, true);
+				if (cfg.cardBar) {
+					hpBar(ctx, ms, x0 + 4, y + 1, w - 30, 7, true);
+					ctx.drawText(tr, hpText(ms), x0 + w - 4 - tr.getWidth(hpText(ms)), y + 1, 0xFFFFFFFF, true);
+				} else {
+					hearts(ctx, x0 + 4, y, ms.hp, ms.maxHp, ms.absorption, 9);
+					if (ms.maxHp > 20 || ms.absorption > 0) ctx.drawText(tr, hpText(ms), x0 + w - 4 - tr.getWidth(hpText(ms)), y + 1, 0xFFFFFFFF, true);
+				}
 				y += 11;
 			}
 			if (cfg.cardArmor && !ms.hidden.contains("armor")) {
@@ -407,7 +500,7 @@ public final class TeamHud {
 				for (int i = 0; i < 9; i++) {
 					int sx = x0 + 4 + i * 12;
 					boolean sel = i == ms.selected;
-					ctx.fill(sx, y, sx + 11, y + 11, sel ? 0xC0E89868 : 0x60000000);
+					ctx.fill(sx, y, sx + 11, y + 11, sel ? dev.luca.deflink.ui.Theme.acc(0xC0) : 0x60000000);
 					if (sel) ctx.fill(sx + 1, y + 1, sx + 10, y + 10, 0xA0141416);
 					ItemStack st = ms.hotbar.get(i);
 					if (st.isEmpty()) continue;
@@ -430,7 +523,7 @@ public final class TeamHud {
 			}
 			int cx = x0 + 3;
 			if (showHand) {
-				ctx.fill(cx - 1, y - 1, cx + 17, y + 17, 0x60E89868);
+				ctx.fill(cx - 1, y - 1, cx + 17, y + 17, dev.luca.deflink.ui.Theme.acc(0x60));
 				ctx.drawItem(ms.hand, cx, y);
 				ctx.drawStackOverlay(tr, ms.hand, cx, y);
 				cx += 22;
@@ -450,28 +543,48 @@ public final class TeamHud {
 		m.popMatrix();
 	}
 
+	/** This week's award, floating above the card. */
+	private static void title(DrawContext ctx, TextRenderer tr, MateState ms, int y, Config cfg) {
+		if (!cfg.showAwards) return;
+		var t = dev.luca.deflink.team.Awards.of(ms.uuid);
+		if (t == null) return;
+		String s = "✦ " + t.title() + " ✦";
+		int col = dev.luca.deflink.team.Awards.color(t.group());
+		if (Theme.fancy()) col = Theme.mix(col, 0xFFFFFFFF, (float) (Math.sin(System.currentTimeMillis() / 500.0) * 0.5 + 0.5) * 0.35f);
+		ctx.drawText(tr, s, -tr.getWidth(s) / 2, y, col, true);
+	}
+
 	/** A team waypoint: a small flag badge with its name and distance (fainter when far away). */
 	private static void waypoint(DrawContext ctx, TextRenderer tr, TeamStore.Waypoint wp, int w, int h, MinecraftClient mc) {
 		double[] s = Project.toScreen(wp.pos.add(0, 1.2, 0), w, h);
 		if (s == null) return;
 		float x = (float) s[0], y = (float) s[1];
 		int col = wp.color & 0xFFFFFF;
-		// near the crosshair = full detail, otherwise just the badge
+		// near the crosshair = full detail, otherwise just the pin
 		double off = Math.hypot(x - w / 2.0, y - h / 2.0);
-		int a = off < 60 ? 0xFF : 0xB0;
-		Circles.disc(ctx, x, y, 5.5f, (0xC0 << 24) | 0x15161A);
-		Circles.ring(ctx, x, y, 5.5f, 1.3f, (a << 24) | col);
-		Circles.disc(ctx, x, y, 2f, (a << 24) | col);
+		boolean look = off < 60;
+		float grow = WP.merge(wp.id, 0f, Float::sum);
+		grow += ((look ? 1 : 0) - grow) * (Theme.moves() ? Math.min(1, hpDt * 12) : 1);
+		WP.put(wp.id, grow);
+		int a = 0xB0 + (int) (0x4F * grow);
+		float r = 5 + grow * 2, cy = y - 7 - grow * 2;
+		// a map pin: round head with a point standing on the spot
+		for (int i = 0; i < 6; i++) { int half = Math.max(0, Math.round((6 - i) * r / 9f) - 1); ctx.fill((int) x - half, (int) (cy + r - 1) + i, (int) x + half + 1, (int) (cy + r) + i, a << 24 | col); }
+		Circles.disc(ctx, x, cy + 1, r + 1.4f, 0x50000000);
+		Circles.disc(ctx, x, cy, r, a << 24 | col);
+		Circles.disc(ctx, x, cy, r * 0.62f, a << 24 | 0x15161A);
+		Circles.disc(ctx, x, cy, r * 0.3f, a << 24 | col);
+		if (grow > 0.5f && Theme.fancy()) { float ph = System.currentTimeMillis() % 1500 / 1500f; Circles.ring(ctx, x, y, 2 + ph * 10, 1, (int) (160 * (1 - ph) * grow) << 24 | col); }
 		String d = Math.round(s[2]) + "m";
-		if (off < 60) {
-			String t = wp.name + "  " + d;
-			int tw = tr.getWidth(t);
-			ctx.fill((int) x - tw / 2 - 3, (int) y - 19, (int) x + tw / 2 + 3, (int) y - 8, 0x90000000);
-			ctx.drawText(tr, t, (int) x - tw / 2, (int) y - 17, 0xFF000000 | col, false);
-		} else {
-			ctx.drawCenteredTextWithShadow(tr, d, (int) x, (int) y + 8, (a << 24) | 0xC8C8CC);
-		}
+		if (look) {
+			int nw = tr.getWidth(wp.name), dw = tr.getWidth(d), tw = nw + dw + 14, bx = (int) x - tw / 2, by = (int) (cy - r - 17);
+			glass(ctx, bx, by, tw, 14, 0xB0, 0xFF000000 | col);
+			ctx.drawText(tr, wp.name, bx + 6, by + 3, 0xFFFFFFFF, true);
+			ctx.drawText(tr, d, bx + tw - 4 - dw, by + 3, 0xFF000000 | lighten(col), true);
+		} else ctx.drawCenteredTextWithShadow(tr, d, (int) x, (int) y + 2, a << 24 | 0xC8C8CC);
 	}
+
+	private static final java.util.Map<String, Float> WP = new java.util.HashMap<>();
 
 	private static final java.util.Map<String, Long> lastTalk = new java.util.HashMap<>();
 
@@ -557,7 +670,7 @@ public final class TeamHud {
 		}
 		if (dev.luca.deflink.team.ScreenShare.isSharing()) {
 			List<String> names = new ArrayList<>();
-			for (String u : dev.luca.deflink.team.ScreenShare.watchers.keySet()) names.add(ts.nameOf(u));
+			for (String u : dev.luca.deflink.team.ScreenShare.watchers()) names.add(ts.nameOf(u));
 			String t = "LIVE  " + String.join(", ", names) + " watching";
 			int tw = tr.getWidth(t) + 8;
 			ctx.fill(w / 2 - tw / 2 - 4, y, w / 2 + tw / 2 + 4, y + 12, 0xA0000000);
@@ -627,21 +740,47 @@ public final class TeamHud {
 		}
 	}
 
-	public static void head(DrawContext ctx, String uuid, int x, int y, int size) {
-		int[] f = SkinHeads.face(uuid);
-		float px = size / 8f;
-		for (int j = 0; j < 8; j++) {
-			for (int i = 0; i < 8; i++) {
-				int c = f[j * 8 + i];
-				ctx.fill(x + Math.round(i * px), y + Math.round(j * px), x + Math.round((i + 1) * px), y + Math.round((j + 1) * px), c | 0xFF000000);
-			}
-		}
+	public static void head(DrawContext ctx, String uuid, int x, int y, int size) { Heads.draw(ctx, uuid, x, y, size, 0xFFFFFFFF); }
+
+	/** A dark glass panel with cut corners and a coloured edge on the left. */
+	static void glass(DrawContext ctx, int x, int y, int w, int h, int alpha, int edge) {
+		int bg = Math.max(0, Math.min(255, alpha)) << 24 | Theme.mix(Theme.BOTTOM, 0xFF000000, 0.35f) & 0xFFFFFF, bg2 = Math.max(0, Math.min(255, alpha)) << 24 | Theme.TOP & 0xFFFFFF;
+		ctx.fillGradient(x + 1, y, x + w - 1, y + h, bg2, bg);
+		ctx.fill(x, y + 1, x + 1, y + h - 1, bg2);
+		ctx.fill(x + w - 1, y + 1, x + w, y + h - 1, bg2);
+		if (alpha > 60) ctx.fill(x + 2, y, x + w - 1, y + 1, (alpha / 9) << 24 | 0xFFFFFF);
+		if (edge != 0) ctx.fill(x, y + 1, x + 2, y + h - 1, edge);
+	}
+
+	/** Health that glides, with a light trail behind it when it drops: uuid -> {shown, trail}. */
+	private static final java.util.Map<String, float[]> HP = new java.util.HashMap<>();
+	private static long hpAt;
+	private static float hpDt;
+
+	private static float[] smoothHp(String uuid, float v) {
+		float[] f = HP.computeIfAbsent(uuid, k -> new float[]{v, v});
+		if (!Theme.moves()) { f[0] = f[1] = v; return f; }
+		f[0] += (v - f[0]) * Math.min(1, hpDt * 12);
+		if (f[1] < f[0]) f[1] = f[0]; else f[1] = Math.max(f[0], f[1] - hpDt * 0.45f);
+		return f;
+	}
+
+	/** Health as a bar: green to red, absorption in gold on top, a pale trail where health was just lost. */
+	static void hpBar(DrawContext ctx, MateState ms, int x, int y, int w, int h, boolean abs) {
+		float max = Math.max(1, ms.maxHp);
+		float[] f = smoothHp(ms.uuid, Math.min(1, ms.hp / max));
+		ctx.fill(x, y, x + w, y + h, 0xD0000000);
+		int iw = w - 2, a = Math.round(iw * f[0]), t = Math.round(iw * f[1]);
+		int col = f[0] > 0.6f ? 0xFF4FCB63 : f[0] > 0.3f ? 0xFFF2C335 : 0xFFF0483E;
+		if (t > a) ctx.fill(x + 1 + a, y + 1, x + 1 + t, y + h - 1, 0xC0FFE3D8);
+		if (a > 0) ctx.fillGradient(x + 1, y + 1, x + 1 + a, y + h - 1, Theme.mix(col, 0xFFFFFFFF, 0.25f), Theme.mix(col, 0xFF000000, 0.2f));
+		if (abs && ms.absorption > 0) { int g = Math.round(iw * Math.min(1, ms.absorption / max)); ctx.fill(x + 1, y + 1, x + 1 + g, y + 2 + h / 4, 0xFFFFD75A); }
 	}
 
 	// ------------------------------------------------------------------ team frames
 
 	public static int[] framesSize(Config cfg, int count) {
-		int fw = 132, fh = 22;
+		int fw = 140, fh = 26;
 		return cfg.framesVertical ? new int[]{fw, Math.max(fh, count * (fh + 2))} : new int[]{Math.max(fw, count * (fw + 2)), fh};
 	}
 
@@ -672,86 +811,119 @@ public final class TeamHud {
 		int bg = (int) (MathHelper.clamp(cfg.framesBackground, 0f, 0.9f) * 255) << 24;
 		int i = 0;
 		for (TeamStore.Member mem : list) {
-			int fx = cfg.framesVertical ? 0 : i * 134, fy = cfg.framesVertical ? i * 24 : 0;
+			int fx = cfg.framesVertical ? 0 : i * 142, fy = cfg.framesVertical ? i * 28 : 0;
 			frame(ctx, tr, mem, ts.mates.get(mem.uuid), fx, fy, bg, cfg, me, mc);
 			i++;
 		}
 		m.popMatrix();
 	}
 
+	private static final java.util.Map<String, Long> FRAME_IN = new java.util.HashMap<>();
+
 	private static void frame(DrawContext ctx, TextRenderer tr, TeamStore.Member mem, MateState ms, int x, int y, int bg, Config cfg, Vec3d me, MinecraftClient mc) {
-		ctx.fill(x, y, x + 132, y + 22, bg);
+		final int W = 140, H = 26;
 		boolean dead = ms != null && ms.dead;
 		boolean off = !mem.online || ms == null || ms.offline;
 		long now = System.currentTimeMillis();
+		// a new card slides in
+		x -= Math.round((1 - Theme.in(FRAME_IN.computeIfAbsent(mem.uuid, k -> now), 300)) * 40);
+		boolean talk = dev.luca.deflink.team.Voice.speaking.containsKey(mem.uuid);
+		int edge = off ? 0xFF55575E : dead ? 0xFFB03030 : talk ? 0xFF55E07A : 0xFF000000 | lighten(TeamStore.get().teamColor);
+		glass(ctx, x, y, W, H, Math.max(0, bg >>> 24), edge);
 		if (!off && !dead) {
 			// red flash when they take damage, a slow red pulse while they're low
 			long since = now - ms.hurtAt;
-			if (since < 400) ctx.fill(x, y, x + 132, y + 22, ((int) (0x60 * (1 - since / 400f)) << 24) | 0xFF2020);
+			if (since < 400) ctx.fill(x + 2, y, x + W, y + H, (int) (0x70 * (1 - since / 400f)) << 24 | 0xFF2020);
 			if (!ms.hidden.contains("health") && ms.hp > 0 && ms.hp <= 6) {
-				float pulse = 0.5f + 0.5f * (float) Math.sin(now / 180.0);
-				int a = (int) (0x18 + 0x30 * pulse);
-				ctx.fill(x, y, x + 132, y + 1, (a * 3 << 24) | 0xFF3030);
-				ctx.fill(x, y + 21, x + 132, y + 22, (a * 3 << 24) | 0xFF3030);
+				float pulse = Theme.moves() ? 0.5f + 0.5f * (float) Math.sin(now / 180.0) : 1;
+				ctx.fillGradient(x + 2, y, x + W, y + H, (int) (0x20 + 0x38 * pulse) << 24 | 0xFF2020, 0);
 			}
 		}
-		int tx = x + 3;
+		int tx = x + 6;
 		if (cfg.frameHead) {
-			// green outline while they talk on voice
-			if (dev.luca.deflink.team.Voice.speaking.containsKey(mem.uuid)) {
-				ctx.fill(x + 2, y + 2, x + 20, y + 20, 0xFF55FF55);
-			}
-			head(ctx, mem.uuid, x + 3, y + 3, 16);
-			if (off) ctx.fill(x + 3, y + 3, x + 19, y + 19, 0xA0101014);
-			tx = x + 22;
+			if (talk) { float p = Theme.moves() ? (float) (Math.sin(now / 90.0) * 0.5 + 0.5) : 1; int o = 1 + Math.round(p); ctx.fill(x + 5 - o, y + 4 - o, x + 23 + o, y + 22 + o, 0xFF55E07A); }
+			Heads.draw(ctx, mem.uuid, x + 5, y + 4, 18, off ? 0xFF606068 : dead ? 0xFFC08080 : 0xFFFFFFFF);
+			tx = x + 28;
 		}
-		if (cfg.frameName) ctx.drawText(tr, TeamStore.get().tagPrefix() + mem.name, tx, y + 2, off ? 0xFF888888 : 0xFF000000 | lighten(TeamStore.get().teamColor), true);
-		if (off) {
-			// in Deflink but not sending game info (main menu, loading, or between servers) is not "offline"
-			if (mem.online) ctx.drawText(tr, "online · not in a world", tx, y + 12, 0xFF7CB07C, true);
-			else ctx.drawText(tr, "offline", tx, y + 12, 0xFF666666, true);
-			return;
-		}
-		if (dead) {
-			ctx.drawText(tr, "dead", tx, y + 12, 0xFFFF5555, true);
-		} else if (cfg.frameHearts && !ms.hidden.contains("health")) {
-			Matrix3x2fStack m = ctx.getMatrices();
-			m.pushMatrix();
-			m.translate(tx, y + 12);
-			m.scale(0.7f, 0.7f);
-			hearts(ctx, 0, 0, ms.hp, ms.maxHp, cfg.frameAbsorption ? ms.absorption : 0, 8);
-			m.popMatrix();
-		}
-		int rx = x + 130;
-		if (cfg.frameTotems && ms.totems >= 0) {
+		int rx = x + W - 5;
+		String right = "";
+		if (!off && cfg.frameTotems && ms.totems >= 0) {
 			String t = String.valueOf(ms.totems);
-			ctx.drawText(tr, t, rx - tr.getWidth(t), y + 2, ms.totems == 0 ? 0xFFFF5555 : 0xFFFFFFFF, true);
+			ctx.drawText(tr, t, rx - tr.getWidth(t), y + 4, ms.totems == 0 ? 0xFFFF5555 : 0xFFFFFFFF, true);
 			Matrix3x2fStack m = ctx.getMatrices();
 			m.pushMatrix();
-			m.translate(rx - tr.getWidth(t) - 11, y + 1);
-			m.scale(0.62f, 0.62f);
+			m.translate(rx - tr.getWidth(t) - 12, y + 2);
+			m.scale(0.68f, 0.68f);
 			ctx.drawItem(new ItemStack(Items.TOTEM_OF_UNDYING), 0, 0);
 			m.popMatrix();
+			right = t;
 		}
-		if (cfg.frameDistance && ms.pos != null && !dead) {
-			String d = Math.round(ms.pos.distanceTo(me)) + "m";
-			if (cfg.frameArrow) d = arrow(mc, ms.pos) + " " + d;
-			ctx.drawText(tr, d, rx - tr.getWidth(d), y + 12, 0xFFAAAAAA, true);
+		if (cfg.frameName) {
+			String n = TeamStore.get().tagPrefix() + mem.name;
+			ctx.drawText(tr, tr.trimToWidth(n, rx - tx - (right.isEmpty() ? 0 : tr.getWidth(right) + 15)), tx, y + 4, off ? 0xFF888A92 : 0xFFFFFFFF, true);
 		}
-		if (cfg.frameArmor && !ms.hidden.contains("armor")) {
-			int low = ms.lowestArmorPercent();
-			if (low < 100) ctx.fill(x + 129, y + 20, x + 132, y + 22, low > 50 ? 0xFF55FF55 : low > 25 ? 0xFFFFFF55 : 0xFFFF5555);
-			if (cfg.frameDurability && low < 100) {
-				String t = "armor " + low + "%";
+		if (off) {
+			// in Deflink but not sending game info (main menu, loading, or between servers) is not "offline"
+			ctx.drawText(tr, mem.online ? "in the menu" : "offline", tx, y + 14, mem.online ? 0xFF7CB07C : 0xFF6E7079, true);
+			return;
+		}
+		String d = "";
+		if (cfg.frameDistance && ms.pos != null && !dead) d = Math.round(ms.pos.distanceTo(me)) + "m";
+		int dw = d.isEmpty() ? 0 : tr.getWidth(d) + (cfg.frameArrow ? 10 : 0) + 4;
+		if (dead) ctx.drawText(tr, "died", tx, y + 14, 0xFFFF6B6B, true);
+		else if (cfg.frameHearts && !ms.hidden.contains("health")) {
+			if (cfg.frameStyle == Config.FrameStyle.BAR) {
+				String hp = hpText(ms);
+				int bw = Math.max(20, rx - tx - dw - tr.getWidth(hp) - 4);
+				hpBar(ctx, ms, tx, y + 14, bw, 7, cfg.frameAbsorption);
+				ctx.drawText(tr, hp, tx + bw + 3, y + 14, 0xFFE4E6EC, true);
+			} else {
 				Matrix3x2fStack m = ctx.getMatrices();
 				m.pushMatrix();
-				m.translate(x + 127, y + 19.5f);
-				m.scale(0.6f, 0.6f);
-				ctx.drawText(tr, t, -tr.getWidth(t), 0, low > 50 ? 0xFF7CE07C : low > 20 ? 0xFFFFD24A : 0xFFFF5555, true);
+				m.translate(tx, y + 14);
+				m.scale(0.75f, 0.75f);
+				hearts(ctx, 0, 0, ms.hp, ms.maxHp, cfg.frameAbsorption ? ms.absorption : 0, 8);
 				m.popMatrix();
 			}
 		}
-		if (cfg.frameHidden && !ms.hidden.isEmpty()) ctx.fill(x, y + 20, x + 3, y + 22, 0xFFFFAA00);
+		if (!d.isEmpty()) {
+			ctx.drawText(tr, d, rx - tr.getWidth(d), y + 14, 0xFFB4B6BE, true);
+			// a real arrow, turning towards them
+			if (cfg.frameArrow) {
+				float yaw = mc.player.getYaw(mc.getRenderTickCounter().getTickProgress(true)) + 180f;
+				pointer(ctx, rx - tr.getWidth(d) - 7, y + 17.5f, (float) Math.toRadians(Project.bearing(me, ms.pos) - yaw), Theme.ACC);
+			}
+		}
+		if (cfg.frameArmor && !ms.hidden.contains("armor")) {
+			// lowest armour piece as a thin line along the bottom
+			int low = ms.lowestArmorPercent();
+			if (low < 100) {
+				int c = low > 50 ? 0xFF55D06A : low > 25 ? 0xFFF2C335 : 0xFFF0483E;
+				ctx.fill(x + 3, y + H - 2, x + W - 3, y + H - 1, 0x50000000);
+				ctx.fill(x + 3, y + H - 2, x + 3 + (W - 6) * low / 100, y + H - 1, c);
+				if (cfg.frameDurability) {
+					String t = low + "%";
+					Matrix3x2fStack m = ctx.getMatrices();
+					m.pushMatrix();
+					m.translate(x + W - 3, y + H - 6.5f);
+					m.scale(0.5f, 0.5f);
+					ctx.drawText(tr, t, -tr.getWidth(t), 0, c, true);
+					m.popMatrix();
+				}
+			}
+		}
+		if (cfg.frameHidden && !ms.hidden.isEmpty()) ctx.fill(x + W - 3, y + 1, x + W - 1, y + 4, 0xFFFFAA00);
+	}
+
+	/** A small solid arrow, turned by an angle (0 = up). */
+	static void pointer(DrawContext ctx, float x, float y, float ang, int col) {
+		Matrix3x2fStack m = ctx.getMatrices();
+		m.pushMatrix();
+		m.translate(x, y);
+		m.rotate(ang);
+		for (int i = 0; i < 5; i++) { int half = i / 2 + (i > 3 ? 1 : 0); ctx.fill(-half, i - 4, half + 1, i - 3, col); }
+		ctx.fill(0, 1, 1, 4, col);
+		m.popMatrix();
 	}
 
 	static String arrow(MinecraftClient mc, Vec3d target) {
@@ -767,35 +939,39 @@ public final class TeamHud {
 	private static void toasts(DrawContext ctx, TextRenderer tr, int w, int h, Config cfg, TeamStore ts) {
 		if (ts.toasts.isEmpty()) return;
 		Config.HudPos pos = cfg.toastPos;
-		int tw = 170;
+		int tw = 184;
 		int x = Math.round(pos.ax * w + pos.dx - pos.ax * tw);
 		int y = Math.round(pos.ay * h + pos.dy);
 		long now = System.currentTimeMillis();
 		for (TeamStore.Toast t : new ArrayList<>(ts.toasts)) {
 			if (t.request != null && t.request.dismissed) continue;
 			if (t.answered || t.isPopup()) continue; // questions get their own popup window
-			float age = (now - t.time) / 250f;
-			long life = t.request != null || t.yes != null ? 15_000 : 6_000;
-			long left = life - (now - t.time);
-			// slide in from the side, slide out the same way at the end
-			int slide = age < 1 ? (int) ((1 - age) * 30) : left < 250 ? (int) ((1 - Math.max(0, left) / 250f) * 30) : 0;
-			ctx.fill(x + slide, y, x + tw + slide, y + 26, 0xB0000000);
-			ctx.fill(x + slide, y, x + 2 + slide, y + 26, t.color);
-			// thin bar showing how long it stays
-			int barW = (int) ((tw - 2) * Math.max(0, Math.min(1, left / (float) life)));
-			ctx.fill(x + 2 + slide, y + 25, x + 2 + slide + barW, y + 26, (t.color & 0x00FFFFFF) | 0x90000000);
-			int tx = x + 6 + slide;
+			long life = 6_000, left = life - (now - t.time);
+			float in = Theme.in(t.time, 260), out = Theme.moves() ? Math.max(0, Math.min(1, left / 260f)) : 1, k = Math.min(in, out);
+			boolean fromRight = pos.ax > 0.5f;
+			// slides in with a little overshoot, and out the same way
+			float over = Theme.fancy() && in < 1 ? (float) Math.sin(in * Math.PI) * 5 : 0;
+			int slide = Math.round((1 - k) * (tw + 12) - over) * (fromRight ? 1 : -1), a = (int) (k * 255);
+			int bx = x + slide, th = t.sub == null ? 20 : 28;
+			if (a < 6) continue;
+			ctx.fill(bx + 1, y + 2, bx + tw + 1, y + th + 2, a / 5 << 24);
+			glass(ctx, bx, y, tw, th, a * 0xE0 / 255, 0);
+			ctx.fillGradient(bx, y + 1, bx + 3, y + th - 1, a << 24 | Theme.mix(t.color, 0xFFFFFFFF, 0.3f) & 0xFFFFFF, a << 24 | t.color & 0xFFFFFF);
+			// thin line showing how long it stays
+			ctx.fill(bx + 3, y + th - 1, bx + 3 + (int) ((tw - 4) * Math.max(0, Math.min(1, left / (float) life))), y + th, a * 0x90 / 255 << 24 | t.color & 0xFFFFFF);
+			int tx = bx + 9;
 			if (t.item != null) {
 				Identifier id = Identifier.tryParse(t.item);
 				if (id != null && Registries.ITEM.containsId(id)) {
 					Item it = Registries.ITEM.get(id);
-					ctx.drawItem(new ItemStack(it), tx, y + 5);
-					tx += 20;
+					ctx.fill(tx - 2, y + (th - 18) / 2, tx + 16, y + (th + 18) / 2, 0x40000000);
+					ctx.drawItem(new ItemStack(it), tx - 1, y + (th - 16) / 2);
+					tx += 21;
 				}
 			}
-			ctx.drawText(tr, tr.trimToWidth(t.text, x + tw + slide - tx - 4), tx, y + 4, 0xFFFFFFFF, true);
-			if (t.sub != null) ctx.drawText(tr, tr.trimToWidth(t.sub, x + tw + slide - tx - 4), tx, y + 14, 0xFFAAAAAA, true);
-			y += 28;
+			ctx.drawText(tr, tr.trimToWidth(t.text, bx + tw - tx - 5), tx, y + (t.sub == null ? 6 : 5), a << 24 | 0xFFFFFF, true);
+			if (t.sub != null) ctx.drawText(tr, tr.trimToWidth(t.sub, bx + tw - tx - 5), tx, y + 16, a << 24 | 0xA8AAB3, false);
+			y += Math.round((th + 3) * (Theme.moves() ? Math.min(1, out * 1.5f) : 1));
 		}
 	}
 }

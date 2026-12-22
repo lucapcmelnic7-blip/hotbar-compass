@@ -535,6 +535,90 @@ public final class Chess {
 		return g.whiteToMove ? s : -s;
 	}
 
+	// ------------------------------------------------------------------ teammates watching
+
+	private static final java.util.Set<String> SPECTATORS = new java.util.LinkedHashSet<>();
+	private static Game announced;
+	private static String watchId = "";
+	private static long announcedAt;
+	private static int sentPly = -1;
+	private static String sentResult;
+
+	/** The id teammates know my game by ("" = nothing to watch). */
+	public static String watchId() { return watchId; }
+
+	/** One of the two players (white, or whoever plays a bot) shows the game to the team. */
+	public static void spectatorTick(long now) {
+		Game g = game;
+		boolean show = g != null && (g.iAmWhite || "bot".equals(g.opponent)) && TeamClient.get().isOnline();
+		if (!show || g != announced) {
+			if (!watchId.isEmpty()) { JsonObject m = Wire.msg("game"); m.addProperty("op", "gone"); m.addProperty("id", watchId); TeamClient.get().send(m); }
+			watchId = "";
+			SPECTATORS.clear();
+			announced = null;
+			if (!show) return;
+			announced = g;
+			watchId = "c" + Long.toHexString(new Random().nextLong() | 0x100000000L);
+			announcedAt = 0;
+			sentPly = -1;
+		}
+		if (now - announcedAt > 5000 && g.result == null) {
+			announcedAt = now;
+			JsonObject m = Wire.msg("game");
+			m.addProperty("op", "table");
+			m.addProperty("id", watchId);
+			m.addProperty("kind", "chess");
+			com.google.gson.JsonArray n = new com.google.gson.JsonArray(), u = new com.google.gson.JsonArray();
+			String me = TeamStore.get().myName(), uu = TeamStore.get().myUuid();
+			n.add(g.iAmWhite ? me : g.opponentName); n.add(g.iAmWhite ? g.opponentName : me);
+			u.add(g.iAmWhite ? uu : g.opponent); u.add(g.iAmWhite ? g.opponent : uu);
+			m.add("seats", n);
+			m.add("uuids", u);
+			m.addProperty("max", 2);
+			m.addProperty("on", true);
+			TeamClient.get().send(m);
+		}
+		if (!SPECTATORS.isEmpty() && (g.moves.size() != sentPly || !java.util.Objects.equals(g.result, sentResult))) showAll();
+	}
+
+	private static void showAll() {
+		Game g = game;
+		sentPly = g.moves.size();
+		sentResult = g.result;
+		for (String u : SPECTATORS) {
+			JsonObject m = Wire.msg("game");
+			m.addProperty("op", "view");
+			m.addProperty("to", u);
+			m.addProperty("id", watchId);
+			m.addProperty("kind", "chess");
+			m.addProperty("seat", -1);
+			com.google.gson.JsonArray n = new com.google.gson.JsonArray(), uu = new com.google.gson.JsonArray(), b = new com.google.gson.JsonArray();
+			String me = TeamStore.get().myName(), mu = TeamStore.get().myUuid();
+			n.add(g.iAmWhite ? me : g.opponentName); n.add(g.iAmWhite ? g.opponentName : me);
+			uu.add(g.iAmWhite ? mu : g.opponent); uu.add(g.iAmWhite ? g.opponent : mu);
+			for (int p : g.b) b.add(p);
+			m.add("seats", n);
+			m.add("uuids", uu);
+			m.addProperty("on", true);
+			m.addProperty("turn", g.result != null ? -1 : g.whiteToMove ? 0 : 1);
+			if (g.result != null) m.addProperty("res", g.result);
+			JsonObject v = new JsonObject();
+			v.add("b", b);
+			v.addProperty("lf", g.lastFrom);
+			v.addProperty("lt", g.lastTo);
+			v.addProperty("w", g.whiteMs);
+			v.addProperty("bl", g.blackMs);
+			m.add("v", v);
+			TeamClient.get().send(m);
+		}
+	}
+
+	public static void spectate(String uuid, String op) {
+		if (game == null || watchId.isEmpty()) return;
+		if (op.equals("leave")) SPECTATORS.remove(uuid);
+		else if (op.equals("watch") || op.equals("join")) { if (SPECTATORS.add(uuid)) TeamStore.get().notice(TeamStore.get().nameOf(uuid) + " is watching your chess game"); showAll(); }
+	}
+
 	// ------------------------------------------------------------------ messages
 
 	public static void invite(String uuid, int minutes) {

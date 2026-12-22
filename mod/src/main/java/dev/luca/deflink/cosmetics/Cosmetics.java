@@ -51,7 +51,7 @@ public final class Cosmetics {
 					String fx = Wire.str(e, "k", "");
 					net.minecraft.util.math.Vec3d at = new net.minecraft.util.math.Vec3d(Wire.dbl(e, "x", 0), Wire.dbl(e, "y", 0), Wire.dbl(e, "z", 0));
 					boolean mob = e.has("m") && e.get("m").getAsBoolean();
-					if (Catalog.find(Catalog.Slot.KILL, fx) != null && Config.get().showCosmetics && (!mob || Config.get().killFxMobs))
+					if (Catalog.find(Catalog.Slot.KILL, fx) != null && Config.get().showCosmetics && !Config.get().lite && (!mob || Config.get().killFxMobs))
 						MinecraftClient.getInstance().execute(() -> KillEffects.play(fx, at, KillEffects.findBody(at)));
 					return;
 				}
@@ -147,6 +147,9 @@ public final class Cosmetics {
 	private static boolean cameraChanged;
 
 	/** You hit something or got hit (used to hide cosmetics during fights, if turned on). */
+	/** Hit someone or got hit in the last seconds. */
+	public static boolean fighting() { return System.currentTimeMillis() - lastCombat < 7000; }
+
 	public static void combat() { lastCombat = System.currentTimeMillis(); }
 
 	public static boolean inFight() {
@@ -158,7 +161,7 @@ public final class Cosmetics {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player != null && uuid.equals(mc.player.getUuid())) return mine();
 		Config c = Config.get();
-		if (!c.showCosmetics) return null;
+		if (!c.showCosmetics || c.lite) return null;
 		String id = id(uuid);
 		if (c.hideCosmeticsOf.contains(id)) return null;
 		if (c.cosmeticsTeamOnly && TeamStore.get().mateByUuid(uuid.toString()) == null) return null;

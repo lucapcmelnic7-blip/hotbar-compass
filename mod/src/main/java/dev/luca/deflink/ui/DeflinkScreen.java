@@ -1,5 +1,6 @@
 package dev.luca.deflink.ui;
 
+import static dev.luca.deflink.ui.Theme.ACC;
 import dev.luca.deflink.DeflinkClient;
 import dev.luca.deflink.config.Config;
 import dev.luca.deflink.hud.Project;
@@ -56,25 +57,68 @@ import java.util.function.Supplier;
 
 /** The Deflink menu (J): Chats, Team, Chess, Host, Alerts, Settings. */
 public class DeflinkScreen extends Screen {
-	public enum Tab { CHATS, TEAM, CHESS, HOST, ALERTS, SETTINGS, WARDROBE, EMOTES, LOOKS, BROWSER }
+	public enum Tab { HOME, CHATS, TEAM, PROJECTS, PLANS, GAMES, ALBUM, NOTES, AWARDS, BROWSER, WARDROBE, EMOTES, ALERTS, SETTINGS, HOST, CHESS, LOOKS }
 
-	/** The two halves of the menu: everything team (Deflink) and everything visual (compass, cosmetics). */
-	private static boolean visuals = false;
-	private static final int TAB_ROW = 24;
-	private static Tab teamTab = Tab.CHATS, visualTab = Tab.WARDROBE;
+	/** What's on the rail on the left, in groups. */
+	private static final Tab[][] RAIL = {{Tab.HOME, Tab.CHATS, Tab.TEAM}, {Tab.PROJECTS, Tab.PLANS, Tab.GAMES, Tab.ALBUM, Tab.NOTES, Tab.AWARDS}, {Tab.BROWSER, Tab.WARDROBE, Tab.EMOTES}, {Tab.ALERTS, Tab.SETTINGS, Tab.HOST}};
 
-	/** Open the menu on a given section and tab (e.g. the emotes key). */
-	public static DeflinkScreen open(boolean visualsSection, Tab t) {
-		visuals = visualsSection;
-		if (visualsSection) visualTab = t; else teamTab = t;
+	/** Open the menu on a given tab (e.g. the emotes key). */
+	public static DeflinkScreen open(boolean falseSection, Tab t) {
 		DeflinkScreen s = new DeflinkScreen();
-		tab = t;
+		tab = t == Tab.LOOKS ? Tab.SETTINGS : t;
 		return s;
 	}
-	public enum Page { FRAMES, ABOVE, HUD, COMPASS, MARKS, WHEEL, SHIELD, SOUNDS, PRIVACY, KEYS }
 
-	private static Tab tab = Tab.CHATS;
-	private static Page page = Page.FRAMES;
+	private static final java.util.Map<Tab, View> VIEWS = new java.util.EnumMap<>(Tab.class);
+
+	private static View view(Tab t) {
+		return switch (t) {
+			case HOME -> VIEWS.computeIfAbsent(t, k -> new HomeView());
+			case PROJECTS -> VIEWS.computeIfAbsent(t, k -> new ProjectsView());
+			case PLANS -> VIEWS.computeIfAbsent(t, k -> new PlansView());
+			case ALBUM -> VIEWS.computeIfAbsent(t, k -> new AlbumView());
+			case GAMES -> VIEWS.computeIfAbsent(t, k -> new GamesView());
+			case NOTES -> VIEWS.computeIfAbsent(t, k -> new NotesView());
+			case AWARDS -> VIEWS.computeIfAbsent(t, k -> new AwardsView());
+			default -> null;
+		};
+	}
+
+	static String tabName(Tab t) {
+		return switch (t) {
+			case HOME -> "Home"; case CHATS -> "Chats"; case TEAM -> "Team"; case PROJECTS -> "Projects"; case PLANS -> "Plans"; case GAMES -> "Games";
+			case ALBUM -> "Album"; case NOTES -> "Voice notes"; case AWARDS -> "Awards"; case BROWSER -> "Browser"; case WARDROBE -> "Wardrobe"; case EMOTES -> "Emotes";
+			case ALERTS -> "Alerts"; case SETTINGS, LOOKS -> "Settings"; case HOST -> inTeam() ? "Members" : "Join a team"; case CHESS -> "Chess";
+		};
+	}
+
+	/** Things waiting on a tab (the little number on its icon). */
+	private int badge(Tab t) {
+		TeamStore ts = ts();
+		return switch (t) {
+			case CHATS -> { int n = 0; for (int v : ts.unread.values()) n += v; yield n; }
+			case PLANS -> { int n = 0; long now = System.currentTimeMillis(); for (var d : dev.luca.deflink.team.Docs.of("poll")) { long at = dev.luca.deflink.team.Polls.at(d); if (dev.luca.deflink.team.Polls.myVote(d) < 0 && (at > 0 ? at > now : now - d.time() < 3L * 86_400_000)) n++; } yield n; }
+			case NOTES -> { int n = 0; for (var d : dev.luca.deflink.team.Docs.of("note")) if (!dev.luca.deflink.team.VoiceNotes.heard(d)) n++; yield n; }
+			case GAMES -> { var v = dev.luca.deflink.team.games.Games.view; yield v != null && v.on && v.seat >= 0 && v.turn == v.seat ? 1 : Chess.invites.size(); }
+			case HOST -> ts.pendingList.size();
+			default -> 0;
+		};
+	}
+
+	/** Views: switch to a tab / a teammate. */
+	void go(Tab t) { tab = t; reopen(); }
+	void mate(String uuid) { selectedMate = uuid; tab = Tab.TEAM; reopen(); }
+	void area(int x, int y, int w, int h, Runnable r) { areas.add(new Area(x, y, w, h, r, true)); }
+	/** The mouse counts on the page (not while search results lie over it). */
+	boolean hot(double mx, double my) { return search == null || search.getText().isBlank(); }
+	void confirm(String q, String sub, Runnable yes) {
+		client.setScreen(new net.minecraft.client.gui.screen.ConfirmScreen(ok -> { if (ok) yes.run(); client.setScreen(this); }, Text.literal(q), Text.literal(sub)));
+	}
+
+	public enum Page { LOOK, FRAMES, ABOVE, HUD, COMPASS, MARKS, WHEEL, SHIELD, SOUNDS, PRIVACY, KEYS }
+
+	private static Tab tab = Tab.HOME;
+	private static Page page = Page.LOOK;
 	private static String selectedMate = null;
 	private static String privacyMate = null;
 	private static int chatScroll = 0;
@@ -83,21 +127,28 @@ public class DeflinkScreen extends Screen {
 	private static final String[] REQUEST_ITEMS = {"minecraft:totem_of_undying", "minecraft:ender_pearl", "minecraft:golden_apple",
 			"minecraft:end_crystal", "minecraft:tnt_minecart", "minecraft:experience_bottle", "minecraft:obsidian", "minecraft:arrow"};
 	private static final int[] SWATCHES = {0xC83232, 0xE6822A, 0xF0D23C, 0x46AA50, 0x3C96DC, 0x4650C8, 0x9646C8, 0xE66EAA, 0xF0F0F0, 0x3C3C3C};
-	private static final int ACC = 0xFFE89868, TXT = 0xFFEBECF0, MUT = 0xFF96989F, DIM = 0xFF64666E;
+	private static final int TXT = 0xFFEBECF0, MUT = 0xFF96989F, DIM = 0xFF64666E;
 
 	private static final Identifier DEEPSLATE = Identifier.ofVanilla("textures/block/deepslate_tiles.png");
 	private static final Identifier COPPER = Identifier.ofVanilla("textures/block/cut_copper.png");
 	private static long openedAt = 0;
 
 	private final Screen parent;
+	/** The part of the window the open tab draws in. */
 	private int px, py, pw, ph;
+	/** The whole window, and how wide the rail on the left is. */
+	private int fx, fy, fw, fh, rail;
+	private static final int HEAD = 30;
 	private TextFieldWidget search;
 	private int searchSel = 0;
 	private TextFieldWidget input;
 	private final List<Area> areas = new ArrayList<>();
 	private final List<Runnable> drawLater = new ArrayList<>();
 
-	private record Area(int x, int y, int w, int h, Runnable action) {}
+	/** quiet: draws its own highlight. */
+	private record Area(int x, int y, int w, int h, Runnable action, boolean quiet) {
+		Area(int x, int y, int w, int h, Runnable action) { this(x, y, w, h, action, false); }
+	}
 
 	public DeflinkScreen() { this(null); }
 
@@ -106,7 +157,8 @@ public class DeflinkScreen extends Screen {
 		this.parent = parent;
 		if (!(net.minecraft.client.MinecraftClient.getInstance().currentScreen instanceof DeflinkScreen)) {
 			openedAt = System.currentTimeMillis();
-			if (!inTeam()) tab = Tab.HOST; // first thing to do: join or create a team
+			if (!inTeam() && tab.ordinal() < Tab.BROWSER.ordinal()) tab = Tab.HOST; // first thing to do: join or create a team
+			else if (inTeam() && tab == Tab.HOST) tab = Tab.HOME;
 		}
 	}
 
@@ -120,18 +172,10 @@ public class DeflinkScreen extends Screen {
 	public static void previewWardrobe(Catalog.Slot s) { wardSlot = s; wardSets = false; wardScroll = 0; }
 
 	/** Screenshot test: show a given settings page. */
-	public static void previewPage(Page p, boolean visualsSide) {
-		page = p;
-		if (visualsSide) visualPage = p; else teamPage = p;
-	}
+	public static void previewPage(Page p, boolean falseSide) { page = p; }
 
 	/** In a team = connected, connecting with a code/address, or hosting. */
-	private static boolean inTeam() {
-		Config c = Config.get();
-		return previewTeam || HostServer.isRunning() || TeamClient.get().isOnline()
-				|| (TeamClient.get().status() != TeamClient.Status.OFF && TeamClient.get().status() != TeamClient.Status.DENIED
-				&& (!c.inviteCode.isBlank() || !c.teamAddress.isBlank()));
-	}
+	private static boolean inTeam() { return previewTeam || TeamActions.inTeam(); }
 
 	@Override
 	public boolean shouldPause() { return false; }
@@ -140,7 +184,7 @@ public class DeflinkScreen extends Screen {
 
 	private TeamStore ts() { return TeamStore.get(); }
 
-	private void reopen() {
+	void reopen() {
 		if (client == null) return;
 		// coming back from a yes/no or another screen: show the menu again (it rebuilds itself)
 		if (client.currentScreen != this) {
@@ -170,21 +214,30 @@ public class DeflinkScreen extends Screen {
 	}
 
 	/** 0 right after switching tab, 1 when the new tab is fully in. */
-	private static float switchProgress() { return ease((System.currentTimeMillis() - switchedAt) / 200f); }
+	private static float switchProgress() { return Theme.moves() ? ease((System.currentTimeMillis() - switchedAt) / 220f) : 1; }
 
 	// ================================================================== init
 
 	@Override
 	protected void init() {
 		areas.clear();
-		pw = Math.min(width - 16, width >= 560 ? 520 : 470);
-		ph = Math.min(height - 16 - TAB_ROW, height >= 380 ? 300 : 280);
-		px = (width - pw) / 2;
-		py = (height - ph) / 2 + TAB_ROW / 2;
-		if (visuals && tab.ordinal() < Tab.WARDROBE.ordinal()) tab = visualTab;
-		if (!visuals && tab.ordinal() >= Tab.WARDROBE.ordinal()) tab = teamTab;
-		if (visuals) visualTab = tab; else teamTab = tab;
+		Theme.frame();
+		// the window takes most of the screen
+		fw = Math.min(width - 12, 940);
+		fh = Math.min(height - 12, 540);
+		fx = (width - fw) / 2;
+		fy = (height - fh) / 2;
+		rail = fw >= 560 ? 98 : 30;
+		if (tab == Tab.LOOKS) tab = Tab.SETTINGS;
+		// pages full of settings stay narrow enough to read; the rest use everything
+		int max = switch (tab) { case SETTINGS, ALERTS, HOST -> 620; case WARDROBE, EMOTES -> 760; default -> 10_000; };
+		int room = fw - rail - 2;
+		pw = Math.min(room, max);
+		px = fx + rail + 2 + (room - pw) / 2;
+		py = fy;
+		ph = fh;
 		if (shownTab != tab || shownPage != page) {
+			if (shownTab != tab && view(tab) != null) view(tab).opened();
 			if (shownTab != null) {
 				switchDir = shownTab == tab ? (page.ordinal() >= shownPage.ordinal() ? 1 : -1) : (tab.ordinal() >= shownTab.ordinal() ? 1 : -1);
 				switchedAt = System.currentTimeMillis();
@@ -192,24 +245,22 @@ public class DeflinkScreen extends Screen {
 			shownTab = tab;
 			shownPage = page;
 		}
-		String[] names = visuals ? new String[]{"Wardrobe", "Emotes", "Browser", "Compass & more"}
-				: new String[]{"Chats", "Team", "Chess", inTeam() ? "Members" : "Join", "Alerts", "Settings"};
-		Tab[] tabs = visuals ? new Tab[]{Tab.WARDROBE, Tab.EMOTES, Tab.BROWSER, Tab.LOOKS}
-				: new Tab[]{Tab.CHATS, Tab.TEAM, Tab.CHESS, Tab.HOST, Tab.ALERTS, Tab.SETTINGS};
-		// tabs sit on a strip above the panel, each as wide as it can be, so names always fit
-		int n = names.length, gap = 2, tw = (pw - gap * (n - 1)) / n;
-		for (int i = 0; i < n; i++) {
-			Tab t = tabs[i];
-			int tx = px + i * (tw + gap);
-			int w0 = i == n - 1 ? px + pw - tx : tw;
-			ButtonWidget b = addDrawableChild(DButton.make(Text.literal(names[i]), x -> { tab = t; reopen(); })
-					.icon(new ItemStack(tabIcon(t))).dimensions(tx, py - TAB_ROW, w0, TAB_ROW - 2).build());
-			b.active = t != tab;
+		railItems.clear();
+		int n = 0, gaps = RAIL.length - 1;
+		for (Tab[] g : RAIL) n += g.length;
+		int rh = Math.min(26, (fh - HEAD - 8 - gaps * 7) / n), ry = fy + HEAD + 5;
+		for (Tab[] g : RAIL) {
+			for (Tab t : g) {
+				railItems.add(new int[]{t.ordinal(), ry, rh});
+				areas.add(new Area(fx + 2, ry, rail - 2, rh, () -> { tab = t; reopen(); }, true));
+				ry += rh;
+			}
+			ry += 7;
 		}
 		// search anything: tabs, settings pages, cosmetics, emotes
-		int sw = Math.min(150, pw - 300);
+		int hx = fx + rail, hw = fw - rail, sw = Math.min(150, hw - 210);
 		if (sw >= 80) {
-			search = new TextFieldWidget(textRenderer, px + pw - sw - 8, py + 7, sw, 15, Text.literal("Search"));
+			search = new TextFieldWidget(textRenderer, hx + hw - sw - 8, fy + 10, sw, 15, Text.literal("Search"));
 			search.setPlaceholder(Text.literal("Search…  (Ctrl+F)"));
 			search.setMaxLength(40);
 			search.setDrawsBackground(false);
@@ -217,20 +268,18 @@ public class DeflinkScreen extends Screen {
 			addDrawableChild(search);
 			if (previewSearch != null) search.setText(previewSearch);
 		} else search = null;
-		// the two big section switches next to the title
-		areas.add(new Area(px + 52, py + 4, 58, 21, () -> { visuals = false; tab = teamTab; reopen(); }));
-		areas.add(new Area(px + 112, py + 4, 58, 21, () -> { visuals = true; tab = visualTab; reopen(); }));
 		int top = py + 32;
 		switch (tab) {
-			case CHATS -> initChats(top);
-			case TEAM -> initTeam(top);
+			case CHATS, TEAM, PROJECTS, PLANS, GAMES, ALBUM, NOTES, AWARDS, HOME -> {
+				if (!inTeam()) { tab = Tab.HOST; reopen(); return; }
+				if (tab == Tab.CHATS) initChats(top); else if (tab == Tab.TEAM) initTeam(top); else view(tab).place(this, px + 8, py + HEAD + 8, pw - 20, ph - HEAD - 16);
+			}
 			case CHESS -> initChess(top);
 			case HOST -> initHost(top);
 			case ALERTS -> initAlerts(top);
-			case SETTINGS -> initSettings(top);
+			case SETTINGS, LOOKS -> initSettings(top);
 			case WARDROBE -> initWardrobe(top);
 			case EMOTES -> initEmotes(top);
-			case LOOKS -> initSettings(top);
 			case BROWSER -> initBrowser(top);
 		}
 		baseAreas = areas.size();
@@ -238,6 +287,7 @@ public class DeflinkScreen extends Screen {
 
 	/** Click areas made in init(); anything after these is redrawn (and re-added) every frame. */
 	private int baseAreas = 0;
+	private final List<int[]> railItems = new ArrayList<>();
 	private int chatContent = 0, chatView = 0;
 
 	// ------------------------------------------------------------------ chats
@@ -358,6 +408,7 @@ public class DeflinkScreen extends Screen {
 			dev.luca.deflink.browser.Web.key(key, true);
 			return true;
 		}
+		if (view(tab) != null && (search == null || !search.isFocused()) && view(tab).key(key)) return true;
 		if (rebinding != null) {
 			rebinding.setBoundKey(key.key() == GLFW.GLFW_KEY_ESCAPE ? net.minecraft.client.util.InputUtil.UNKNOWN_KEY
 					: net.minecraft.client.util.InputUtil.Type.KEYSYM.createFromCode(key.key()));
@@ -434,7 +485,7 @@ public class DeflinkScreen extends Screen {
 		for (TeamStore.Member m : ts.members.values()) if (!m.uuid.equals(ts.myUuid())) chans.add(m.uuid);
 		for (String ch : chans) {
 			boolean sel = ch.equals(ts.openChat);
-			if (sel) { ctx.fill(lx, y, lx + 104, y + 22, 0x40E89868); ctx.fill(lx, y, lx + 2, y + 22, ACC); }
+			if (sel) { ctx.fill(lx, y, lx + 104, y + 22, dev.luca.deflink.ui.Theme.acc(0x40)); ctx.fill(lx, y, lx + 2, y + 22, ACC); }
 			if (ch.equals("team")) {
 				ctx.drawItem(new ItemStack(Items.TOTEM_OF_UNDYING), lx + 4, y + 3);
 				ctx.drawText(textRenderer, "# team", lx + 24, y + 3, TXT, false);
@@ -504,7 +555,7 @@ public class DeflinkScreen extends Screen {
 			int dy = 0;
 			if (c.arrived > 0 && now - c.arrived < 220) dy = (int) ((1 - (now - c.arrived) / 220f) * 8);
 			if (c.mentionsMe) {
-				ctx.fill(mx, y0 - 1 + dy, mx + mw - 3, y0 + h + 1 + dy, 0x26E89868);
+				ctx.fill(mx, y0 - 1 + dy, mx + mw - 3, y0 + h + 1 + dy, dev.luca.deflink.ui.Theme.acc(0x26));
 				ctx.fill(mx, y0 - 1 + dy, mx + 2, y0 + h + 1 + dy, ACC);
 			}
 			drawMessage(ctx, c, mx + 4, y0 + dy, mw - 30, fmt, mouseX, mouseY);
@@ -589,7 +640,7 @@ public class DeflinkScreen extends Screen {
 				}
 			}
 			case "request" -> {
-				ctx.fill(x + 14, by, x + w, by + 24, 0x30E89868);
+				ctx.fill(x + 14, by, x + w, by + 24, dev.luca.deflink.ui.Theme.acc(0x30));
 				ctx.fill(x + 14, by, x + 16, by + 24, ACC);
 				ItemStack st = itemOf(dev.luca.deflink.net.Wire.str(c.raw, "item", ""));
 				ctx.drawItem(st, x + 19, by + 4);
@@ -684,7 +735,7 @@ public class DeflinkScreen extends Screen {
 		return null;
 	}
 
-	private static int nameColor(String uuid) {
+	static int nameColor(String uuid) {
 		int[] c = {0xFF55FFFF, 0xFFFF55FF, 0xFFFFAA00, 0xFFFFFF55, 0xFF55FF55, 0xFF5555FF, 0xFFFF5555};
 		return c[Math.floorMod(uuid.hashCode(), c.length)];
 	}
@@ -741,7 +792,7 @@ public class DeflinkScreen extends Screen {
 		for (TeamStore.Member m : mates()) {
 			MateState ms = ts.mates.get(m.uuid);
 			boolean sel = m.uuid.equals(selectedMate);
-			if (sel) { ctx.fill(px + 8, y, px + 124, y + 28, 0x40E89868); ctx.fill(px + 8, y, px + 10, y + 28, ACC); }
+			if (sel) { ctx.fill(px + 8, y, px + 124, y + 28, dev.luca.deflink.ui.Theme.acc(0x40)); ctx.fill(px + 8, y, px + 10, y + 28, ACC); }
 			TeamHud.head(ctx, m.uuid, px + 13, y + 4, 14);
 			if (!m.online) ctx.fill(px + 13, y + 4, px + 27, y + 18, 0x99141418);
 			ctx.fill(px + 24, y + 15, px + 30, y + 21, 0xFF0E0E10);
@@ -875,6 +926,7 @@ public class DeflinkScreen extends Screen {
 			}
 			button(sx + sw / 2 + 2, boardY + sq * 8 - 52, sw / 2 - 2, "New game", () -> { Chess.game = null; Chess.viewPly = -1; reopen(); });
 		} else {
+			button(px + pw - 98, py + ph - 26, 90, "‹ All games", () -> { tab = Tab.GAMES; reopen(); });
 			int y = boardY + 40;
 			// bots by strength, two per row
 			int bw2 = (sw - 2) / 2;
@@ -1093,7 +1145,7 @@ public class DeflinkScreen extends Screen {
 				ctx.drawTexture(RenderPipelines.GUI_TEXTURED, (r + c) % 2 == 0 ? light : dark, x, y, 0f, 0f, sq, sq, sq, sq);
 				if (g == null) continue;
 				int real = (g.iAmWhite ? r : 7 - r) * 8 + (g.iAmWhite ? c : 7 - c);
-				if (real == g.lastFrom || real == g.lastTo) ctx.fill(x, y, x + sq, y + sq, 0x50E89868);
+				if (real == g.lastFrom || real == g.lastTo) ctx.fill(x, y, x + sq, y + sq, dev.luca.deflink.ui.Theme.acc(0x50));
 				if (real == checkSq) ctx.fill(x, y, x + sq, y + sq, 0x90FF3030);
 				if (real == Chess.selected && g == live) ctx.fill(x, y, x + sq, y + sq, 0x7055FFFF);
 				if (g == live && (real == live.preFrom || real == live.preTo)) ctx.fill(x, y, x + sq, y + sq, 0x80D04040);
@@ -1247,7 +1299,9 @@ public class DeflinkScreen extends Screen {
 
 	private static final int[] PIECE_SIZES = {32, 40, 52, 64, 80, 104};
 
-	private void piece(DrawContext ctx, int type, boolean white, int x, int y) {
+	private void piece(DrawContext ctx, int type, boolean white, int x, int y) { piece(ctx, type, white, x, y, sq); }
+
+	void piece(DrawContext ctx, int type, boolean white, int x, int y, int sq) {
 		if (cfg().chessClassic) {
 			// detailed pieces, drawn from the size closest to the real pixels on screen (stays sharp)
 			double gs = client.getWindow().getScaleFactor();
@@ -1303,8 +1357,9 @@ public class DeflinkScreen extends Screen {
 				button(x + 328, y - 1, w - 328, "Use code from chat", () -> join(seen));
 			}
 			int y2 = y + 58;
-			button(x, y2, 140, "Create a team", this::createTeam);
+			button(x, y2, 140, HostServer.hasSaved() ? "Create a new team" : "Create a team", this::createTeam);
 			button(x + 144, y2, 140, "Find a team…", () -> client.setScreen(new TeamListScreen(this)));
+			if (HostServer.hasSaved()) button(x, y2 + 23, 284, "Open my saved team again", () -> { String err = TeamActions.hostSaved(); if (err != null) ts.notice(err); reopen(); });
 			button(x, py + ph - 24, 110, "Fix-it", () -> client.setScreen(new FixItScreen(this)));
 			button(x + w - 150, py + ph - 24, 150, "Advanced (playit.gg)", () -> { advanced = true; reopen(); });
 			return;
@@ -1335,9 +1390,11 @@ public class DeflinkScreen extends Screen {
 		// ---------------- in a team
 		int y = top + 4;
 		if (st == TeamClient.Status.ONLINE || hosting) {
-			button(x + w - 70, y - 2, 70, hosting ? "Stop hosting" : "Leave team", hosting ? this::stopHosting : this::leaveTeam);
+			button(x + w - 70, y - 2, 70, TeamActions.hostingOwn() ? "Stop hosting" : "Leave team", TeamActions.hostingOwn() ? this::stopHosting : this::leaveTeam);
+			if (TeamActions.hostingOwn()) button(x + w - 70, py + ph - 24, 70, "Close team", this::disband);
 		} else {
-			button(x + w - 70, y - 2, 70, "Cancel", this::leaveTeam);
+			button(x + w - 70, y - 2, 70, "Leave team", this::leaveTeam);
+			if (st == TeamClient.Status.DENIED) button(x + w - 292, y - 2, 70, "Reconnect", () -> { TeamClient.get().start(); reopen(); });
 		}
 		button(x + w - 144, y - 2, 70, "Fix-it", () -> client.setScreen(new FixItScreen(this)));
 		button(x + w - 218, y - 2, 70, "Team list", () -> client.setScreen(new TeamListScreen(this)));
@@ -1422,6 +1479,7 @@ public class DeflinkScreen extends Screen {
 
 	private void join(String raw) {
 		String err = TeamActions.join(raw);
+		if (err == null) { tab = Tab.HOME; reopen(); return; }
 		if (err != null) { ts().notice(err); return; }
 		tab = Tab.HOST;
 		reopen();
@@ -1432,49 +1490,41 @@ public class DeflinkScreen extends Screen {
 			// advanced hosting keeps its address settings; same steps otherwise
 			Config c = cfg();
 			TeamStore ts = ts();
-			String err = HostServer.start(false, ts.myUuid(), ts.myName());
-			if (err != null) { ts.notice(err); return; }
-			c.hostOnStart = true;
-			c.wizardDone = true;
-			Config.save();
-			TeamClient.get().start();
-			reopen();
+			String me = ts.myUuid(), name = ts.myName();
+			dev.luca.deflink.net.StandIn.background(() -> {
+				String err = HostServer.start(false, me, name);
+				client.execute(() -> {
+					if (err != null) { ts.notice(err); return; }
+					c.hostOnStart = true;
+					c.wizardDone = true;
+					Config.save();
+					TeamClient.get().start();
+					reopen();
+				});
+			});
 			return;
 		}
-		String err = TeamActions.create();
-		if (err != null) { ts().notice(err); return; }
-		reopen();
+		Runnable go = () -> { String err = TeamActions.create(); if (err != null) ts().notice(err); };
+		// a team saved here is replaced for good: say so first
+		if (HostServer.hasSaved()) confirm("Create a new team?", "Your old team on this PC is deleted completely: members, chat, waypoints, everything. Teammates are told it's closed.", go);
+		else { go.run(); reopen(); }
 	}
 
 	private int linkRowY = -1;
 
 	private void stopHosting() {
-		client.setScreen(new net.minecraft.client.gui.screen.ConfirmScreen(yes -> {
-			if (yes) {
-				Config c = cfg();
-				c.hostOnStart = false;
-				Config.save();
-				// closing sockets and saving can take a few seconds: never on the game thread
-				Thread t = new Thread(() -> {
-					try { HostServer.stop(); } catch (Throwable e) { dev.luca.deflink.DeflinkClient.LOGGER.warn("Stop hosting failed", e); }
-					net.minecraft.client.MinecraftClient.getInstance().execute(() -> TeamClient.get().reconnect());
-				}, "Deflink stop hosting");
-				t.setDaemon(true);
-				t.start();
-			}
-			reopen();
-		}, Text.literal("Stop hosting?"),
-				Text.literal("Teammates can't chat or see each other until you host again (or an admin stands in). Your team, members and history stay saved on this PC.")));
+		confirm("Stop hosting?", "Teammates can't chat or see each other until you host again (or someone stands in). Your team, members and history stay saved on this PC.", TeamActions::pause);
+	}
+
+	private void disband() {
+		confirm("Close the team for good?", "Everyone is out, and members, chat, waypoints and photos are deleted. This can't be undone.", TeamActions::disband);
 	}
 
 	private void leaveTeam() {
-		Config c = cfg();
-		TeamClient.get().leave();
-		c.inviteCode = "";
-		c.teamAddress = "";
-		Config.save();
 		advanced = false;
-		reopen();
+		Runnable go = () -> { TeamActions.leave(); if (client.currentScreen == this) reopen(); };
+		if (TeamClient.get().isOnline()) confirm("Leave " + ts().teamName + "?", "You need the code to come back.", go);
+		else go.run();
 	}
 
 	private void saveHostFields() {
@@ -1505,7 +1555,7 @@ public class DeflinkScreen extends Screen {
 				ctx.drawText(textRenderer, line, tx, ty, MUT, false);
 				ty += 10;
 			}
-			ctx.drawText(textRenderer, "The host's Minecraft has to be open for the team to talk (admins can stand in).", x, top + 130, DIM, false);
+			ctx.drawText(textRenderer, "The host's Minecraft has to be open for the team to talk (teammates can stand in).", x, top + 146, DIM, false);
 			return;
 		}
 		if (!inTeam()) {
@@ -1558,7 +1608,7 @@ public class DeflinkScreen extends Screen {
 			ctx.drawText(textRenderer, textRenderer.trimToWidth("Stand-in order: if the host is away, the highest one online keeps the team going", pw - 90), x + 60, hostMembersTop - 11, DIM, false);
 			for (TeamStore.Member m : ts.byRank()) {
 				if (my > py + ph - 24) break;
-				String rk = m.rank == 0 ? "★" : "#" + m.rank;
+				String rk = m.rank == 0 ? "★" : m.rank >= 99 ? "" : "#" + m.rank;
 				ctx.drawText(textRenderer, rk, x, my + 4, m.rank == 0 ? ACC : MUT, false);
 				TeamHud.head(ctx, m.uuid, x + 18, my + 2, 12);
 				ctx.drawText(textRenderer, m.name, x + 34, my + 4, m.online ? TXT : MUT, false);
@@ -1731,13 +1781,11 @@ public class DeflinkScreen extends Screen {
 
 	// ------------------------------------------------------------------ settings
 
-	private static final java.util.EnumSet<Page> VISUAL_PAGES = java.util.EnumSet.of(Page.COMPASS, Page.SHIELD, Page.SOUNDS);
-	private static Page teamPage = Page.FRAMES, visualPage = Page.COMPASS;
-	private int settingsIntroY;
+		private int settingsIntroY;
 
 	private static net.minecraft.item.Item pageIcon(Page p) {
 		return switch (p) {
-			case FRAMES -> Items.PLAYER_HEAD; case ABOVE -> Items.NAME_TAG; case HUD -> Items.ITEM_FRAME; case COMPASS -> Items.COMPASS;
+			case LOOK -> Items.PAINTING; case FRAMES -> Items.PLAYER_HEAD; case ABOVE -> Items.NAME_TAG; case HUD -> Items.ITEM_FRAME; case COMPASS -> Items.COMPASS;
 			case MARKS -> Items.TARGET; case WHEEL -> Items.CLOCK; case SHIELD -> Items.SHIELD; case SOUNDS -> Items.NOTE_BLOCK;
 			case PRIVACY -> Items.ENDER_EYE; case KEYS -> Items.TRIPWIRE_HOOK;
 		};
@@ -1745,6 +1793,7 @@ public class DeflinkScreen extends Screen {
 
 	private static String pageIntro(Page p) {
 		return switch (p) {
+			case LOOK -> "Themes, animations and Lite mode for weaker PCs.";
 			case FRAMES -> "Small cards with your teammates' health, armor and items.";
 			case ABOVE -> "What shows above teammates' heads in the world.";
 			case HUD -> "Move and size everything Deflink draws on screen.";
@@ -1761,25 +1810,41 @@ public class DeflinkScreen extends Screen {
 	private void initSettings(int top) {
 		keyRows.clear();
 		Page[] all = Page.values();
-		String[] allNames = {"Team frames", "Above heads", "HUD layout", "Compass", "Marks, pings", "Chat wheel", "Shield", "Sounds", "Privacy", "Keybinds"};
-		// Team settings and Visuals settings show their own pages
-		if (visuals != VISUAL_PAGES.contains(page)) page = visuals ? visualPage : teamPage;
-		if (visuals) visualPage = page; else teamPage = page;
+		String[] allNames = {"Look & speed", "Team frames", "Above heads", "HUD layout", "Compass", "Marks, pings", "Chat wheel", "Shield", "Sounds", "Privacy", "Keybinds"};
+		int rowH = Math.min(21, (ph - HEAD - 12) / all.length);
 		int row = 0;
 		for (int i = 0; i < all.length; i++) {
 			Page p = all[i];
-			if (visuals != VISUAL_PAGES.contains(p)) continue;
 			ButtonWidget b = addDrawableChild(DButton.make(Text.literal(allNames[i]), x -> { page = p; reopen(); })
-					.icon(new ItemStack(pageIcon(p))).dimensions(px + 8, top + row * 21, 96, 19).build());
+					.icon(new ItemStack(pageIcon(p))).dimensions(px + 8, top + row * rowH, 96, rowH - 2).build());
 			b.active = p != page;
 			row++;
 		}
-		settingsIntroY = top + row * 21 + 6;
+		settingsIntroY = top + row * rowH + 6;
 		Config c = cfg();
 		if (scrollPage != page) { scrollPage = page; settingsScroll = 0; }
 		int firstKid = children().size();
 		int x = px + 112, w = pw - 120, h2 = (w - 4) / 2, x2 = x + h2 + 4, y = top - settingsScroll;
 		switch (page) {
+			case LOOK -> {
+				lookY = y;
+				int cols = w >= 380 ? 5 : 4, tw = (w - 3 * (cols - 1)) / cols;
+				for (int i = 0; i <= Theme.ALL.length; i++) {
+					String id = i == 0 ? "auto" : Theme.ALL[i - 1].id();
+					areas.add(new Area(x + i % cols * (tw + 3), y + 12 + i / cols * 45 , tw, 42, () -> { c.theme = id; Config.save(); }, true));
+				}
+				y += 12 + (Theme.ALL.length + cols) / cols * 45 + 4;
+				toggle(x, y, h2, "Accent in team colour", () -> c.themeTeamColor, v -> c.themeTeamColor = v);
+				cycle(x2, y, h2, "Animations", new Integer[]{0, 1, 2}, () -> c.animations, v -> c.animations = v, v -> v == 0 ? "off" : v == 1 ? "some" : "all");
+				y += 26;
+				toggle(x, y, h2, "Lite mode", () -> c.lite, v -> { c.lite = v; reopen(); });
+				toggle(x2, y, h2, "Awards above heads", () -> c.showAwards, v -> c.showAwards = v);
+				y += 22;
+				toggle(x, y, h2, "Voice notes in the world", () -> c.showNotes, v -> c.showNotes = v);
+				toggle(x2, y, h2, "Litematica layers together", () -> c.followLayers, v -> c.followLayers = v);
+				y += 22;
+				lookNoteY = y + 2;
+			}
 			case FRAMES -> {
 				toggle(x, y, h2, "Team frames", () -> c.framesEnabled, v -> c.framesEnabled = v);
 				button(x2, y, h2, "Edit position...", () -> client.setScreen(new LayoutEditorScreen(this)));
@@ -1824,6 +1889,7 @@ public class DeflinkScreen extends Screen {
 						v -> c.cardHidden = (Boolean) v, v -> c.cardHand = (Boolean) v, v -> c.cardHotbar = (Boolean) v};
 				for (int i = 0; i < labels.length; i++) toggle(x + (i % 2) * (hw + 4), y + (i / 2) * 21, hw, labels[i], gets[i], sets[i]);
 				y += ((labels.length + 1) / 2) * 21 + 2;
+				toggle(x, y + 21, hw, "Health as a bar", () -> c.cardBar, v -> c.cardBar = v);
 				toggle(x, y, hw, "Frames: armor %", () -> c.frameDurability, v -> c.frameDurability = v);
 				toggle(xx2, y, hw, "My armor HUD", () -> c.armorHud, v -> c.armorHud = v);
 			}
@@ -1961,6 +2027,7 @@ public class DeflinkScreen extends Screen {
 					toggle(x, yy + 21, h2, "Share Litematica", () -> c.shareLitematica, v -> c.shareLitematica = v);
 					toggle(x2, yy + 21, h2, "Control without asking", () -> c.controlNoAsk, v -> c.controlNoAsk = v);
 					toggle(x, yy + 42, h2, "10s wait between watch asks", () -> c.shareAskCooldown, v -> c.shareAskCooldown = v);
+					toggle(x2, yy + 42, h2, "Direct screen share", () -> c.directLines, v -> { c.directLines = v; if (!v) dev.luca.deflink.stream.Lines.reset(); });
 				}
 			}
 			case KEYS -> {
@@ -2001,7 +2068,7 @@ public class DeflinkScreen extends Screen {
 	private int[] settingsArea;
 	private boolean reopenSoon;
 
-	private int shieldSwatchY;
+	private int shieldSwatchY, lookY, lookNoteY;
 	private static net.minecraft.client.option.KeyBinding rebinding;
 	private final List<Object[]> keyRows = new ArrayList<>();
 
@@ -2058,7 +2125,7 @@ public class DeflinkScreen extends Screen {
 			int knob = Math.max(12, bh * bh / (bh + settingsMaxScroll));
 			int ky = by + (bh - knob) * settingsScroll / settingsMaxScroll;
 			ctx.fill(bx, by, bx + 2, by + bh, 0x30FFFFFF);
-			ctx.fill(bx, ky, bx + 2, ky + knob, 0xC0E89868);
+			ctx.fill(bx, ky, bx + 2, ky + knob, dev.luca.deflink.ui.Theme.acc(0xC0));
 		}
 		{
 			// a short intro for the page, under the page list
@@ -2090,7 +2157,31 @@ public class DeflinkScreen extends Screen {
 					y += 24;
 				}
 			}
-			case PRIVACY -> ctx.drawText(textRenderer, "Teammates are told what you hide.", x, py + ph - 20, MUT, false);
+			case PRIVACY -> {
+				ctx.drawText(textRenderer, "Teammates are told what you hide.", x, py + ph - 24, MUT, false);
+				ctx.drawText(textRenderer, textRenderer.trimToWidth("Direct screen share: much faster, but the two PCs see each other's internet address.", px + pw - x - 6), x, py + ph - 14, DIM, false);
+			}
+			case LOOK -> {
+				int w = pw - 120, cols = w >= 380 ? 5 : 4, tw = (w - 3 * (cols - 1)) / cols;
+				double mxx = client.mouse.getScaledX(client.getWindow()), myy = client.mouse.getScaledY(client.getWindow());
+				ctx.enableScissor(x - 2, top, x + w + 2, py + ph - 4);
+				ctx.drawText(textRenderer, "Theme", x, lookY + 1, ACC, true);
+				for (int i = 0; i <= Theme.ALL.length; i++) {
+					boolean auto = i == 0;
+					Theme.Look l = auto ? Theme.look() : Theme.ALL[i - 1];
+					boolean on = c.theme.equals(auto ? "auto" : l.id());
+					int bx = x + i % cols * (tw + 3), by = lookY + 12 + i / cols * 45;
+					boolean hov = mxx >= bx && mxx < bx + tw && myy >= by && myy < by + 42;
+					ctx.fill(bx, by, bx + tw, by + 42, on ? ACC : 0xFF08080A);
+					ctx.fillGradient(bx + 1, by + 1, bx + tw - 1, by + 41, 0xFF000000 | l.top(), 0xFF000000 | l.bottom());
+					ctx.drawTexture(RenderPipelines.GUI_TEXTURED, Identifier.ofVanilla("textures/block/" + l.wall() + ".png"), bx + 1, by + 1, 0f, 0f, tw - 2, 22, 16, 16);
+					ctx.fill(bx + 1, by + 23, bx + tw - 1, by + 25, 0xFF000000 | l.accent());
+					if (hov) ctx.fill(bx + 1, by + 1, bx + tw - 1, by + 41, 0x20FFFFFF);
+					ctx.drawCenteredTextWithShadow(textRenderer, textRenderer.trimToWidth(auto ? "Where I am" : l.name(), tw - 4), bx + tw / 2, by + 29, on ? ACC : TXT);
+				}
+				ctx.disableScissor();
+				if (lookNoteY < py + ph - 24) ctx.drawText(textRenderer, textRenderer.trimToWidth("Lite mode: no animations, no cosmetics, simpler HUD and lighter screen share.", w), x, lookNoteY, DIM, false);
+			}
 			case ABOVE -> {
 				// live preview: a little scene with your own player and the card above their head, drawn exactly like in game
 				int bx = px + pw - 132, by = top, bw = 124, bh = ph - 40;
@@ -2150,7 +2241,7 @@ public class DeflinkScreen extends Screen {
 	}
 
 
-	// ================================================================== visuals: wardrobe & emotes
+	// ================================================================== false: wardrobe & emotes
 
 	private String ctx2Label = "";
 	private static Catalog.Slot wardSlot = Catalog.Slot.WINGS;
@@ -2478,28 +2569,11 @@ public class DeflinkScreen extends Screen {
 
 	private static net.minecraft.item.Item tabIcon(Tab t) {
 		return switch (t) {
-			case CHATS -> Items.WRITABLE_BOOK;
-			case TEAM -> Items.SHIELD;
-			case CHESS -> Items.CHISELED_BOOKSHELF;
-			case HOST -> Items.NAME_TAG;
-			case ALERTS -> Items.BELL;
-			case SETTINGS -> Items.COMPARATOR;
-			case WARDROBE -> Items.LEATHER_CHESTPLATE;
-			case EMOTES -> Items.NOTE_BLOCK;
-			case LOOKS -> Items.COMPASS;
-			case BROWSER -> Items.FILLED_MAP;
+			case HOME -> Items.CAMPFIRE; case CHATS -> Items.WRITABLE_BOOK; case TEAM -> Items.SHIELD; case PROJECTS -> Items.BEACON; case PLANS -> Items.CLOCK;
+			case GAMES -> Items.EMERALD; case ALBUM -> Items.PAINTING; case NOTES -> Items.GOAT_HORN; case AWARDS -> Items.NETHER_STAR; case BROWSER -> Items.FILLED_MAP;
+			case WARDROBE -> Items.LEATHER_CHESTPLATE; case EMOTES -> Items.JUKEBOX; case ALERTS -> Items.BELL; case SETTINGS, LOOKS -> Items.COMPARATOR;
+			case HOST -> Items.NAME_TAG; case CHESS -> Items.CHISELED_BOOKSHELF;
 		};
-	}
-
-	/** One of the two big Team / Visuals switches in the header. */
-	private void section(DrawContext ctx, int x, String label, boolean on, int mx, int my) {
-		boolean hover = mx >= x && mx < x + 58 && my >= py + 4 && my < py + 25;
-		ctx.fill(x, py + 4, x + 58, py + 25, on ? 0xE0241A14 : hover ? 0x90202024 : 0x60101012);
-		if (on) {
-			ctx.fill(x, py + 23, x + 58, py + 25, ACC);
-			ctx.fill(x, py + 4, x + 58, py + 5, 0x40FFFFFF);
-		}
-		ctx.drawCenteredTextWithShadow(textRenderer, label, x + 29, py + 10, on ? 0xFFFFFFFF : hover ? 0xFFDDDDDD : MUT);
 	}
 
 	// ================================================================== search
@@ -2512,26 +2586,16 @@ public class DeflinkScreen extends Screen {
 		String q = search.getText().trim().toLowerCase(Locale.ROOT);
 		if (q.isEmpty()) return out;
 		List<Hit> all = new ArrayList<>();
-		Object[][] tabs = {{"Chats", false, Tab.CHATS}, {"Team", false, Tab.TEAM}, {"Chess", false, Tab.CHESS}, {"Members / join a team", false, Tab.HOST},
-				{"Alerts", false, Tab.ALERTS}, {"Settings", false, Tab.SETTINGS}, {"Wardrobe (cosmetics)", true, Tab.WARDROBE}, {"Emotes", true, Tab.EMOTES},
-				{"Browser", true, Tab.BROWSER}, {"Compass & more", true, Tab.LOOKS}};
-		for (Object[] t : tabs) {
-			Tab tt = (Tab) t[2];
-			all.add(new Hit((String) t[0], "Tab", tabIcon(tt), () -> { visuals = (Boolean) t[1]; tab = tt; }));
-		}
-		String[] pageNames = {"Team frames", "Above heads", "HUD layout", "Compass", "Marks, pings", "Chat wheel", "Shield", "Sounds", "Privacy", "Keybinds"};
+		for (Tab tt : Tab.values()) if (tt != Tab.LOOKS) all.add(new Hit(tabName(tt), "Tab", tabIcon(tt), () -> tab = tt));
+		String[] pageNames = {"Look & speed", "Team frames", "Above heads", "HUD layout", "Compass", "Marks, pings", "Chat wheel", "Shield", "Sounds", "Privacy", "Keybinds"};
 		for (Page pg : Page.values()) {
-			boolean vis = VISUAL_PAGES.contains(pg);
-			all.add(new Hit(pageNames[pg.ordinal()], "Settings · " + pageIntro(pg), pageIcon(pg), () -> {
-				visuals = vis; tab = vis ? Tab.LOOKS : Tab.SETTINGS; page = pg;
-				if (vis) visualPage = pg; else teamPage = pg;
-			}));
+			all.add(new Hit(pageNames[pg.ordinal()], "Settings · " + pageIntro(pg), pageIcon(pg), () -> { tab = Tab.SETTINGS; page = pg; }));
 		}
 		for (Catalog.Entry e : Catalog.ALL) {
-			all.add(new Hit(e.name(), "Wardrobe · " + e.slot().label, e.icon(), () -> { visuals = true; tab = Tab.WARDROBE; wardSlot = e.slot(); wardSets = false; wardScroll = wardScrollTo(e); }));
+			all.add(new Hit(e.name(), "Wardrobe · " + e.slot().label, e.icon(), () -> { tab = Tab.WARDROBE; wardSlot = e.slot(); wardSets = false; wardScroll = wardScrollTo(e); }));
 		}
 		for (Catalog.Emote em : Catalog.EMOTES) {
-			all.add(new Hit(em.name(), "Emote", em.icon(), () -> { visuals = true; tab = Tab.EMOTES; }));
+			all.add(new Hit(em.name(), "Emote", em.icon(), () -> { tab = Tab.EMOTES; }));
 		}
 		// best matches first: name starts with it, then a word starts with it, then anywhere
 		for (int pass = 0; pass < 3 && out.size() < 8; pass++) {
@@ -2554,18 +2618,18 @@ public class DeflinkScreen extends Screen {
 		reopen();
 	}
 
-	private int[] searchBox() { return search == null ? null : new int[]{search.getX() - 15, py + 23, Math.max(220, search.getWidth() + 18)}; }
+	private int[] searchBox() { return search == null ? null : new int[]{search.getX() - 15, fy + 27, Math.max(220, search.getWidth() + 18)}; }
 
 	private void renderSearch(DrawContext ctx, int mouseX, int mouseY) {
 		List<Hit> hits = searchHits();
 		if (search == null || search.getText().isBlank()) return;
 		ctx.createNewRootLayer();
 		int[] b = searchBox();
-		int x = Math.min(b[0], px + pw - b[2]), y = b[1], w = b[2];
+		int x = Math.min(b[0], fx + fw - b[2] - 4), y = b[1], w = b[2];
 		int h = Math.max(1, hits.size()) * 22 + 4;
 		for (int i = 1; i <= 4; i++) ctx.fill(x - i, y - i + 2, x + w + i, y + h + i + 2, (int) (50 * (1 - i / 5f)) << 24);
-		ctx.fill(x, y, x + w, y + h, 0xF4141417);
-		ctx.fill(x, y, x + w, y + 1, 0x60E89868);
+		ctx.fill(x, y, x + w, y + h, 0xF6000000 | Theme.BOTTOM & 0xFFFFFF);
+		ctx.fill(x, y, x + w, y + 1, dev.luca.deflink.ui.Theme.acc(0x60));
 		if (hits.isEmpty()) {
 			ctx.drawText(textRenderer, "Nothing found", x + 8, y + 8, DIM, false);
 			return;
@@ -2577,7 +2641,7 @@ public class DeflinkScreen extends Screen {
 			boolean hov = mouseX >= x && mouseX < x + w && mouseY >= ry && mouseY < ry + 22;
 			if (hov) searchSel = i;
 			if (i == searchSel) {
-				ctx.fill(x + 2, ry, x + w - 2, ry + 22, 0x30E89868);
+				ctx.fill(x + 2, ry, x + w - 2, ry + 22, dev.luca.deflink.ui.Theme.acc(0x30));
 				ctx.fill(x + 2, ry, x + 3, ry + 22, ACC);
 			}
 			ctx.drawItem(new ItemStack(hh.icon), x + 6, ry + 3);
@@ -2590,7 +2654,7 @@ public class DeflinkScreen extends Screen {
 		if (search == null || search.getText().isBlank()) return false;
 		List<Hit> hits = searchHits();
 		int[] b = searchBox();
-		int x = Math.min(b[0], px + pw - b[2]), y = b[1], w = b[2];
+		int x = Math.min(b[0], fx + fw - b[2] - 4), y = b[1], w = b[2];
 		for (int i = 0; i < hits.size(); i++) {
 			int ry = y + 2 + i * 22;
 			if (mx >= x && mx < x + w && my >= ry && my < ry + 22) { runHit(hits.get(i)); return true; }
@@ -2603,77 +2667,18 @@ public class DeflinkScreen extends Screen {
 
 	@Override
 	public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-		// opening: the panel grows in quickly from 96% (short, so the menu feels instant)
-		float open = Math.min(1f, (System.currentTimeMillis() - openedAt) / 70f);
-		float sc = 0.96f + 0.04f * (1 - (1 - open) * (1 - open));
+		Theme.frame();
+		// opening: the window grows in quickly (short, so the menu feels instant)
+		float sc = 0.95f + 0.05f * Theme.in(openedAt, 140);
 		var mat = ctx.getMatrices();
 		mat.pushMatrix();
 		mat.translate(width / 2f, height / 2f);
 		mat.scale(sc, sc);
 		mat.translate(-width / 2f, -height / 2f);
-		// soft shadow around the panel and the tab strip
-		for (int i = 1; i <= 6; i++) {
-			int a = (int) (40 * (1 - i / 7f)) << 24;
-			ctx.fill(px - i, py - TAB_ROW - i, px + pw + i, py + ph + i, a);
-		}
-		// dark panel with a gentle top-to-bottom shade
-		ctx.fill(px, py, px + pw, py + ph, 0xFF000000);
-		ctx.fillGradient(px + 1, py + 1, px + pw - 1, py + ph - 1, 0xFF222227, 0xFF18181B);
-		// header band: real deepslate tiles, darkened, with a cut-copper trim underneath
-		ctx.enableScissor(px + 1, py + 1, px + pw - 1, py + 29);
-		for (int tx = px + 1; tx < px + pw - 1; tx += 16) {
-			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, DEEPSLATE, tx, py + 1, 0f, 0f, 16, 16, 16, 16);
-			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, DEEPSLATE, tx, py + 17, 0f, 0f, 16, 16, 16, 16);
-			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, COPPER, tx, py + 27, 0f, 6f, 16, 2, 16, 16);
-		}
-		ctx.disableScissor();
-		ctx.fill(px + 1, py + 1, px + pw - 1, py + 27, 0xB4101012);
-		ctx.fill(px + 1, py + 29, px + pw - 1, py + 30, 0xFF0E0E10);
-		ctx.fill(px + 1, py + 1, px + pw - 1, py + 2, 0x30FFFFFF);
-		{
-			// a slow shine travelling along the copper trim
-			long now = System.currentTimeMillis();
-			int sx = px + (int) ((now / 6) % (pw + 120)) - 60;
-			for (int i = -30; i <= 30; i += 2) {
-				int xx = sx + i;
-				if (xx < px + 1 || xx >= px + pw - 2) continue;
-				int a = (int) (110 * (1 - Math.abs(i) / 30f));
-				ctx.fill(xx, py + 27, xx + 2, py + 29, (a << 24) | 0xFFE0C0);
-			}
-		}
-		ctx.fill(px + 1, py + ph - 2, px + pw - 1, py + ph - 1, 0xFF0E0E10);
-		ctx.drawText(textRenderer, "Deflink", px + 10, py + 10, ACC, true);
-		section(ctx, px + 52, "Team", !visuals, mouseX, mouseY);
-		section(ctx, px + 112, "Visuals", visuals, mouseX, mouseY);
-		String tn = visuals ? "Cosmetics, emotes, compass" : ts().teamName.isEmpty() ? "No team yet" : ts().teamName;
-		if (search != null) {
-			int sx0 = search.getX() - 15, sx1 = search.getX() + search.getWidth() + 3;
-			int room = sx0 - 8 - (px + 178);
-			if (room > 30) {
-				// the team's icon and colour next to its name
-				boolean styled = !visuals && !ts().teamName.isEmpty();
-				int nx = px + 178;
-				if (styled) {
-					var mm = ctx.getMatrices();
-					mm.pushMatrix();
-					mm.translate(nx, py + 6);
-					mm.scale(0.9f, 0.9f);
-					ctx.drawItem(ts().teamIconStack(), 0, 0);
-					mm.popMatrix();
-					nx += 18;
-					room -= 18;
-				}
-				ctx.drawText(textRenderer, textRenderer.trimToWidth(tn, room), nx, py + 10, styled ? 0xFF000000 | ts().teamColor : MUT, false);
-			}
-			// the search field: a dark pill with a little magnifier
-			boolean sf = search.isFocused();
-			ctx.fill(sx0, py + 5, sx1, py + 22, sf ? 0xFF0C0C0E : 0xC0101012);
-			ctx.fill(sx0, py + 21, sx1, py + 22, sf ? ACC : 0x40FFFFFF);
-			int mx0 = sx0 + 4, my0 = py + 9;
-			ctx.fill(mx0, my0, mx0 + 5, my0 + 1, MUT); ctx.fill(mx0, my0 + 4, mx0 + 5, my0 + 5, MUT);
-			ctx.fill(mx0, my0, mx0 + 1, my0 + 5, MUT); ctx.fill(mx0 + 4, my0, mx0 + 5, my0 + 5, MUT);
-			ctx.fill(mx0 + 5, my0 + 5, mx0 + 7, my0 + 7, MUT);
-		} else ctx.drawText(textRenderer, tn, px + pw - 10 - textRenderer.getWidth(tn), py + 10, MUT, false);
+		Theme.shadow(ctx, fx, fy, fx + fw, fy + fh);
+		Theme.body(ctx, fx, fy, fx + fw, fy + fh);
+		renderRail(ctx, mouseX, mouseY);
+		renderHead(ctx, mouseX, mouseY);
 		// click areas drawn last frame (chat pictures, request buttons) are rebuilt now
 		if (areas.size() > baseAreas) areas.subList(baseAreas, areas.size()).clear();
 		float sp = switchProgress();
@@ -2689,15 +2694,16 @@ public class DeflinkScreen extends Screen {
 			case WARDROBE -> renderWardrobe(ctx, mouseX, mouseY);
 			case EMOTES -> renderEmotes(ctx, mouseX, mouseY);
 			case BROWSER -> renderBrowser(ctx, mouseX, mouseY, delta);
+			default -> { if (view(tab) != null) view(tab).render(ctx, mouseX, mouseY); }
 		}
 		mat.popMatrix();
 		// a soft highlight on whatever clickable row the mouse is over
 		for (int i = areas.size() - 1; i >= 0; i--) {
 			Area a = areas.get(i);
-			if (a.h > 44 || a.y < py + 30) continue;
+			if (a.quiet || a.h > 44 || a.y < py + 30) continue;
 			if (mouseX >= a.x && mouseX < a.x + a.w && mouseY >= a.y && mouseY < a.y + a.h) {
 				ctx.fill(a.x, a.y, a.x + a.w, a.y + a.h, 0x16FFFFFF);
-				ctx.fill(a.x, a.y, a.x + 1, a.y + a.h, 0x90E89868);
+				ctx.fill(a.x, a.y, a.x + 1, a.y + a.h, dev.luca.deflink.ui.Theme.acc(0x90));
 				break;
 			}
 		}
@@ -2710,12 +2716,119 @@ public class DeflinkScreen extends Screen {
 			// the new tab fades in
 			ctx.createNewRootLayer();
 			int al = (int) ((1 - sp) * 200);
-			ctx.fill(px + 1, py + 30, px + pw - 1, py + ph - 2, (al << 24) | 0x1D1D21);
+			ctx.fillGradient(fx + rail + 3, fy + HEAD + 3, fx + fw - 1, fy + fh - 1, (al << 24) | Theme.TOP & 0xFFFFFF, (al << 24) | Theme.BOTTOM & 0xFFFFFF);
 		}
 		mat.popMatrix();
 		renderSearch(ctx, mouseX, mouseY);
 		if (!ts().notice.isEmpty() && System.currentTimeMillis() - ts().noticeTime < 5000) {
-			ctx.drawCenteredTextWithShadow(textRenderer, ts().notice, width / 2, py + ph + 4, ACC);
+			// a pill at the bottom of the window
+			String nt = textRenderer.trimToWidth(ts().notice, fw - 60);
+			long age = System.currentTimeMillis() - ts().noticeTime;
+			float up = Math.min(Theme.in(ts().noticeTime, 200), Theme.moves() ? Math.min(1, (5000 - age) / 250f) : 1);
+			int nw = textRenderer.getWidth(nt) + 20, nx = fx + rail + (fw - rail - nw) / 2, ny = fy + fh - Math.round(24 * up);
+			ctx.createNewRootLayer();
+			ctx.enableScissor(fx, fy, fx + fw, fy + fh);
+			ctx.fill(nx + 1, ny, nx + nw - 1, ny + 18, 0xF0000000);
+			ctx.fill(nx, ny + 1, nx + nw, ny + 17, 0xF0000000);
+			ctx.fill(nx + 1, ny + 1, nx + nw - 1, ny + 17, 0xFF000000 | Theme.mix(Theme.BTN2, Theme.ACC, 0.18f));
+			ctx.fill(nx + 2, ny + 16, nx + 2 + (int) ((nw - 4) * Math.max(0, 1 - age / 5000f)), ny + 17, ACC);
+			ctx.drawText(textRenderer, nt, nx + 10, ny + 5, 0xFFFFFFFF, false);
+			ctx.disableScissor();
+		}
+	}
+
+	private static float railGlow = -1;
+
+	/** Icons down the left side: a glowing marker glides to the open tab. */
+	private void renderRail(DrawContext ctx, int mx, int my) {
+		int x1 = fx + rail;
+		Theme.wall(ctx, fx + 1, fy + 1, x1, fy + fh - 1, 0xA8);
+		ctx.fillGradient(fx + 1, fy + 1, x1, fy + 90, Theme.acc(0x20), 0);
+		Theme.trimV(ctx, x1, fy + 1, fy + fh - 1);
+		boolean wide = rail > 40;
+		// the name on top
+		if (wide) {
+			var m = ctx.getMatrices();
+			m.pushMatrix();
+			m.translate(fx + 11, fy + 9);
+			m.scale(1.5f, 1.5f);
+			ctx.drawText(textRenderer, "Deflink", 0, 0, ACC, true);
+			m.popMatrix();
+		} else View.item(ctx, new ItemStack(Items.SPYGLASS), fx + 7, fy + 7, 16);
+		Tab cur = tab == Tab.CHESS ? Tab.GAMES : tab;
+		boolean tip = false;
+		for (int[] r : railItems) {
+			Tab t = Tab.values()[r[0]];
+			int y = r[1], h = r[2];
+			boolean hov = mx >= fx && mx < x1 && my >= y && my < y + h, on = t == cur;
+			if (on) {
+				railGlow = railGlow < 0 || !Theme.moves() ? y : railGlow + (y - railGlow) * 0.3f;
+				int gy = Math.round(railGlow);
+				ctx.fillGradient(fx + 2, gy, x1, gy + h, Theme.acc(0x48), Theme.acc(0x20));
+				ctx.fill(fx + 1, gy, fx + 3, gy + h, ACC);
+			}
+		}
+		for (int[] r : railItems) {
+			Tab t = Tab.values()[r[0]];
+			int y = r[1], h = r[2], is = Math.min(16, h - 2);
+			boolean hov = mx >= fx && mx < x1 && my >= y && my < y + h, on = t == cur;
+			float f = RAIL_HOVER.merge(t, 0f, Float::sum);
+			f += ((hov ? 1 : 0) - f) * (Theme.moves() ? 0.25f : 1);
+			RAIL_HOVER.put(t, f);
+			if (!on && f > 0.02f) ctx.fill(fx + 3, y, x1, y + h, (int) (f * 26) << 24 | 0xFFFFFF);
+			float ic = is * (1 + (on ? 0.1f : 0) + f * 0.12f);
+			int ix = wide ? fx + 9 : fx + (rail - is) / 2 + 1;
+			View.item(ctx, new ItemStack(tabIcon(t)), ix - (ic - is) / 2 + (wide ? f * 2 : 0), y + (h - ic) / 2f, ic);
+			if (wide) ctx.drawText(textRenderer, tabName(t), fx + 30 + Math.round(f * 2), y + (h - 8) / 2, on ? 0xFFFFFFFF : hov ? TXT : 0xFFB4B6BE, on);
+			int n = badge(t);
+			if (n > 0) {
+				String s2 = n > 99 ? "99" : String.valueOf(n);
+				int bw = textRenderer.getWidth(s2) + 5, bx = wide ? x1 - bw - 5 : x1 - bw - 1, by = wide ? y + (h - 10) / 2 : y;
+				ctx.fill(bx + 1, by, bx + bw - 1, by + 10, 0xFFE24A4A);
+				ctx.fill(bx, by + 1, bx + bw, by + 9, 0xFFE24A4A);
+				ctx.drawText(textRenderer, s2, bx + 3, by + 1, 0xFFFFFFFF, false);
+			}
+			if (hov && !wide) ctx.drawTooltip(textRenderer, Text.literal(tabName(t)), mx + 4, my);
+		}
+	}
+
+	private static final java.util.Map<Tab, Float> RAIL_HOVER = new java.util.EnumMap<>(Tab.class);
+
+	/** Page title, team, connection and search. */
+	private void renderHead(DrawContext ctx, int mx, int my) {
+		int hx = fx + rail + 3, x1 = fx + fw - 1;
+		Theme.wall(ctx, hx, fy + 1, x1, fy + HEAD - 1, 0xB4);
+		Theme.trimH(ctx, hx, x1, fy + HEAD - 1);
+		View.item(ctx, new ItemStack(tabIcon(tab)), hx + 8, fy + 7, 16);
+		var m = ctx.getMatrices();
+		m.pushMatrix();
+		m.translate(hx + 30, fy + 10);
+		m.scale(1.25f, 1.25f);
+		String title = tabName(tab);
+		ctx.drawText(textRenderer, title, 0, 0, 0xFFFFFFFF, true);
+		m.popMatrix();
+		int nx = hx + 30 + Math.round(textRenderer.getWidth(title) * 1.25f) + 12, end = search == null ? x1 - 8 : search.getX() - 22;
+		// a dot for the connection, with the team's name
+		TeamClient tc = TeamClient.get();
+		boolean on = tc.isOnline() || previewTeam;
+		if (inTeam() && end - nx > 40) {
+			int dot = on ? 0xFF55E07A : tc.status() == TeamClient.Status.DENIED ? 0xFFFF5555 : 0xFFFFD24A;
+			float pulse = on || !Theme.moves() ? 0 : (float) (Math.sin(System.currentTimeMillis() / 220.0) * 0.5 + 0.5);
+			dev.luca.deflink.hud.Circles.disc(ctx, nx + 3, fy + 15, 3 + pulse, dot);
+			String tn = on ? (ts().teamName.isEmpty() ? "Connected" : ts().teamName) + (tc.latencyMs() > 0 ? "  " + tc.latencyMs() + " ms" : "") : tc.detail();
+			ctx.drawText(textRenderer, textRenderer.trimToWidth(tn, end - nx - 12), nx + 10, fy + 11, on ? 0xFF000000 | ts().teamColor : 0xFFFFD24A, false);
+		}
+		if (search != null) {
+			// the search field: a dark pill with a little magnifier
+			int sx0 = search.getX() - 15, sx1 = search.getX() + search.getWidth() + 3;
+			boolean sf = search.isFocused();
+			ctx.fill(sx0 + 1, fy + 7, sx1 - 1, fy + 24, sf ? 0xFF0C0C0E : 0xB0060608);
+			ctx.fill(sx0, fy + 8, sx1, fy + 23, sf ? 0xFF0C0C0E : 0xB0060608);
+			ctx.fill(sx0 + 1, fy + 23, sx1 - 1, fy + 24, sf ? ACC : 0x40FFFFFF);
+			int mx0 = sx0 + 4, my0 = fy + 12;
+			ctx.fill(mx0, my0, mx0 + 5, my0 + 1, MUT); ctx.fill(mx0, my0 + 4, mx0 + 5, my0 + 5, MUT);
+			ctx.fill(mx0, my0, mx0 + 1, my0 + 5, MUT); ctx.fill(mx0 + 4, my0, mx0 + 5, my0 + 5, MUT);
+			ctx.fill(mx0 + 5, my0 + 5, mx0 + 7, my0 + 7, MUT);
 		}
 	}
 
@@ -2752,6 +2865,7 @@ public class DeflinkScreen extends Screen {
 			if (browserFocused) { browserFocused = false; dev.luca.deflink.browser.Web.focus(false); }
 		}
 		if (super.mouseClicked(click, doubled)) return true;
+		if (view(tab) != null && view(tab).click(click.x(), click.y(), click.button())) return true;
 		if ((tab == Tab.WARDROBE || tab == Tab.EMOTES) && click.button() == 0) {
 			int[] b = previewBox();
 			if (click.x() >= b[0] && click.x() < b[2] && click.y() >= b[1] && click.y() < b[3]) { dragging = true; return true; }
@@ -2786,6 +2900,7 @@ public class DeflinkScreen extends Screen {
 			return true;
 		}
 		if (tab == Tab.BROWSER && browserScroll(mouseX, mouseY, v)) return true;
+		if (view(tab) != null && view(tab).scrolled(mouseX, mouseY, v)) return true;
 		if ((tab == Tab.SETTINGS || tab == Tab.LOOKS) && settingsMaxScroll > 0 && settingsArea != null && mouseX >= settingsArea[0] - 4) {
 			int before = settingsScroll;
 			settingsScroll = Math.max(0, Math.min(settingsMaxScroll, settingsScroll - (int) (v * 21)));
@@ -2830,13 +2945,7 @@ public class DeflinkScreen extends Screen {
 
 	// ================================================================== helpers
 
-	private void well(DrawContext ctx, int a, int b, int c, int d) {
-		ctx.fill(a, b, c, d, 0xFF141416);
-		ctx.fill(a, b, c, b + 1, 0xFF060608);
-		ctx.fill(a, b, a + 1, d, 0xFF060608);
-		ctx.fill(a, d - 1, c, d, 0xFF46464E);
-		ctx.fill(c - 1, b, c, d, 0xFF46464E);
-	}
+	private void well(DrawContext ctx, int a, int b, int c, int d) { Theme.well(ctx, a, b, c, d); }
 
 	private void slot(DrawContext ctx, int x, int y) {
 		ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, Identifier.ofVanilla("container/slot"), x, y, 18, 18);
@@ -2878,7 +2987,7 @@ public class DeflinkScreen extends Screen {
 		return addDrawableChild(DButton.make(Text.literal(label), b -> action.run()).dimensions(x, y, w, 19).build());
 	}
 
-	private TextFieldWidget field(int x, int y, int w, String value, String placeholder) {
+	TextFieldWidget field(int x, int y, int w, String value, String placeholder) {
 		TextFieldWidget f = new TextFieldWidget(textRenderer, x, y, w, 17, Text.literal(placeholder));
 		f.setMaxLength(128);
 		f.setText(value == null ? "" : value);

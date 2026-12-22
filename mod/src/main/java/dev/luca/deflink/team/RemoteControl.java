@@ -117,13 +117,16 @@ public final class RemoteControl {
 		outEvents.add(e);
 	}
 
+	/** Mouse and keys that came by the straight line. */
+	public static void fromLine(JsonObject m) { if ("in".equals(Wire.str(m, "op", ""))) receive(m); }
+
 	static void receive(JsonObject m) {
 		String from = Wire.str(m, "from", "");
 		String op = Wire.str(m, "op", "");
 		TeamStore ts = TeamStore.get();
 		switch (op) {
 			case "req" -> {
-				if (!ScreenShare.watchers.containsKey(from)) { send(from, "no"); return; }
+				if (!ScreenShare.isWatchedBy(from)) { send(from, "no"); return; }
 				if (dev.luca.deflink.config.Config.get().controlNoAsk) {
 					// this PC said yes in advance (Settings > Privacy), e.g. a host left running while its owner is away
 					controlledBy = from;
@@ -181,7 +184,7 @@ public final class RemoteControl {
 				m.add("e", outEvents.deepCopy());
 				while (!outEvents.isEmpty()) outEvents.remove(0);
 			}
-			TeamClient.get().send(m);
+			if (!dev.luca.deflink.stream.Lines.sendJson(c, m)) TeamClient.get().send(m);
 		}
 
 		// while controlled, a window in the background must not pause the game (it would freeze the controller)

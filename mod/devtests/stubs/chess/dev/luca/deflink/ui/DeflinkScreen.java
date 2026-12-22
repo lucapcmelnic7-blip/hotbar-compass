@@ -1,0 +1,1 @@
+package dev.luca.deflink.ui; public class DeflinkScreen extends net.minecraft.client.gui.screen.Screen { public enum Tab { CHESS } public static DeflinkScreen open(boolean v, Tab t){return new DeflinkScreen();} }

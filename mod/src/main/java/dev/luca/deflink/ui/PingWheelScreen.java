@@ -47,7 +47,7 @@ public class PingWheelScreen extends Screen {
 	}
 
 	private static int slotColor(Slot s) {
-		return s.kind.startsWith("@") ? 0xFFE89868 : TeamHud.pingColor(s.kind);
+		return s.kind.startsWith("@") ? dev.luca.deflink.ui.Theme.ACC : TeamHud.pingColor(s.kind);
 	}
 
 	@Override

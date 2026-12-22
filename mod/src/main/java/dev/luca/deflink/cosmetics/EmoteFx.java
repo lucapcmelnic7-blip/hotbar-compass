@@ -23,7 +23,7 @@ public final class EmoteFx {
 	private static final Map<Integer, Integer> lastBeat = new HashMap<>();
 
 	public static void tick(MinecraftClient mc) {
-		if (mc.world == null || mc.player == null || !Config.get().showCosmetics || Config.get().panicHidden) return;
+		if (mc.world == null || mc.player == null || !Config.get().showCosmetics || Config.get().lite || Config.get().panicHidden) return;
 		for (PlayerEntity p : mc.world.getPlayers()) {
 			if (p.squaredDistanceTo(mc.player) > 48 * 48) continue;
 			Object[] em = Cosmetics.emoteOfEntity(p.getId());

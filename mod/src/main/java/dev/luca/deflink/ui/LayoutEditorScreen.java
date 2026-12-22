@@ -75,15 +75,15 @@ public class LayoutEditorScreen extends Screen {
 		ctx.fill(cx - 4, cy, cx + 5, cy + 1, 0x60FFFFFF);
 		drawBox(ctx, frames, mouseX, mouseY);
 		drawBox(ctx, toasts, mouseX, mouseY);
-		ctx.drawCenteredTextWithShadow(textRenderer, "Drag to move · scroll on team frames to resize", cx, 10, 0xFFE89868);
+		ctx.drawCenteredTextWithShadow(textRenderer, "Drag to move · scroll on team frames to resize", cx, 10, dev.luca.deflink.ui.Theme.ACC);
 		super.render(ctx, mouseX, mouseY, delta);
 	}
 
 	private void drawBox(DrawContext ctx, Box b, int mx, int my) {
 		int x = b.x(), y = b.y(), w = Math.round(b.w * b.sc()), h = Math.round(b.h * b.sc());
 		boolean hot = b == dragging || b.hit(mx, my);
-		ctx.fill(x, y, x + w, y + h, hot ? 0x70E89868 : 0x50000000);
-		int edge = hot ? 0xFFE89868 : 0xFFAAAAAA;
+		ctx.fill(x, y, x + w, y + h, hot ? dev.luca.deflink.ui.Theme.acc(0x70) : 0x50000000);
+		int edge = hot ? dev.luca.deflink.ui.Theme.ACC : 0xFFAAAAAA;
 		ctx.fill(x, y, x + w, y + 1, edge);
 		ctx.fill(x, y + h - 1, x + w, y + h, edge);
 		ctx.fill(x, y, x + 1, y + h, edge);

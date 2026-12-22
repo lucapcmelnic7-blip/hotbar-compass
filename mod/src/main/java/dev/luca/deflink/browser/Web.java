@@ -84,6 +84,12 @@ public final class Web {
 		try { WebImpl.frame(); } catch (Throwable t) { fail(t); }
 	}
 
+	/** The browser's picture on the graphics card, or null. */
+	public static com.mojang.blaze3d.textures.GpuTextureView view() {
+		if (!ok()) return null;
+		try { return WebImpl.view(); } catch (Throwable t) { fail(t); return null; }
+	}
+
 	/** Typed text to a web address (or a search). */
 	public static String fixUrl(String s) {
 		s = s.trim();

@@ -1,13 +1,12 @@
 package dev.luca.deflink.sound;
 
 import de.maxhenkel.voicechat.api.VoicechatPlugin;
-import de.maxhenkel.voicechat.api.events.ClientSoundEvent;
 import de.maxhenkel.voicechat.api.events.EventRegistration;
+import de.maxhenkel.voicechat.api.events.MergeClientSoundEvent;
 
 /**
- * Simple Voice Chat add-on (only loaded when SVC is installed): mixes the soundboard into
- * your SVC microphone audio, so people on SVC hear it too. SVC only sends while your mic is
- * sending (push-to-talk held, or voice activation picking you up).
+ * Simple Voice Chat add-on (only loaded when SVC is installed): plays the soundboard into SVC, so people on SVC hear
+ * it too. Works without holding talk and even while muted, so a clip always plays to its end.
  */
 public class SvcSoundboard implements VoicechatPlugin {
 	private final Soundboard.Tap tap = new Soundboard.Tap();
@@ -17,12 +16,10 @@ public class SvcSoundboard implements VoicechatPlugin {
 
 	@Override
 	public void registerEvents(EventRegistration r) {
-		r.registerEvent(ClientSoundEvent.class, e -> {
+		r.registerEvent(MergeClientSoundEvent.class, e -> {
 			try {
-				short[] a = e.getRawAudio();
-				if (a == null) return;
-				short[] mixed = a.clone();
-				if (tap.mix(mixed, mixed.length, Soundboard.RATE)) e.setRawAudio(mixed);
+				short[] part = new short[960]; // 20 ms at 48 kHz, what SVC asks for each time
+				if (tap.mix(part, part.length, Soundboard.RATE)) e.mergeAudio(part);
 			} catch (Throwable ignored) {}
 		});
 	}

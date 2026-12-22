@@ -194,7 +194,7 @@ public final class ChunkView {
 			int r = Math.max(2, (int) (scale * 0.3f));
 			for (int yy = -r; yy <= r; yy++) for (int xx = -r; xx <= r; xx++) {
 				int X = mx + xx, Y = my + yy - r;
-				if (X >= 0 && Y >= 0 && X < w && Y < h && Math.abs(xx) <= r - Math.abs(yy) / 2) color[Y * w + X] = 0xFFE89868;
+				if (X >= 0 && Y >= 0 && X < w && Y < h && Math.abs(xx) <= r - Math.abs(yy) / 2) color[Y * w + X] = dev.luca.deflink.ui.Theme.ACC;
 			}
 		}
 		return color;

@@ -195,7 +195,7 @@ public class CompassHud {
 			for (dev.luca.deflink.team.MateState ms : ts.mates()) {
 				if (ms.offline || ms.pos == null || ms.uuid.equals(ts.myUuid())) continue;
 				if (!ms.dim.isEmpty() && !ms.dim.equals(myDim)) continue;
-				marker(ctx, cx, cy, dev.luca.deflink.hud.Project.bearing(me, ms.pos), ms.dead ? 0xFF888888 : 0xFF55FF55, false);
+				headMarker(ctx, cx, cy, dev.luca.deflink.hud.Project.bearing(me, ms.smoothPos()), ms, me);
 			}
 		}
 		if (cfg.compassPings) {
@@ -220,39 +220,39 @@ public class CompassHud {
 		}
 	}
 
+	/** A teammate on the rim: their face (bigger when they're close), green edge while they talk. */
+	private void headMarker(DrawContext ctx, int cx, int cy, float bearing, dev.luca.deflink.team.MateState ms, net.minecraft.util.math.Vec3d me) {
+		double a = Math.toRadians(bearing), dist = ms.pos.distanceTo(me);
+		float size = dist < 50 ? 8 : dist < 250 ? 7 : 6, r = R + 4;
+		float x = (float) (cx + Math.sin(a) * r), y = (float) (cy - Math.cos(a) * r);
+		Matrix3x2fStack m = ctx.getMatrices();
+		m.pushMatrix();
+		m.translate(x - size / 2, y - size / 2);
+		int edge = dev.luca.deflink.team.Voice.speaking.containsKey(ms.uuid) ? 0x55E07A : ms.dead ? 0xB03030 : 0x101014;
+		int s = Math.round(size);
+		ctx.fill(-1, -1, s + 1, s + 1, a(edge));
+		dev.luca.deflink.hud.Heads.draw(ctx, ms.uuid, 0, 0, size, (int) (255 * alpha) << 24 | (ms.dead ? 0x909090 : 0xFFFFFF));
+		m.popMatrix();
+	}
+
 	private void marker(DrawContext ctx, int cx, int cy, float bearing, int color, boolean cross) {
 		double a = Math.toRadians(bearing);
-		int x = (int) Math.round(cx + Math.sin(a) * (R + 3));
-		int y = (int) Math.round(cy - Math.cos(a) * (R + 3));
-		ctx.fill(x - 2, y - 2, x + 2, y + 2, a(0x000000));
-		ctx.fill(x - 1, y - 1, x + 1, y + 1, (color & 0xFFFFFF) | ((int) (255 * alpha) << 24));
-		if (cross) ctx.fill(x, y - 1, x + 1, y + 1, a(0x000000));
+		// a little diamond that glides along the rim
+		Matrix3x2fStack m = ctx.getMatrices();
+		m.pushMatrix();
+		m.translate((float) (cx + Math.sin(a) * (R + 3)), (float) (cy - Math.cos(a) * (R + 3)));
+		m.rotate((float) Math.PI / 4);
+		ctx.fill(-3, -3, 3, 3, a(0x101014));
+		ctx.fill(-2, -2, 2, 2, (color & 0xFFFFFF) | ((int) (255 * alpha) << 24));
+		if (cross) { ctx.fill(-2, 0, 2, 1, a(0x101014)); ctx.fill(0, -2, 1, 2, a(0x101014)); }
+		m.popMatrix();
 	}
 
 	private void drawDial(DrawContext ctx, TextRenderer tr, int cx, int cy, float needle) {
-		disc(ctx, cx + 1, cy + 1, R, (int) (0x60 * alpha) << 24 | SHADOW);
-		// crown on top
-		ctx.fill(cx - 2, cy - R - 3, cx + 2, cy - R, a(CROWN_DARK));
-		ctx.fill(cx - 1, cy - R - 4, cx + 1, cy - R - 3, a(CROWN_TOP));
-		// case
-		disc(ctx, cx, cy, R, a(RIM_DARK));
-		disc(ctx, cx, cy, R - 1, a(BRASS));
-		disc(ctx, cx, cy, R - 2, a(BRASS_LIGHT));
-		disc(ctx, cx, cy, R - 3, a(BRASS_DARK));
-		disc(ctx, cx, cy, R - 4, a(FACE));
+		// the case never changes: drawn once into a texture (it was ~150 little rectangles every frame)
+		ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, caseTexture(), cx - T / 2, cy - T / 2, 0f, 0f, T, T, T, T, (int) (255 * alpha) << 24 | 0xFFFFFF);
 
 		Matrix3x2fStack m = ctx.getMatrices();
-		// 12 small ticks between the letters
-		for (int i = 0; i < 16; i++) {
-			if (i % 4 == 0) continue;
-			double ang = Math.toRadians(i * 22.5);
-			float tx = cx + (float) Math.sin(ang) * (R - 5.5f);
-			float ty = cy - (float) Math.cos(ang) * (R - 5.5f);
-			m.pushMatrix();
-			m.translate(tx - 0.5f, ty - 0.5f);
-			ctx.fill(0, 0, 1, 1, a(i % 2 == 0 ? TICK_DARK : TICK_LIGHT));
-			m.popMatrix();
-		}
 		// fixed letters
 		String[] letters = {"N", "E", "S", "W"};
 		for (int i = 0; i < 4; i++) {
@@ -278,8 +278,45 @@ public class CompassHud {
 		ctx.fill(0, 3, 1, 8, a(NEEDLE_BLUE_D));
 		m.popMatrix();
 		// centre pin
-		disc(ctx, cx, cy, 2, a(0x5A3E10));
+		ctx.fill(cx - 2, cy - 1, cx + 2, cy + 1, a(0x5A3E10));
+		ctx.fill(cx - 1, cy - 2, cx + 1, cy + 2, a(0x5A3E10));
 		ctx.fill(cx - 1, cy - 1, cx + 1, cy + 1, a(BRASS_LIGHT));
+	}
+
+	private static final int T = 48;
+	private static net.minecraft.util.Identifier caseTex;
+
+	private static net.minecraft.util.Identifier caseTexture() {
+		if (caseTex != null) return caseTex;
+		var img = new net.minecraft.client.texture.NativeImage(T, T, true);
+		int c = T / 2;
+		put(img, c + 1, c + 1, R, 0x60000000);
+		box(img, c - 2, c - R - 3, c + 2, c - R, 0xFF000000 | CROWN_DARK);
+		box(img, c - 1, c - R - 4, c + 1, c - R - 3, 0xFF000000 | CROWN_TOP);
+		put(img, c, c, R, 0xFF000000 | RIM_DARK);
+		put(img, c, c, R - 1, 0xFF000000 | BRASS);
+		put(img, c, c, R - 2, 0xFF000000 | BRASS_LIGHT);
+		put(img, c, c, R - 3, 0xFF000000 | BRASS_DARK);
+		put(img, c, c, R - 4, 0xFF000000 | FACE);
+		// a soft shine on the glass, upper left
+		for (int y = -R + 5; y < 0; y++) for (int x = -R + 5; x < R; x++) {
+			double d = Math.hypot(x + 5, y + 6);
+			if (d < 7 && x * x + y * y < (R - 5) * (R - 5)) img.setColorArgb(c + x, c + y, dev.luca.deflink.ui.Theme.mix(0xFF000000 | FACE, 0xFFFFFFFF, (float) (0.7 * (1 - d / 7))));
+		}
+		for (int i = 0; i < 16; i++) {
+			if (i % 4 == 0) continue;
+			double ang = Math.toRadians(i * 22.5);
+			img.setColorArgb((int) Math.round(c + Math.sin(ang) * (R - 5.5) - 0.5), (int) Math.round(c - Math.cos(ang) * (R - 5.5) - 0.5), 0xFF000000 | (i % 2 == 0 ? TICK_DARK : TICK_LIGHT));
+		}
+		caseTex = net.minecraft.util.Identifier.of(dev.luca.deflink.DeflinkClient.MOD_ID, "compass/case");
+		MinecraftClient.getInstance().getTextureManager().registerTexture(caseTex, new net.minecraft.client.texture.NativeImageBackedTexture(() -> "deflink compass", img));
+		return caseTex;
+	}
+
+	private static void box(net.minecraft.client.texture.NativeImage img, int x0, int y0, int x1, int y1, int c) { for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) img.setColorArgb(x, y, c); }
+
+	private static void put(net.minecraft.client.texture.NativeImage img, int cx, int cy, int r, int c) {
+		for (int y = -r; y < r; y++) { double dy = y + 0.5; int half = (int) Math.round(Math.sqrt(r * r - dy * dy)); box(img, cx - half, cy + y, cx + half, cy + y + 1, c); }
 	}
 
 	private int a(int rgb) {
