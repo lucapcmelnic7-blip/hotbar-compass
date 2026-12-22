@@ -16,7 +16,8 @@
 		"LivingEntityRendererMixin",
 		"WindowFocusMixin",
 		"MouseScrollMixin",
-		"FrameEndMixin"
+		"FrameEndMixin",
+		"BlockItemMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

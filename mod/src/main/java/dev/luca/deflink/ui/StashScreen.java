@@ -34,7 +34,7 @@ public class StashScreen extends PanelScreen {
 	@Override
 	protected void init() {
 		super.init();
-		search = new TextFieldWidget(textRenderer, px + 10, py + 36, pw - 20, 18, Text.literal("Search"));
+		search = new DField(textRenderer, px + 10, py + 36, pw - 20, 18, Text.literal("Search"));
 		search.setPlaceholder(Text.literal("What are you looking for? (diamond, totem, pearl...)"));
 		search.setChangedListener(s -> scroll = 0);
 		addDrawableChild(search);

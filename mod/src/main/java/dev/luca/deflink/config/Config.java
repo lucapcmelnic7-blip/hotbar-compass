@@ -259,7 +259,7 @@ public class Config {
 	/** Animations: 0 none, 1 some, 2 all. */
 	public int animations = 2;
 	/** Lite mode: everything heavy off, for weaker PCs. */
-	public boolean lite = false;
+	public boolean lite = false, liteOffered = false;
 	/** Voice notes in the world; awards above heads; pictures of F2 go into the album too. */
 	public boolean showNotes = true, showAwards = true;
 	/** The project shown on the HUD ("" = none). */

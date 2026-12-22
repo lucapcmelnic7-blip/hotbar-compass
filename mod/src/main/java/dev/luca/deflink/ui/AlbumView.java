@@ -139,6 +139,6 @@ final class AlbumView extends View {
 				ts().notice("Saved in your screenshots folder");
 			} catch (Exception e) { ts().notice("Couldn't save it"); }
 		}));
-		if (title != null) btn(ctx, title.getX() + title.getWidth() + 3, y + h - 19, 36, 18, "Set", null, 0, this::saveTitle);
+		if (title != null) btn(ctx, title.getX() + title.getWidth() + 8, y + h - 19, 36, 18, "Set", null, 0, this::saveTitle);
 	}
 }

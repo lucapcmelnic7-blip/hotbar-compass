@@ -268,7 +268,7 @@ public class DeflinkScreen extends Screen {
 			addDrawableChild(search);
 			if (previewSearch != null) search.setText(previewSearch);
 		} else search = null;
-		int top = py + 32;
+		int top = py + 38;
 		switch (tab) {
 			case CHATS, TEAM, PROJECTS, PLANS, GAMES, ALBUM, NOTES, AWARDS, HOME -> {
 				if (!inTeam()) { tab = Tab.HOST; reopen(); return; }
@@ -316,7 +316,7 @@ public class DeflinkScreen extends Screen {
 			button(lx, cb - 42, 104, "♪ Soundboard", () -> client.setScreen(new SoundboardScreen(this)));
 		}
 		int mx = px + 120, mw = pw - 128;
-		input = new TextFieldWidget(textRenderer, mx, py + ph - 26, mw - 186, 18, Text.literal("Message"));
+		input = new DField(textRenderer, mx, py + ph - 26, mw - 186, 18, Text.literal("Message"));
 		input.setMaxLength(256);
 		input.setPlaceholder(Text.literal("Message " + (ts.openChat.equals("team") ? "#team" : ts.nameOf(ts.openChat))));
 		addDrawableChild(input);
@@ -477,7 +477,7 @@ public class DeflinkScreen extends Screen {
 
 	private void renderChats(DrawContext ctx, int mouseX, int mouseY) {
 		TeamStore ts = ts();
-		int lx = px + 8, top = py + 32;
+		int lx = px + 8, top = py + 38;
 		well(ctx, lx - 2, top - 2, lx + 106, py + ph - 8);
 		int y = top;
 		List<String> chans = new ArrayList<>();
@@ -786,7 +786,7 @@ public class DeflinkScreen extends Screen {
 
 	private void renderTeam(DrawContext ctx) {
 		TeamStore ts = ts();
-		int top = py + 32;
+		int top = py + 38;
 		well(ctx, px + 6, top - 2, px + 126, py + ph - 51);
 		int y = top;
 		for (TeamStore.Member m : mates()) {
@@ -877,6 +877,28 @@ public class DeflinkScreen extends Screen {
 				}
 			}
 		}
+		// with room to spare: what they carry, effects by name, and their week
+		int ex2 = gx + 9 * 18 + 14, ew = px + pw - 8 - ex2, ey = hy + 14;
+		if (ew > 90) {
+			Theme.card(ctx, ex2, ey, ex2 + ew, ey + 78, 0);
+			Object[][] cn = {{Items.TOTEM_OF_UNDYING, ms.totems}, {Items.ENDER_PEARL, ms.pearls}, {Items.GOLDEN_APPLE, ms.gapples}, {Items.END_CRYSTAL, ms.crystals}, {Items.TNT_MINECART, ms.carts}, {Items.COOKED_BEEF, ms.food}};
+			for (int i = 0; i < cn.length; i++) {
+				int v = (Integer) cn[i][1], ix = ex2 + 6 + i % 3 * ((ew - 8) / 3), iy2 = ey + 5 + i / 3 * 18;
+				View.item(ctx, new ItemStack((net.minecraft.item.Item) cn[i][0]), ix, iy2, 14);
+				ctx.drawText(textRenderer, v < 0 ? "?" : String.valueOf(v), ix + 17, iy2 + 4, v == 0 ? 0xFFFF7070 : TXT, true);
+			}
+			var aw = dev.luca.deflink.team.Awards.of(selectedMate);
+			int ly = ey + 46;
+			if (aw != null) { ctx.drawText(textRenderer, textRenderer.trimToWidth("✦ " + aw.title(), ew - 12), ex2 + 6, ly, dev.luca.deflink.team.Awards.color(aw.group()), false); ly += 11; }
+			for (MateState.Effect e : ms.effects) {
+				if (ly > ey + 66) break;
+				Identifier id = Identifier.tryParse(e.id);
+				if (id == null) continue;
+				String en = Text.translatable("effect." + id.getNamespace() + "." + id.getPath()).getString() + (e.amp > 0 ? " " + (e.amp + 1) : "") + (e.dur > 0 ? "  " + e.dur / 1200 + ":" + String.format(Locale.ROOT, "%02d", e.dur / 20 % 60) : "");
+				ctx.drawText(textRenderer, textRenderer.trimToWidth(en, ew - 12), ex2 + 6, ly, MUT, false);
+				ly += 10;
+			}
+		}
 		if (!ms.hidden.isEmpty()) ctx.drawText(textRenderer, "Hides: " + String.join(", ", ms.hidden), dx, sy + 78, 0xFFFFAA00, false);
 	}
 
@@ -907,7 +929,7 @@ public class DeflinkScreen extends Screen {
 	private int boardX, boardY, sq;
 
 	private void initChess(int top) {
-		sq = Math.min(26, (ph - 46) / 8);
+		sq = Math.max(10, Math.min(44, Math.min((ph - 50) / 8, (pw - 180) / 8)));
 		boardX = px + 10;
 		boardY = top;
 		int sx = boardX + sq * 8 + 12, sw = px + pw - 8 - sx;
@@ -1537,7 +1559,7 @@ public class DeflinkScreen extends Screen {
 	private void renderHost(DrawContext ctx) {
 		TeamStore ts = ts();
 		Config c = cfg();
-		int x = px + 10, w = pw - 20, top = py + 32;
+		int x = px + 10, w = pw - 20, top = py + 38;
 		TeamClient.Status st = TeamClient.get().status();
 		boolean hosting = HostServer.isRunning();
 
@@ -2117,7 +2139,7 @@ public class DeflinkScreen extends Screen {
 
 	private void renderSettings(DrawContext ctx) {
 		Config c = cfg();
-		int x = px + 112, top = py + 32;
+		int x = px + 112, top = py + 38;
 		if (reopenSoon) { reopenSoon = false; client.execute(this::reopen); }
 		if (settingsMaxScroll > 0 && settingsArea != null) {
 			// a thin scroll bar at the right edge of the settings
@@ -2252,7 +2274,7 @@ public class DeflinkScreen extends Screen {
 	private int itemsY;
 	private final List<Object[]> iconSpots = new ArrayList<>(); // {ItemStack, x, y, wornFlag}
 
-	private int[] previewBox() { return new int[]{px + 8, py + 34, px + 150, py + ph - 8}; }
+	private int[] previewBox() { return new int[]{px + 8, py + 40, px + 150, py + ph - 8}; }
 
 	/** Your own player, turning slowly (drag to turn), wearing your cosmetics. */
 	private void preview(DrawContext ctx) {
@@ -2423,7 +2445,7 @@ public class DeflinkScreen extends Screen {
 	private void initSets(int y, int x0, int w) {
 		iconSpots.clear();
 		Config c = cfg();
-		setName = new TextFieldWidget(textRenderer, x0, y, w - 84, 18, Text.literal("Set name"));
+		setName = new DField(textRenderer, x0, y, w - 84, 18, Text.literal("Set name"));
 		setName.setPlaceholder(Text.literal("Name this look (e.g. PvP)"));
 		setName.setMaxLength(24);
 		addDrawableChild(setName);
@@ -2450,7 +2472,7 @@ public class DeflinkScreen extends Screen {
 		preview(ctx);
 		{
 			// category name + a short intro under the icon row
-			int hx = px + 158, hw = pw - 166, hy = py + 32 + 23;
+			int hx = px + 158, hw = pw - 166, hy = py + 38 + 23;
 			String name = wardSets ? "Sets" : wardSlot.label;
 			String intro = wardSets ? "Save everything you're wearing as a set, wear it in one click." : slotIntro(wardSlot);
 			ctx.drawText(textRenderer, name, hx, hy, ACC, true);
@@ -2560,8 +2582,8 @@ public class DeflinkScreen extends Screen {
 		preview(ctx);
 		for (Object[] o : iconSpots) ctx.drawItem((ItemStack) o[0], (Integer) o[1], (Integer) o[2]);
 		int x0 = px + 158;
-		ctx.drawText(textRenderer, "Emotes", x0, py + 33, ACC, true);
-		ctx.drawText(textRenderer, textRenderer.trimToWidth("Click to play. Moving stops looping ones. Everyone with Deflink sees them.", pw - 166 - 46), x0 + 44, py + 33, MUT, false);
+		ctx.drawText(textRenderer, "Emotes", x0, py + 39, ACC, true);
+		ctx.drawText(textRenderer, textRenderer.trimToWidth("Click to play. Moving stops looping ones. Everyone with Deflink sees them.", pw - 166 - 46), x0 + 44, py + 39, MUT, false);
 		ctx.drawText(textRenderer, wheelSlot >= 0 ? "Now click an emote for slot " + (wheelSlot + 1) : "Emote wheel (hold Y) - click a slot to change it:", x0, emoteWheelY, wheelSlot >= 0 ? ACC : MUT, false);
 		ctx.drawText(textRenderer, "With a teammate (stand next to them, they get a yes/no):", x0, duoY, MUT, false);
 		ctx.drawText(textRenderer, "Everyone with Deflink sees your emotes. Dances last until you move.", x0, py + ph - 18, DIM, false);
@@ -2738,6 +2760,7 @@ public class DeflinkScreen extends Screen {
 	}
 
 	private static float railGlow = -1;
+	private static long railAt;
 
 	/** Icons down the left side: a glowing marker glides to the open tab. */
 	private void renderRail(DrawContext ctx, int mx, int my) {
@@ -2762,7 +2785,10 @@ public class DeflinkScreen extends Screen {
 			int y = r[1], h = r[2];
 			boolean hov = mx >= fx && mx < x1 && my >= y && my < y + h, on = t == cur;
 			if (on) {
-				railGlow = railGlow < 0 || !Theme.moves() ? y : railGlow + (y - railGlow) * 0.3f;
+				long now = System.currentTimeMillis();
+				float dt = Math.min(0.2f, (now - railAt) / 1000f);
+				railAt = now;
+				railGlow = railGlow < 0 || !Theme.moves() ? y : railGlow + (y - railGlow) * Math.min(1, dt * 18);
 				int gy = Math.round(railGlow);
 				ctx.fillGradient(fx + 2, gy, x1, gy + h, Theme.acc(0x48), Theme.acc(0x20));
 				ctx.fill(fx + 1, gy, fx + 3, gy + h, ACC);
@@ -2779,7 +2805,7 @@ public class DeflinkScreen extends Screen {
 			float ic = is * (1 + (on ? 0.1f : 0) + f * 0.12f);
 			int ix = wide ? fx + 9 : fx + (rail - is) / 2 + 1;
 			View.item(ctx, new ItemStack(tabIcon(t)), ix - (ic - is) / 2 + (wide ? f * 2 : 0), y + (h - ic) / 2f, ic);
-			if (wide) ctx.drawText(textRenderer, tabName(t), fx + 30 + Math.round(f * 2), y + (h - 8) / 2, on ? 0xFFFFFFFF : hov ? TXT : 0xFFB4B6BE, on);
+			if (wide) ctx.drawText(textRenderer, t == Tab.NOTES ? "Notes" : t == Tab.HOST && !inTeam() ? "Join" : tabName(t), fx + 30 + Math.round(f * 2), y + (h - 8) / 2, on ? 0xFFFFFFFF : hov ? TXT : 0xFFB4B6BE, on);
 			int n = badge(t);
 			if (n > 0) {
 				String s2 = n > 99 ? "99" : String.valueOf(n);
@@ -2988,7 +3014,7 @@ public class DeflinkScreen extends Screen {
 	}
 
 	TextFieldWidget field(int x, int y, int w, String value, String placeholder) {
-		TextFieldWidget f = new TextFieldWidget(textRenderer, x, y, w, 17, Text.literal(placeholder));
+		TextFieldWidget f = new DField(textRenderer, x, y, w, 17, Text.literal(placeholder));
 		f.setMaxLength(128);
 		f.setText(value == null ? "" : value);
 		f.setPlaceholder(Text.literal(placeholder));
@@ -3032,6 +3058,23 @@ public class DeflinkScreen extends Screen {
 		}
 
 		private double real() { return min + (max - min) * value; }
+
+		private float hover;
+
+		@Override
+		public void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
+			int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+			hover += ((isSelected() ? 1 : 0) - hover) * (Theme.moves() ? 0.25f : 1);
+			Theme.well(ctx, x, y, x + w, y + h);
+			int k = x + 2 + (int) ((w - 8) * value);
+			ctx.fillGradient(x + 1, y + 1, k + 2, y + h - 1, Theme.acc(0x58), Theme.acc(0x30));
+			ctx.fill(k, y + 1, k + 4, y + h - 1, Theme.mix(Theme.ACC, 0xFFFFFFFF, 0.15f + hover * 0.35f));
+			ctx.fill(k, y + h - 2, k + 4, y + h - 1, 0x40000000);
+			var tr = net.minecraft.client.MinecraftClient.getInstance().textRenderer;
+			String s = getMessage().getString();
+			if (tr.getWidth(s) > w - 8) s = tr.trimToWidth(s, w - 12) + "…";
+			ctx.drawText(tr, s, x + (w - tr.getWidth(s)) / 2, y + (h - 8) / 2, Theme.mix(0xFFDFE0E5, 0xFFFFFFFF, hover), true);
+		}
 
 		@Override
 		protected void updateMessage() { if (label != null) setMessage(Text.literal(label.apply(real()))); }

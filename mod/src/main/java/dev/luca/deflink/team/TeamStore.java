@@ -623,6 +623,22 @@ public final class TeamStore {
 		TeamClient.get().send(m);
 	}
 
+	private static int slowFor;
+	private static boolean liteAsked;
+
+	/** The game has been slow for a while: offer Lite mode, once. */
+	private static void lowFps(long now, Config cfg) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (liteAsked || cfg.lite || cfg.liteOffered || mc.world == null || mc.currentScreen != null || !mc.isWindowFocused()) return;
+		int fps = mc.getCurrentFps();
+		slowFor = fps > 3 && fps < 35 ? slowFor + 1 : Math.max(0, slowFor - 4);
+		if (slowFor < 20 * 60) return;
+		liteAsked = cfg.liteOffered = true;
+		Config.save();
+		get().ask("Turn on Lite mode?", "Your game runs at " + fps + " fps. Lite mode turns off Deflink's cosmetics, animations and heavy effects. You can change it in Settings.",
+				"minecraft:feather", "Turn on", "No thanks", () -> { Config.get().lite = true; Config.save(); }, null);
+	}
+
 	/** Drop old pings, deaths, toasts. */
 	public void tick() {
 		long now = System.currentTimeMillis();
@@ -634,6 +650,7 @@ public final class TeamStore {
 		requests.removeIf(r -> now - r.time > 120_000);
 		mates.values().removeIf(ms -> ms.offline && now - ms.receivedAt > cfg.deadKeepSeconds * 1000L);
 		typing.values().removeIf(v -> now - (Long) v[1] > 5000);
+		lowFps(now, cfg);
 		if (TeamClient.get().isOnline()) lostAt = 0;
 		else if (lostAt > 0 && now - lostAt > 12_000) { lostAt = 0; allOffline(); }
 		// a teammate who hasn't said anything for a long time while marked online is only "quiet": the roster decides

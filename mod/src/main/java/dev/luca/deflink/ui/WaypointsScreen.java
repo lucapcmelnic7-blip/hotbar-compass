@@ -31,7 +31,7 @@ public class WaypointsScreen extends PanelScreen {
 	protected void init() {
 		super.init();
 		int x = px + 10;
-		name = new TextFieldWidget(textRenderer, x, py + 36, 150, 18, Text.literal("Name"));
+		name = new DField(textRenderer, x, py + 36, 150, 18, Text.literal("Name"));
 		name.setPlaceholder(Text.literal("Name (e.g. Base)"));
 		name.setMaxLength(32);
 		addDrawableChild(name);
@@ -47,6 +47,14 @@ public class WaypointsScreen extends PanelScreen {
 
 	private List<TeamStore.Waypoint> list() {
 		List<TeamStore.Waypoint> l = new ArrayList<>(TeamStore.get().waypoints);
+		// death markers can be removed here too
+		for (TeamStore.Death d : TeamStore.get().deaths) {
+			TeamStore.Waypoint w = new TeamStore.Waypoint();
+			w.id = "death:" + d.from;
+			w.name = d.name + " died here";
+			w.pos = d.pos; w.dim = d.dim; w.server = d.server; w.by = d.name; w.color = 0xB9BECC;
+			l.add(w);
+		}
 		if (client.player != null) {
 			Vec3d me = client.player.getEntityPos();
 			l.sort((a, b) -> Double.compare(a.pos.distanceTo(me), b.pos.distanceTo(me)));
@@ -102,7 +110,8 @@ public class WaypointsScreen extends PanelScreen {
 		int i = (int) ((click.y() - y0) / ROW);
 		List<TeamStore.Waypoint> l = list();
 		if (click.y() >= y0 && i < rows && scroll + i < l.size() && click.x() > x + w - 20 && click.x() < x + w) {
-			Events.removeWaypoint(l.get(scroll + i).id);
+			String id = l.get(scroll + i).id;
+			if (id.startsWith("death:")) Events.clearDeath(id.substring(6)); else Events.removeWaypoint(id);
 			return true;
 		}
 		return false;

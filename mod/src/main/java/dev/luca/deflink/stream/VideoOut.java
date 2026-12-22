@@ -138,6 +138,7 @@ public final class VideoOut {
 		// a slow line: fewer but still good pictures (below ~10 KB a picture it only gets muddy)
 		can = Math.min(can, Math.max(8, fits / (res >= 1080 ? 9_000 : 6_000)));
 		targetFps = targetFps * 0.95 + can * 0.05;
+		if (dev.luca.deflink.config.Config.get().lite) { can = Math.min(can, 30); res = Math.min(res, 720); }
 		long nowNs = System.nanoTime();
 		double step = 1e9 / can;
 		if (nowNs - lastFrameNs < step * 0.97 || !anyFree || waiting.get() >= 2) return;

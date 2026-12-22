@@ -79,7 +79,7 @@ public class ItemPickerScreen extends PanelScreen {
 	protected void init() {
 		super.init();
 		int x = px + 10, w = pw - 20;
-		search = new TextFieldWidget(textRenderer, x, py + 36, 140, 18, Text.literal("Search"));
+		search = new DField(textRenderer, x, py + 36, 140, 18, Text.literal("Search"));
 		search.setPlaceholder(Text.literal("Search items..."));
 		search.setChangedListener(s -> { scroll = 0; filter(); });
 		addDrawableChild(search);

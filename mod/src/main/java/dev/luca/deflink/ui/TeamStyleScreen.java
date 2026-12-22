@@ -41,11 +41,11 @@ public class TeamStyleScreen extends PanelScreen {
 		TeamStore ts = TeamStore.get();
 		int x = px + 12, y = py + 40, w = pw - 24;
 		String keepName = name != null ? name.getText() : ts.teamName, keepTag = tag != null ? tag.getText() : ts.teamTag;
-		name = new TextFieldWidget(textRenderer, x + 40, y, w - 40, 16, Text.literal("Name"));
+		name = new DField(textRenderer, x + 40, y, w - 40, 16, Text.literal("Name"));
 		name.setMaxLength(32);
 		name.setText(keepName);
 		addDrawableChild(name);
-		tag = new TextFieldWidget(textRenderer, x + 40, y + 22, 50, 16, Text.literal("Tag"));
+		tag = new DField(textRenderer, x + 40, y + 22, 50, 16, Text.literal("Tag"));
 		tag.setMaxLength(5);
 		tag.setText(keepTag);
 		tag.setPlaceholder(Text.literal("none"));

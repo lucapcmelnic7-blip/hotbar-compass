@@ -29,7 +29,7 @@ jobs:
           grep -hE "SHOT|Exception|Caused by" shots.log | head -60 || true
           LIBGL_ALWAYS_SOFTWARE=1 timeout 1800 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest --no-configuration-cache > gametest.log 2>&1 || true
           mkdir -p /tmp/shots
-          grep -hE "SHARECHECK|killfx|Exception|Caused by|FAIL|passed|failed" gametest.log | head -40 || true
+          grep -hE "SHARECHECK|TEAMFLOW|killfx|Exception|Caused by|FAIL|passed|failed" gametest.log | head -40 || true
           tail -15 gametest.log || true
           find . -name '*killfx*.png' | head -30
           find . -name '*killfx*.png' -exec cp {} /tmp/shots/ \; 2>/dev/null || true

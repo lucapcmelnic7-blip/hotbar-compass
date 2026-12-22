@@ -47,7 +47,7 @@ public class ColorPickerScreen extends PanelScreen {
 	protected void init() {
 		super.init();
 		int x = px + 160;
-		hex = new TextFieldWidget(textRenderer, x, py + 120, 70, 16, Text.literal("Hex"));
+		hex = new DField(textRenderer, x, py + 120, 70, 16, Text.literal("Hex"));
 		hex.setMaxLength(7);
 		hex.setText(String.format("#%06X", rgb()));
 		hex.setChangedListener(t -> {

@@ -241,6 +241,7 @@ public final class Shots {
 			DeflinkClient.LOGGER.info("SHOT starting on {}", mc.currentScreen == null ? "none" : mc.currentScreen.getClass().getSimpleName());
 			t = 0;
 			DeflinkScreen.previewTeam = true;
+			dev.luca.deflink.config.Config.get().animations = 0; // still pictures
 			try {
 				fill();
 			} catch (Throwable e) {

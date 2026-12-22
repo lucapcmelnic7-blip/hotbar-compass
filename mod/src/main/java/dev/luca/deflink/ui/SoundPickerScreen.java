@@ -40,7 +40,7 @@ public class SoundPickerScreen extends PanelScreen {
 	@Override
 	protected void init() {
 		super.init();
-		search = new TextFieldWidget(textRenderer, px + 10, py + 36, pw - 20, 18, Text.literal("Search"));
+		search = new DField(textRenderer, px + 10, py + 36, pw - 20, 18, Text.literal("Search"));
 		search.setPlaceholder(Text.literal("Search sounds (bell, totem, levelup, pling...)"));
 		search.setChangedListener(s -> { scroll = 0; filter(); });
 		addDrawableChild(search);

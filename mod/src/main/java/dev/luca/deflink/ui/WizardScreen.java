@@ -45,7 +45,7 @@ public class WizardScreen extends PanelScreen {
 				button(x, by, 80, "Skip setup", this::finish);
 			}
 			case JOIN -> {
-				code = new TextFieldWidget(textRenderer, x, py + 66, 190, 20, Text.literal("Team code"));
+				code = new DField(textRenderer, x, py + 66, 190, 20, Text.literal("Team code"));
 				code.setMaxLength(24);
 				code.setPlaceholder(Text.literal("DFL-XXXX-XXXX-XXXX"));
 				// fill it in for them if a code is in the clipboard or was posted in chat
