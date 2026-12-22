@@ -50,10 +50,13 @@ public final class RemoteControl {
 
 	private static boolean pauseWasOn = false;
 
+	private static String asked;
+
 	public static void requestControl(String uuid) {
 		int wait = ScreenShare.askWait(uuid, "c");
 		if (wait > 0) { controlState = "You can ask again in " + wait + "s"; return; }
 		ScreenShare.LAST_ASK.put("c" + uuid, System.currentTimeMillis());
+		asked = uuid;
 		controlState = "Asking " + TeamStore.get().nameOf(uuid) + " for control...";
 		send(uuid, "req");
 	}
@@ -128,6 +131,7 @@ public final class RemoteControl {
 			case "req" -> {
 				if (!ScreenShare.isWatchedBy(from)) { send(from, "no"); return; }
 				if (dev.luca.deflink.config.Config.get().controlNoAsk) {
+					if (controlledBy != null && !controlledBy.equals(from)) { send(controlledBy, "stop"); releaseAll(); }
 					// this PC said yes in advance (Settings > Privacy), e.g. a host left running while its owner is away
 					controlledBy = from;
 					lastInput = System.currentTimeMillis();
@@ -139,6 +143,7 @@ public final class RemoteControl {
 				if (prev != null && System.currentTimeMillis() - prev < ScreenShare.ASK_COOLDOWN) { send(from, "no"); return; }
 				ts.ask(ts.nameOf(from) + " wants to control you", "They can move, click and type in your game. Press Esc any time to take it back.", "minecraft:lead", "Give control", "No",
 						() -> {
+							if (controlledBy != null && !controlledBy.equals(from)) { send(controlledBy, "stop"); releaseAll(); }
 							controlledBy = from;
 							lastInput = System.currentTimeMillis();
 							send(from, "ok");
@@ -146,7 +151,7 @@ public final class RemoteControl {
 						},
 						() -> send(from, "no"));
 			}
-			case "ok" -> { controlling = from; controlState = ""; }
+			case "ok" -> { if (from.equals(asked)) { asked = null; controlling = from; controlState = ""; } }
 			case "no" -> { if (controlling == null) controlState = ts.nameOf(from) + " said no"; }
 			case "stop" -> {
 				if (from.equals(controlledBy)) { releaseAll(); controlledBy = null; ts.notice(ts.nameOf(from) + " stopped controlling you"); }

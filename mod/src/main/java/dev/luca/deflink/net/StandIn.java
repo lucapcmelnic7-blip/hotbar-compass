@@ -32,6 +32,7 @@ public final class StandIn implements TeamClient.Env {
 	}
 
 	@Override public void joinServer(String serverId) throws Exception {
+		if (DEV) return;
 		Session s = MinecraftClient.getInstance().getSession();
 		service().joinServer(s.getUuidOrNull(), s.getAccessToken(), serverId);
 	}
@@ -44,6 +45,10 @@ public final class StandIn implements TeamClient.Env {
 		while (keys.size() > 20) keys.remove(keys.keySet().iterator().next());
 		Config.save();
 	}
+
+	/** Running from the source code (automated tests): there's no real account to check. Never true in the game people install. */
+	private static final boolean DEV = net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment();
+	static { if (DEV) HostServer.testVerifier = (name, uuid) -> true; }
 
 	private static MinecraftSessionService service;
 

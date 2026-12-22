@@ -116,10 +116,12 @@ public final class Games {
 	/** Same players, once more. */
 	public static void again() {
 		if (mine == null || mine.e == null || mine.e.result == null) return;
+		for (int i = mine.uuids.size() - 1; i >= 0; i--) if (mine.uuids.get(i).startsWith("gone")) { mine.uuids.remove(i); mine.names.remove(i); }
 		mine.uuids.add(mine.uuids.remove(0)); // someone else begins
 		mine.names.add(mine.names.remove(0));
 		mine.on = false;
-		start();
+		mine.e = null;
+		if (canStart()) start(); else { tell(); views(); } // someone left: wait for another player
 	}
 
 	public static void invite(String uuid) {
@@ -262,7 +264,7 @@ public final class Games {
 		tables.values().removeIf(t -> now - t.seen > 16_000);
 		Chess.spectatorTick(now);
 		if (mine == null) return;
-		if (now - mine.told > 5000) tell();
+		if (now - mine.told > 5000) { tell(); emptySeats(now); if (mine == null) return; }
 		if (mine.e == null || mine.e.result != null) return;
 		if (mine.e.tick(now)) { views(); if (mine.e.result != null) { over(); return; } }
 		// computer players think for a moment, so it feels like a person
@@ -330,15 +332,7 @@ public final class Games {
 						views();
 					}
 					case "watch" -> { mine.watchers.add(from); views(); }
-					case "leave" -> {
-						mine.watchers.remove(from);
-						int s = mine.uuids.indexOf(from);
-						if (s < 0) return;
-						if (mine.on) { if (mine.e.result == null) { mine.e.left(s); if (mine.e.result != null) over(); } mine.names.set(s, mine.names.get(s) + " (left)"); mine.uuids.set(s, "gone" + s); }
-						else { mine.uuids.remove(s); mine.names.remove(s); }
-						tell();
-						views();
-					}
+					case "leave" -> leave(from);
 					default -> { if (m.has("a") && m.get("a").isJsonObject()) did(from, m.getAsJsonObject("a")); }
 				}
 			}
@@ -346,11 +340,33 @@ public final class Games {
 		}
 	}
 
-	/** A teammate's connection dropped for good: their seat is empty. */
-	public static void offline(String uuid) {
-		if (mine == null) return;
-		JsonObject m = msg("leave", mine.id);
-		m.addProperty("from", uuid);
-		mine.watchers.remove(uuid);
+	private static final Map<String, Long> away = new java.util.HashMap<>();
+
+	/** Someone who has been offline for half a minute gives up their seat, so the others can finish. */
+	private static void emptySeats(long now) {
+		List<String> all = new ArrayList<>(mine.uuids);
+		all.addAll(mine.watchers);
+		for (String u : all) {
+			if (u.startsWith("bot") || u.startsWith("gone") || u.equals(me())) continue;
+			var m = TeamStore.get().members.get(u);
+			if (m != null && m.online) { away.remove(u); continue; }
+			if (now - away.computeIfAbsent(u, k -> now) < 30_000) continue;
+			away.remove(u);
+			leave(u);
+			if (mine == null) return;
+		}
+	}
+
+	private static void leave(String from) {
+		mine.watchers.remove(from);
+		int s = mine.uuids.indexOf(from);
+		if (s < 0) return;
+		if (mine.on) {
+			if (mine.e.result == null) { mine.e.left(s); if (mine.e.result != null) over(); }
+			mine.names.set(s, mine.names.get(s) + " (left)");
+			mine.uuids.set(s, "gone" + s);
+		} else { mine.uuids.remove(s); mine.names.remove(s); }
+		tell();
+		views();
 	}
 }

@@ -128,7 +128,7 @@ public final class Projects {
 				else if ("k".equals(num.group(2))) n *= 1000;
 				p = (p.substring(0, num.start()) + p.substring(num.end())).trim();
 			}
-			Item it = find(p.replaceFirst("^x\\s+", ""));
+			Item it = find(p.replaceFirst("^(x|of)\\s+", ""));
 			if (it != null) out.add(new Goal(it, Math.max(1, Math.min(1_000_000, n))));
 		}
 		return out;

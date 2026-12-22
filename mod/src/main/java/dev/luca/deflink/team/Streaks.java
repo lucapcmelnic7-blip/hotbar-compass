@@ -91,7 +91,7 @@ public final class Streaks {
 	private static net.minecraft.util.math.Vec3d lastPos;
 
 	public static void tick(MinecraftClient mc) {
-		if (mc.player == null) { lastPlayer = null; return; }
+		if (mc.player == null) { lastPlayer = null; lastWorld = null; return; }
 		// a death ends the streak however the server shows it: death screen, a new player after respawning,
 		// instant respawn, or a "death" that only resets your health (practice servers)
 		boolean dead = mc.player.isDead() || mc.player.getHealth() <= 0 || mc.currentScreen instanceof net.minecraft.client.gui.screen.DeathScreen;
@@ -103,7 +103,8 @@ public final class Streaks {
 		lastHp = hp;
 		lastPos = pos;
 		if ((dead && !wasDead) || respawned) died();
-		if (lastWorld != mc.world) { streak = 0; multi = 0; } // new server or world: start over quietly
+		// a new server or world starts over quietly; walking through a portal keeps the streak
+		if (lastWorld != mc.world && !(lastWorld instanceof net.minecraft.world.World o && o.getRegistryKey() != mc.world.getRegistryKey())) { streak = 0; multi = 0; }
 		wasDead = dead;
 		lastPlayer = mc.player;
 		lastWorld = mc.world;

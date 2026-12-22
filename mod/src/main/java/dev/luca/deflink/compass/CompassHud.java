@@ -224,7 +224,7 @@ public class CompassHud {
 	private void headMarker(DrawContext ctx, int cx, int cy, float bearing, dev.luca.deflink.team.MateState ms, net.minecraft.util.math.Vec3d me) {
 		double a = Math.toRadians(bearing), dist = ms.pos.distanceTo(me);
 		float size = dist < 50 ? 8 : dist < 250 ? 7 : 6, r = R + 4;
-		float x = (float) (cx + Math.sin(a) * r), y = (float) (cy - Math.cos(a) * r);
+		float x = (float) (cx + Math.sin(a) * r), y = Math.min(GROUP_H - size / 2 - 1, (float) (cy - Math.cos(a) * r)); // never past the screen edge
 		Matrix3x2fStack m = ctx.getMatrices();
 		m.pushMatrix();
 		m.translate(x - size / 2, y - size / 2);
@@ -240,7 +240,7 @@ public class CompassHud {
 		// a little diamond that glides along the rim
 		Matrix3x2fStack m = ctx.getMatrices();
 		m.pushMatrix();
-		m.translate((float) (cx + Math.sin(a) * (R + 3)), (float) (cy - Math.cos(a) * (R + 3)));
+		m.translate((float) (cx + Math.sin(a) * (R + 3)), Math.min(GROUP_H - 4, (float) (cy - Math.cos(a) * (R + 3))));
 		m.rotate((float) Math.PI / 4);
 		ctx.fill(-3, -3, 3, 3, a(0x101014));
 		ctx.fill(-2, -2, 2, 2, (color & 0xFFFFFF) | ((int) (255 * alpha) << 24));
@@ -324,13 +324,6 @@ public class CompassHud {
 	}
 
 	/** Filled circle centred on the pixel corner (cx, cy). */
-	public static void disc(DrawContext ctx, int cx, int cy, int r, int argb) {
-		for (int y = -r; y < r; y++) {
-			double dy = y + 0.5;
-			int half = (int) Math.round(Math.sqrt(r * r - dy * dy));
-			if (half > 0) ctx.fill(cx - half, cy + y, cx + half, cy + y + 1, argb);
-		}
-	}
 
 	private static String axisHint(float heading) {
 		double rad = Math.toRadians(heading);

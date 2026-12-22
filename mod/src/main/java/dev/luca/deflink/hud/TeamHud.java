@@ -249,7 +249,7 @@ public final class TeamHud {
 
 	/** The project you pinned, and an event that's about to start. */
 	private static void pinned(DrawContext ctx, TextRenderer tr, int w, int h, Config cfg) {
-		int y = h / 2 - 60;
+		int y = Math.max(h / 2 - 60, cfg.toastPos.ax > 0.5f && cfg.toastPos.ay < 0.5f ? toastBottom : 0); // below the popups
 		long now = System.currentTimeMillis();
 		dev.luca.deflink.team.Docs.Doc ev = null;
 		for (var d : dev.luca.deflink.team.Docs.of("poll")) {
@@ -291,21 +291,7 @@ public final class TeamHud {
 		}
 	}
 
-	private static void outline(DrawContext ctx, int x1, int y1, int x2, int y2, int c) {
-		ctx.fill(x1, y1, x2, y1 + 1, c);
-		ctx.fill(x1, y2 - 1, x2, y2, c);
-		ctx.fill(x1, y1 + 1, x1 + 1, y2 - 1, c);
-		ctx.fill(x2 - 1, y1 + 1, x2, y2 - 1, c);
-	}
 
-	/** A small pixel diamond, like a map marker. */
-	private static void diamond(DrawContext ctx, int x, int y, int r, int c) {
-		for (int i = -r; i <= r; i++) {
-			int half = r - Math.abs(i);
-			ctx.fill(x - half, y + i, x + half + 1, y + i + 1, c);
-		}
-		ctx.fill(x - 1, y - 1, x + 2, y + 2, 0xFFFFFFFF & ((c >>> 24) << 24 | 0xFFFFFF));
-	}
 
 	/** A pixel arrow head pointing along the angle. */
 	private static void arrowHead(DrawContext ctx, int x, int y, double ang, int c) {
@@ -390,11 +376,6 @@ public final class TeamHud {
 		return sp == null ? null : sp.add(0, 2.55, 0);
 	}
 
-	private static void label(DrawContext ctx, TextRenderer tr, int x, int y, String text, int color) {
-		int tw = tr.getWidth(text);
-		ctx.fill(x - tw / 2 - 3, y - 2, x + tw / 2 + 3, y + 9, 0x70000000);
-		ctx.drawText(tr, text, x - tw / 2, y, color, false);
-	}
 
 	// ------------------------------------------------------------------ cards
 
@@ -926,17 +907,13 @@ public final class TeamHud {
 		m.popMatrix();
 	}
 
-	static String arrow(MinecraftClient mc, Vec3d target) {
-		float b = Project.bearing(mc.player.getEntityPos(), target);
-		float yaw = (mc.player.getYaw() + 180f) % 360f;
-		float rel = ((b - yaw) % 360 + 360) % 360;
-		String[] arr = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
-		return arr[Math.round(rel / 45f) & 7];
-	}
 
 	// ------------------------------------------------------------------ toasts
 
+	private static int toastBottom;
+
 	private static void toasts(DrawContext ctx, TextRenderer tr, int w, int h, Config cfg, TeamStore ts) {
+		toastBottom = 0;
 		if (ts.toasts.isEmpty()) return;
 		Config.HudPos pos = cfg.toastPos;
 		int tw = 184;
@@ -972,6 +949,7 @@ public final class TeamHud {
 			ctx.drawText(tr, tr.trimToWidth(t.text, bx + tw - tx - 5), tx, y + (t.sub == null ? 6 : 5), a << 24 | 0xFFFFFF, true);
 			if (t.sub != null) ctx.drawText(tr, tr.trimToWidth(t.sub, bx + tw - tx - 5), tx, y + 16, a << 24 | 0xA8AAB3, false);
 			y += Math.round((th + 3) * (Theme.moves() ? Math.min(1, out * 1.5f) : 1));
+			toastBottom = y + 3;
 		}
 	}
 }

@@ -71,15 +71,16 @@ public final class CapeTextures {
 	/** Someone's cape picture we don't have: look on disk, else ask the brokers. */
 	static void need(String hash, int frames) {
 		if (capes.containsKey(hash)) return;
+		Long t = asked.get(hash);
+		if (t != null && System.currentTimeMillis() - t < 60_000) return;
 		Path f = dir().resolve(hash + ".png");
 		if (Files.exists(f)) {
 			try {
 				received(hash, Files.readAllBytes(f));
-				return;
+				if (capes.containsKey(hash)) return;
+				Files.delete(f); // damaged: get it again
 			} catch (Exception ignored) {}
 		}
-		Long t = asked.get(hash);
-		if (t != null && System.currentTimeMillis() - t < 60_000) return;
 		asked.put(hash, System.currentTimeMillis());
 		CosmeticNet.wantImage(hash);
 	}
@@ -89,6 +90,7 @@ public final class CapeTextures {
 		try {
 			// must really be the picture with this hash
 			if (!hash(png).equals(hash)) return;
+			if (tooBig(png)) return;
 			BufferedImage img = javax.imageio.ImageIO.read(new ByteArrayInputStream(png));
 			if (img == null || img.getWidth() < 10 || img.getWidth() > 160) return;
 			int fh = img.getWidth() * 16 / 10;
@@ -101,6 +103,14 @@ public final class CapeTextures {
 		} catch (Exception e) {
 			DeflinkClient.LOGGER.debug("Bad cape picture", e);
 		}
+	}
+
+	/** A tiny file can unpack into a gigantic picture: look at the size in the PNG header first. */
+	private static boolean tooBig(byte[] png) {
+		if (png.length < 24 || (png[0] & 0xFF) != 0x89 || png[1] != 'P') return true;
+		var b = java.nio.ByteBuffer.wrap(png);
+		int w = b.getInt(16), h = b.getInt(20);
+		return w < 10 || w > 160 || h < 16 || h > 160 * 2 * 40;
 	}
 
 	static String hash(byte[] data) throws Exception {

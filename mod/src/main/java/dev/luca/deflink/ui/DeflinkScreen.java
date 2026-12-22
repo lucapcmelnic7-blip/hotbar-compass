@@ -899,6 +899,26 @@ public class DeflinkScreen extends Screen {
 				ly += 10;
 			}
 		}
+		// their week so far
+		int wy = sy + 78 + (ms.hidden.isEmpty() ? 4 : 16), ww = px + pw - 8 - dx;
+		if (py + ph - wy > 60 && ww > 200) {
+			ctx.drawText(textRenderer, mem.name + "'s week", dx, wy, ACC, false);
+			wy += 12;
+			var who = dev.luca.deflink.team.Docs.week().get("who");
+			JsonObject nums = who != null && who.isJsonObject() && who.getAsJsonObject().get(selectedMate) instanceof JsonObject o ? o : new JsonObject();
+			int cols = ww >= 420 ? 4 : 3, cw = (ww - (cols - 1) * 4) / cols, k = 0;
+			for (String[] r : dev.luca.deflink.team.Awards.RACES) {
+				int bx = dx + k % cols * (cw + 4), by2 = wy + k / cols * 24;
+				if (by2 + 21 > py + ph - 4) break;
+				Theme.card(ctx, bx, by2, bx + cw, by2 + 21, 0);
+				View.item(ctx, View.item(r[3]), bx + 4, by2 + 4, 13);
+				String num = AwardsView.num(dev.luca.deflink.net.Wire.lng(nums, r[1], 0));
+				ctx.drawText(textRenderer, num, bx + 21, by2 + 7, TXT, true);
+				int nx = bx + 25 + textRenderer.getWidth(num);
+				ctx.drawText(textRenderer, textRenderer.trimToWidth(r[2], bx + cw - 4 - nx), nx, by2 + 7, DIM, false);
+				k++;
+			}
+		}
 		if (!ms.hidden.isEmpty()) ctx.drawText(textRenderer, "Hides: " + String.join(", ", ms.hidden), dx, sy + 78, 0xFFFFAA00, false);
 	}
 
@@ -1630,6 +1650,7 @@ public class DeflinkScreen extends Screen {
 			ctx.drawText(textRenderer, textRenderer.trimToWidth("Stand-in order: if the host is away, the highest one online keeps the team going", pw - 90), x + 60, hostMembersTop - 11, DIM, false);
 			for (TeamStore.Member m : ts.byRank()) {
 				if (my > py + ph - 24) break;
+				Theme.card(ctx, x - 3, my - 1, px + pw - 8, my + 18, 0);
 				String rk = m.rank == 0 ? "★" : m.rank >= 99 ? "" : "#" + m.rank;
 				ctx.drawText(textRenderer, rk, x, my + 4, m.rank == 0 ? ACC : MUT, false);
 				TeamHud.head(ctx, m.uuid, x + 18, my + 2, 12);
@@ -2283,7 +2304,8 @@ public class DeflinkScreen extends Screen {
 		ctx.fill(b[0] + 1, b[1] + 1, b[2] - 1, b[3] - 1, 0xFF15161A);
 		ctx.fill(b[0] + 1, b[3] - 30, b[2] - 1, b[3] - 1, 0xFF1E2A1A);
 		if (client.player == null) {
-			ctx.drawCenteredTextWithShadow(textRenderer, "Join a world to see yourself", (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, MUT);
+			ctx.drawCenteredTextWithShadow(textRenderer, "Join a world", (b[0] + b[2]) / 2, (b[1] + b[3]) / 2 - 6, MUT);
+			ctx.drawCenteredTextWithShadow(textRenderer, "to see yourself", (b[0] + b[2]) / 2, (b[1] + b[3]) / 2 + 5, MUT);
 			return;
 		}
 		if (!dragging && System.currentTimeMillis() - lastDrag > 2500) spin += 0.4f;
@@ -3068,8 +3090,7 @@ public class DeflinkScreen extends Screen {
 			Theme.well(ctx, x, y, x + w, y + h);
 			int k = x + 2 + (int) ((w - 8) * value);
 			ctx.fillGradient(x + 1, y + 1, k + 2, y + h - 1, Theme.acc(0x58), Theme.acc(0x30));
-			ctx.fill(k, y + 1, k + 4, y + h - 1, Theme.mix(Theme.ACC, 0xFFFFFFFF, 0.15f + hover * 0.35f));
-			ctx.fill(k, y + h - 2, k + 4, y + h - 1, 0x40000000);
+			ctx.fill(k + 1, y + 1, k + 3, y + h - 1, Theme.mix(Theme.ACC, 0xFFFFFFFF, 0.15f + hover * 0.35f));
 			var tr = net.minecraft.client.MinecraftClient.getInstance().textRenderer;
 			String s = getMessage().getString();
 			if (tr.getWidth(s) > w - 8) s = tr.trimToWidth(s, w - 12) + "…";

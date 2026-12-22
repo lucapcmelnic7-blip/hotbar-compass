@@ -21,7 +21,7 @@ public class WizardScreen extends PanelScreen {
 	private String preset = "";
 
 	public WizardScreen(Screen parent) {
-		super("Setup", parent, 340, 210);
+		super("Setup", parent, 350, 220);
 	}
 
 	private void go(Page p) {
@@ -149,18 +149,20 @@ public class WizardScreen extends PanelScreen {
 				if (!preset.isEmpty()) ctx.drawCenteredTextWithShadow(textRenderer, preset + " set ✔", px + pw / 2, py + 124, GOOD);
 			}
 			case KEYS -> {
-				ctx.drawText(textRenderer, "Just 3 keys", x, y, TXT, true);
+				ctx.drawText(textRenderer, "The keys", x, y, TXT, true);
 				String[][] keys = {
 						{"J", "open Deflink"},
 						{"G", "ping where you look  ·  hold for the ping wheel"},
-						{"B", "hold to talk to your team"}};
-				int ky = y + 18;
+						{"B", "hold to talk to your team"},
+						{"N", "hold: leave a voice note here  ·  tap: listen to one"},
+						{"K", "photo for the team album"}};
+				int ky = y + 14;
 				for (String[] k : keys) {
 					ctx.fill(x, ky - 2, x + 16, ky + 10, 0xFF0E0E10);
 					ctx.fill(x, ky - 2, x + 16, ky - 1, 0xFF3A3A40);
 					ctx.drawCenteredTextWithShadow(textRenderer, k[0], x + 8, ky, ACC);
 					ctx.drawText(textRenderer, k[1], x + 24, ky, TXT, false);
-					ky += 18;
+					ky += 15;
 				}
 				para(ctx, "Double-tap G = danger, sneak + G = loot. Change keys in Options > Controls.", x, ky + 4, w, MUT);
 				String st = TeamStore.get().teamName;

@@ -286,6 +286,7 @@ public final class Cosmetics {
 
 	/** Called when leaving a world: forget the players we were seeing. */
 	public static void clearOthers() {
+		CosmeticNet.watch(Set.of()); // else the brokers would not send their looks again in the next world
 		remote.clear();
 		emoteId.clear();
 		emoteStart.clear();

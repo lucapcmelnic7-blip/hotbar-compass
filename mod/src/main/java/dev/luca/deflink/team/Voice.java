@@ -169,27 +169,37 @@ public final class Voice {
 		});
 	}
 
+	private static long micRetry;
+
 	private static synchronized void startTalking() {
 		// still finishing the last push-to-talk: let it end first
-		if (micThread != null && micThread.isAlive()) return;
+		if (micThread != null && micThread.isAlive() || System.currentTimeMillis() < micRetry) return;
+		talking = true;
+		// opening a microphone can take a moment: never on the game's own thread
+		micThread = new Thread(Voice::openMic, "Deflink mic");
+		micThread.setDaemon(true);
+		micThread.start();
+	}
+
+	private static void openMic() {
 		// the microphone is opened only while you hold the key, so the system mic light is off otherwise
 		for (int rate : new int[]{RATE, 16_000}) {
 			try {
 				AudioFormat f = new AudioFormat(rate, 16, 1, true, false);
-				mic = AudioSystem.getTargetDataLine(f);
-				mic.open(f, rate / 50 * 2 * 8);
-				mic.start();
-				talking = true;
+				TargetDataLine line = AudioSystem.getTargetDataLine(f);
+				mic = line;
+				line.open(f, rate / 50 * 2 * 8);
+				line.start();
 				error = "";
-				TargetDataLine line = mic;
-				micThread = new Thread(() -> capture(line, rate), "Deflink mic");
-				micThread.setDaemon(true);
-				micThread.start();
+				capture(line, rate);
 				return;
 			} catch (Exception e) {
-				if (mic != null) try { mic.close(); } catch (Exception ignored) {}
+				TargetDataLine bad = mic;
+				if (bad != null) try { bad.close(); } catch (Exception ignored) {}
 				mic = null;
 				if (rate == 16_000) {
+					micRetry = System.currentTimeMillis() + 5000;
+					talking = false;
 					error = "No microphone found";
 					DeflinkClient.LOGGER.warn("Microphone unavailable", e);
 				}
@@ -308,7 +318,19 @@ public final class Voice {
 		TeamClient.get().send(m);
 	}
 
+	/** Decoding and the sound card have their own thread, so a slow device can't make the game stutter. */
+	private static final java.util.concurrent.ExecutorService EARS = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "Deflink voice in");
+		t.setDaemon(true);
+		return t;
+	});
+	private static volatile long speakerRetry;
+
 	static void receive(JsonObject m) {
+		if (inCall && !deafened) EARS.execute(() -> hear(m));
+	}
+
+	private static void hear(JsonObject m) {
 		String from = Wire.str(m, "from", "");
 		if (from.isEmpty() || !m.has("o") || !m.get("o").isJsonArray()) return;
 		if (!inCall || deafened) return; // only the call is heard
@@ -320,11 +342,12 @@ public final class Voice {
 		if (board) from += "#";
 		lastHeard.put(from, now);
 		float gain = Config.get().voiceVolume;
-		if (gain <= 0f) return;
+		if (gain <= 0f || now < speakerRetry && !speakers.containsKey(from)) return;
 		Speaker sp = speakers.computeIfAbsent(from, k -> {
 			try {
 				return new Speaker(board);
 			} catch (Exception e) {
+				speakerRetry = System.currentTimeMillis() + 5000;
 				DeflinkClient.LOGGER.warn("Speaker unavailable", e);
 				return null;
 			}
@@ -338,7 +361,7 @@ public final class Voice {
 				sp.clip = Wire.lng(m, "bd", 0);
 				sp.lastSeq = -1;
 			}
-			if (seq == 0 && sp.lastSeq > 50) sp.lastSeq = -1; // they pressed talk again: counting starts over
+			if (seq == 0 && !board) sp.lastSeq = -1; // they pressed talk again: counting starts over
 			if (seq >= 0 && seq <= sp.lastSeq) return; // old or duplicate
 			int samples = 0;
 			// a few packets went missing: let Opus fill the gap smoothly instead of a click
@@ -367,6 +390,8 @@ public final class Voice {
 				for (int i = 0; i < samples; i++) sum += (long) sp.pcm[i] * sp.pcm[i];
 				if (Math.sqrt(sum / (double) Math.max(1, samples)) < 500) return;
 			}
+			// they were quiet and start again: a short head start, so an uneven connection doesn't crackle
+			if (!board && waiting <= 0) sp.line.write(new byte[FRAME * 2 * 3], 0, FRAME * 2 * 3);
 			n = Math.min(n, sp.line.available() & ~1);
 			if (n > 0) sp.line.write(sp.bytes, 0, n); // never block the game thread
 		} catch (Exception e) {
