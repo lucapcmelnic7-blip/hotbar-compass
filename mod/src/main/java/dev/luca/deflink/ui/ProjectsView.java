@@ -89,7 +89,7 @@ final class ProjectsView extends View {
 		if (done && Theme.fancy()) ctx.fill(cx + 1, cy + 1, cx + cw - 1, cy + 3, 0x807CE07C);
 		text(ctx, Wire.str(o, "title", ""), cx + 8, cy + 7, cw - 60, done ? Theme.GOOD : TXT);
 		right(ctx, done ? "Done ✔" : (int) (p * 100) + "%", cx + cw - 8, cy + 7, p >= 1 ? Theme.GOOD : Theme.ACC);
-		text(ctx, "by " + d.name() + "  ·  " + Wire.str(o, "srv", ""), cx + 8, cy + 18, cw - 16, DIM);
+		text(ctx, "by " + d.name() + (Wire.str(o, "srv", "").isEmpty() ? "" : "  ·  " + Wire.str(o, "srv", "")), cx + 8, cy + 18, cw - 16, DIM);
 		Theme.bar(ctx, cx + 8, cy + 29, cw - 16, 7, p, p >= 1 ? Theme.GOOD : Theme.ACC);
 		int gy = cy + 41;
 		if (!done) for (Projects.Goal g : goals) {

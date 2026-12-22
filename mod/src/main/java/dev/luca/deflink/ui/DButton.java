@@ -112,7 +112,9 @@ public class DButton extends ButtonWidget {
 			boolean on = s.endsWith(": ON");
 			String label = s.substring(0, s.lastIndexOf(':') + 1) + " ";
 			String state = on ? "ON" : "OFF";
-			int lw = tr.getWidth(label), sw = tr.getWidth(state);
+			int sw = tr.getWidth(state);
+			if (tr.getWidth(label) + sw > w - 6 - iconW) label = tr.trimToWidth(label.substring(0, label.length() - 2), w - 14 - iconW - sw) + "… ";
+			int lw = tr.getWidth(label);
 			int sx = tx - (lw + sw) / 2;
 			ctx.drawText(tr, label, sx, ty, col, false);
 			// a little pill behind the state
