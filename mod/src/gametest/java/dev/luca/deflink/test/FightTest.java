@@ -122,6 +122,11 @@ public class FightTest implements FabricClientGameTest {
 				c.waitTicks(3);
 			}
 			c.runOnClient(mc -> say("it's being recorded", Fights.recording()));
+			sp.getServer().runCommand("setblock 1 201 3 obsidian");
+			sp.getServer().runCommand("summon end_crystal 1.5 202 3.5 {ShowBottom:0b}");
+			c.waitTicks(20);
+			sp.getServer().runCommand("setblock 2 201 3 obsidian");
+			c.waitTicks(4);
 			// a crystal ends it
 			hurt(me, RIVAL, DamageTypes.PLAYER_EXPLOSION);
 			c.waitTicks(1);
@@ -171,7 +176,24 @@ public class FightTest implements FabricClientGameTest {
 			c.runOnClient(mc -> FightsView.test(0, Fights.lastId, "", 0.35f, 900));
 			c.waitTicks(20);
 			c.takeScreenshot("fight_big_down");
+			c.runOnClient(mc -> { // older fights, so the progress page has something to show
+				var base = Fights.LIST.get(0);
+				for (int i = 1; i < 26; i++) {
+					var o = base.deepCopy();
+					o.addProperty("id", String.format("%016x", i)); o.addProperty("start", System.currentTimeMillis() - i * 2L * 86_400_000); o.remove("hl");
+					o.addProperty("res", i % 3 == 0 ? 2 : i % 7 == 0 ? 0 : 1); o.addProperty("melee", 20 + i % 5); o.addProperty("miss", 10 + i); o.addProperty("crits", Math.max(2, 12 - i / 2)); o.addProperty("charge", 95 - i); o.addProperty("combo", 7 - i / 6); o.addProperty("taken", 20 + i * 2);
+					Fights.LIST.add(o);
+				}
+			});
+			for (int pg : new int[]{3, 5, 4, 6}) { c.runOnClient(mc -> FightsView.test(pg, "", "", 0, 0)); c.waitTicks(10); c.takeScreenshot("pvp_page" + pg); }
+			for (Object[] v : new Object[][]{{"AROUND", -1, 0.3f}, {"ABOVE", -1, 0.6f}, {"EYES", 0, 0.45f}, {"EYES", 1, 0.62f}, {"AROUND", 1, 0.97f}}) {
+				c.runOnClient(mc -> { Fight f = Fights.get(Fights.lastId); var r = new dev.luca.deflink.ui.ReplayScreen(null, f, 0); r.test((String) v[0], (Integer) v[1], (Float) v[2] * f.len); mc.setScreen(r); });
+				c.waitTicks(25);
+				c.takeScreenshot("replay3d_" + v[0] + v[1]);
+			}
+			c.runOnClient(mc -> { mc.setScreen(null); say("3D scene kept", Fights.get(Fights.lastId).scene != null && Fights.get(Fights.lastId).scene.palette.size() > 5 && !Fights.get(Fights.lastId).scene.changes.isEmpty()); });
 			c.getInput().resizeWindow(854, 480);
+			for (int pg : new int[]{3, 5, 4, 6}) { c.runOnClient(mc -> FightsView.test(pg, "", "", 0, 0)); c.waitTicks(10); c.takeScreenshot("pvp_small" + pg); }
 			c.runOnClient(mc -> { mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); mc.setScreen(null); });
 			// chests: open two real ones, search, light up
 			for (String q : new String[]{"tp @p 0.5 201 0.5 0 40", "setblock 0 201 2 chest", "setblock 4 201 6 barrel", "item replace block 0 201 2 container.3 with minecraft:diamond 40", "item replace block 0 201 2 container.5 with minecraft:oak_log 64", "item replace block 4 201 6 container.0 with minecraft:diamond 12"}) sp.getServer().runCommand(q);

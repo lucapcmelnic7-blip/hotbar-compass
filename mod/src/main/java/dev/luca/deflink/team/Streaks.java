@@ -54,7 +54,8 @@ public final class Streaks {
 
 	/** I killed a player (the kill effect code calls this). */
 	public static void onKill(Vec3d at) {
-		if (!Config.get().killStreaks) return;
+		dev.luca.deflink.pvp.PvpFx.kill();
+		if (!Config.get().killStreaks || dev.luca.deflink.pvp.train.Training.inside()) return;
 		long now = System.currentTimeMillis();
 		multi = now - lastKill <= MULTI_WINDOW ? multi + 1 : 1;
 		lastKill = now;

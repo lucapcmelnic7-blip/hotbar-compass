@@ -10,8 +10,48 @@ public class FightCheck {
 	static Fight.Ev e(Fight f, int t, char k, int a, int b, float v, String s, int fl) { Fight.Ev x = new Fight.Ev(); x.t = t; x.k = k; x.a = a; x.b = b; x.v = v; x.s = s; x.flags = fl; x.reach = 250; f.ev.add(x); return x; }
 	static void who(Fight f, String n, int side, boolean hp) { Fight.Fighter w = new Fight.Fighter(); w.name = n; w.uuid = n; w.side = side; w.hp = hp; f.who.add(w); }
 
-	public static void main(String[] args) throws Exception {
+	static boolean has(Fight f, String id) { return Highlights.find(f).stream().anyMatch(h -> h.id().equals(id)); }
+
+	static void highlights() {
 		Fight f = new Fight();
+		f.len = 40000; f.result = Fight.WON;
+		who(f, "Me", 0, true); who(f, "A", 2, true); who(f, "B", 2, true); who(f, "C", 2, true);
+		f.who.get(0).end = 12;
+		String sw = "minecraft:iron_sword";
+		for (int i = 0; i < 9; i++) e(f, 1000 + i * 600, 'h', 0, 1, 2, sw, Fight.MELEE);
+		ok(!has(f, "combo10") && !has(f, "lastheart") && !has(f, "onevtwo"), "an ordinary win has no combo highlight");
+		ok(has(f, "flawless"), "never hit: flawless");
+		e(f, 7000, 'h', 0, 1, 2, sw, Fight.MELEE);
+		ok(has(f, "combo10"), "ten in a row");
+		e(f, 7100, 'h', 1, 0, 2, sw, Fight.MELEE);
+		ok(!has(f, "flawless"), "not flawless any more");
+		e(f, 9000, 'h', 0, 1, 9, "minecraft:tnt_minecart", Fight.LETHAL);
+		ok(has(f, "cart") && !has(f, "xbowcart"), "a cart without a crossbow is the smaller one");
+		e(f, 8000, 'a', 0, -1, -1, "minecraft:crossbow", 0);
+		ok(has(f, "xbowcart") && !has(f, "cart"), "crossbow cart");
+		for (int i = 1; i <= 3; i++) { f.who.get(i).died = true; e(f, 20000 + i * 5000, 'd', i, 0, -1, "", 0); }
+		ok(has(f, "onevthree") && !has(f, "double"), "one against three");
+		f.who.get(0).end = 1.5f;
+		ok(has(f, "lastheart"), "won on the last heart");
+		e(f, 26000, 'h', 0, 1, 24, "minecraft:mace", Fight.MELEE);
+		ok(has(f, "mace10") && !has(f, "mace20"), "hammer time");
+		// a scene and things survive saving
+		f.id = "00000000000000ab";
+		Fight.Scene s = new Fight.Scene(); s.w = 4; s.h = 3; s.d = 5; s.x = -7; s.y = 60; s.z = 9; s.palette.add("minecraft:stone"); s.cells = new short[60]; s.cells[7] = 2; s.cells[8] = 1; s.changes.add(new int[]{500, 7, 2, 1});
+		f.scene = s; f.held.add("minecraft:bow*");
+		Fight.Thing t = new Fight.Thing(); t.type = "arrow"; t.end = 900; t.path.add(new int[]{100, 1, 2, 3}); t.path.add(new int[]{200, 4, 5, 6}); f.things.add(t);
+		f.best.addAll(Highlights.find(f));
+		f.frames.add(new int[]{0, 80, 10, 640, -30, 350, 10, 2, 1}); f.frames.add(new int[]{100, 80, 10, 640, -30, 10, 20, 0, 1});
+		Fight g = Fight.load(f.save());
+		ok(g != null && Arrays.equals(g.scene.cells, s.cells) && g.scene.palette.equals(s.palette) && Arrays.equals(g.scene.changes.get(0), s.changes.get(0)) && g.scene.index(-7, 61, 10) == 24, "the 3D scene is read back");
+		ok(g.things.size() == 1 && Arrays.equals(g.things.get(0).path.get(1), t.path.get(1)) && g.held.equals(f.held) && g.best.equals(f.best), "arrows, items and highlights too");
+		ok(Math.abs(((g.poseAt(0, 50)[0] % 360) + 360) % 360 - 0) < 0.01 && g.swingAt(0, 50) > 0, "turning past north takes the short way");
+	}
+
+	public static void main(String[] args) throws Exception {
+		highlights();
+		Fight f = new Fight();
+		f.stride = 4;
 		f.id = "00000000000000aa"; f.len = 30000; f.result = Fight.LOST; f.start = 5;
 		who(f, "Me", 0, true); who(f, "Mira", 1, true); who(f, "Rival", 2, true); who(f, "Ghost", 2, false);
 		String sw = "minecraft:iron_sword";

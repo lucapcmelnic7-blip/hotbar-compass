@@ -44,8 +44,34 @@ public final class FightsView extends View {
 	private static boolean dragging;
 
 	private TextFieldWidget field;
+	/** How many rows the page buttons take. */
+	private static int row = 1;
+	private int top() { return y + 5 + row * 18; }
+	void page(int p) { go(() -> page = p); }
+
+	/** Straight to the 3D replay at a moment (or the recap if that can't be shown). */
+	void watch(String id, int from) {
+		Fight f = Fights.get(id);
+		if (f == null) { ts().notice("Loading the fight, click again"); return; }
+		if (f == Fights.BROKEN) { ts().notice("That fight was deleted"); return; }
+		if (f.scene != null) mc.setScreen(new ReplayScreen(s, f, from));
+		else go(() -> { show(id); page = 3; at = Math.max(0, from); });
+	}
+
+	/** Files dropped on the page: fights, or songs on the effects page. */
+	void dropped(List<java.nio.file.Path> l) {
+		for (java.nio.file.Path p : l) {
+			if (p.getFileName().toString().endsWith(Fights.EXT)) Fights.importFile(p, id -> { if (id != null) go(() -> show(id)); });
+			else if (page == 6) PvpPages.song(p);
+		}
+	}
+
+	private void importFight() { dev.luca.deflink.sound.CustomSounds.choose("Open a Deflink fight", "*" + Fights.EXT, p -> { if (p != null) Fights.importFile(p, id -> { if (id != null) go(() -> show(id)); }); }); }
+
 
 	static void show(String id) { fight = id; page = 0; player = ""; rival = -1; at = 0; playing = false; }
+	/** One of the pages, from the search. */
+	static void open(int p) { page = p; fight = ""; player = ""; }
 	static void showPlayer(String name) { page = 2; player = name; fight = ""; }
 
 	/** The newest fight, from the key or the death screen. */
@@ -75,7 +101,7 @@ public final class FightsView extends View {
 		if (!fight.isEmpty()) return;
 		if (page != 2) return;
 		if (player.isEmpty()) {
-			field = s.field(x, y + 23, w - 74, "", "Add a player by name");
+			field = s.field(x, top() + 1, w - 74, "", "Add a player by name");
 			field.setMaxLength(32);
 		} else {
 			field = s.field(x, y + h - 18, w - 160, "", w > 420 ? "Write a note, e.g.  always runs to the nether roof" : "Write a note");
@@ -124,11 +150,17 @@ public final class FightsView extends View {
 		if (!fight.isEmpty()) { detail(ctx); return; }
 		if (page == 2 && !player.isEmpty()) { sheet(ctx); return; }
 		boolean team = TeamActions.inTeam() || DeflinkScreen.previewTeam;
-		String[] n = team ? new String[]{"My fights", "Player notes", "Team fights"} : new String[]{"My fights", "Player notes"};
-		int[] p = {0, 2, 1};
-		int bw = Math.min(110, (w - 6) / n.length);
-		for (int i = 0; i < n.length; i++) { int q = p[i]; btn(ctx, x + i * (bw + 3), y, bw, 18, n[i], null, page == q ? Theme.ACC : 0, () -> go(() -> page = q)); }
-		if (page == 2) notes(ctx); else list(ctx, page == 1);
+		Object[][] t = {{"Fights", 0}, {"Highlights", 3}, {"Progress", 5}, {"Training", 4}, {"Players", 2}, {"Effects", 6}, {"Team", 1}};
+		int n = team ? 7 : 6;
+		row = w / n < 52 ? 2 : 1;
+		int per = row == 2 ? (n + 1) / 2 : n, bw = (w - 3 * (per - 1)) / per;
+		for (int i = 0; i < n; i++) { int q = (Integer) t[i][1]; btn(ctx, x + i % per * (bw + 3), y + i / per * 18, bw, 17, (String) t[i][0], null, page == q ? Theme.ACC : 0, () -> go(() -> page = q)); }
+		if (page <= 2) { if (page == 2) notes(ctx); else list(ctx, page == 1); return; }
+		int top = top(), view = y + h - top, py = top - Math.round(scroll);
+		ctx.enableScissor(x - 2, top, x + w + 2, y + h);
+		int used = switch (page) { case 3 -> PvpPages.highlights(this, ctx, x, py, w, top); case 4 -> PvpPages.training(this, ctx, x, py, w, top); case 5 -> PvpPages.progress(this, ctx, x, py, w, top); default -> PvpPages.effects(this, ctx, x, py, w, top); };
+		ctx.disableScissor();
+		content = used + (h - view) + 4;
 	}
 
 	// ------------------------------------------------------------------ the list of fights
@@ -140,16 +172,18 @@ public final class FightsView extends View {
 		List<JsonObject> l;
 		if (team) { l = new ArrayList<>(); for (Docs.Doc d : Docs.of("fight")) { JsonObject o = d.d().deepCopy(); o.addProperty("id", d.id()); o.addProperty("from", d.name()); l.add(o); } }
 		else l = Fights.LIST;
-		int top = y + 23;
+		int top = top();
 		if (l.isEmpty()) {
+			if (!team) btn(ctx, x + w / 2 - 50, y + h - 24, 100, 18, "Import a fight", null, 0, this::importFight);
 			if (team) empty(ctx, "minecraft:iron_sword", "No shared fights", "Open one of your fights and press Share. Everyone in the team can then watch the replay.");
 			else empty(ctx, "minecraft:iron_sword", "No fights yet", Config.get().fightRecaps ? "Fight another player and the recap appears here: every hit, totem and pearl, with a replay from above." : "Recording fights is turned off in Settings › HUD layout.");
 			return;
 		}
 		if (!team) {
 			int won = 0, lost = 0; double dealt = 0, taken = 0;
-			for (JsonObject o : l) { int r = Wire.num(o, "res", 0); if (r == Fight.WON) won++; if (r == Fight.LOST) lost++; dealt += Wire.dbl(o, "dealt", 0); taken += Wire.dbl(o, "taken", 0); }
-			String[][] c = {{String.valueOf(l.size()), "fights"}, {won + " / " + lost, "won / lost"}, {won + lost == 0 ? "-" : Math.round(100f * won / (won + lost)) + "%", "win rate"}, {String.valueOf(Math.round(dealt / 2)), "♥ dealt"}, {String.valueOf(Math.round(taken / 2)), "♥ lost"}};
+			int real = 0;
+			for (JsonObject o : l) { if (!Fights.counts(o)) continue; real++; int r = Wire.num(o, "res", 0); if (r == Fight.WON) won++; if (r == Fight.LOST) lost++; dealt += Wire.dbl(o, "dealt", 0); taken += Wire.dbl(o, "taken", 0); }
+			String[][] c = {{String.valueOf(real), "fights"}, {won + " / " + lost, "won / lost"}, {won + lost == 0 ? "-" : Math.round(100f * won / (won + lost)) + "%", "win rate"}, {String.valueOf(Math.round(dealt / 2)), "♥ dealt"}, {String.valueOf(Math.round(taken / 2)), "♥ lost"}};
 			int cw = (w - 4 * 4) / 5;
 			for (int i = 0; i < 5; i++) {
 				int cx = x + i * (cw + 4);
@@ -158,6 +192,11 @@ public final class FightsView extends View {
 				center(ctx, tr.trimToWidth(c[i][1], cw - 4), cx + cw / 2, top + 17, DIM);
 			}
 			top += 33;
+			btn(ctx, x, top, 84, 16, "Import a fight", null, 0, this::importFight);
+			boolean bots = Config.get().showBotFights;
+			btn(ctx, x + w - 110, top, 110, 16, bots ? "With training" : "Without training", null, bots ? Theme.ACC : 0, () -> { Config.get().showBotFights = !bots; Config.save(); });
+			if (!bots) l = l.stream().filter(o -> !Wire.bool(o, "bot")).toList();
+			top += 20;
 		}
 		int view = y + h - top, ry = top - Math.round(scroll);
 		ctx.enableScissor(x - 2, top, x + w + 2, y + h);
@@ -185,11 +224,15 @@ public final class FightsView extends View {
 		}
 		hx += 4;
 		int bars = Math.min(120, w / 3), bx = x + w - bars - 8;
-		text(ctx, Wire.str(o, "title", ""), hx, ry + 6, bx - hx - 8, TXT);
+		int hls = 0;
+		if (o.has("hl")) for (JsonElement e : o.getAsJsonArray("hl")) { if (hls > 2) break; item(ctx, item(dev.luca.deflink.pvp.Highlights.kind(Wire.str(e.getAsJsonObject(), "id", "")).icon()), bx - 18 - hls * 13, ry + 4, 12); hls++; }
+		text(ctx, Wire.str(o, "title", ""), hx, ry + 6, bx - hx - 8 - hls * 13, TXT);
 		String from = Wire.str(o, "from", "");
+		if (Wire.bool(o, "bot")) from = "training";
 		text(ctx, word(res), hx, ry + 19, 60, col);
 		int wx = hx + tr.getWidth(word(res)) + 6;
-		text(ctx, (from.isEmpty() ? "" : "by " + from + "  ·  ") + Fight.clock(Wire.num(o, "len", 0)) + "  ·  " + ago(Wire.lng(o, "start", 0)) + (Wire.str(o, "srv", "").isEmpty() ? "" : "  ·  " + Wire.str(o, "srv", "")), wx, ry + 19, bx - wx - 8, DIM);
+		if (Wire.bool(o, "imp")) from = "imported";
+		text(ctx, (from.isEmpty() ? "" : (from.equals("imported") || from.equals("training") ? from : "by " + from) + "  ·  ") + Fight.clock(Wire.num(o, "len", 0)) + "  ·  " + ago(Wire.lng(o, "start", 0)) + (Wire.str(o, "srv", "").isEmpty() ? "" : "  ·  " + Wire.str(o, "srv", "")), wx, ry + 19, bx - wx - 8, DIM);
 		float d = (float) Wire.dbl(o, "dealt", 0), t = (float) Wire.dbl(o, "taken", 0);
 		boolean hits = d <= 0 && Wire.num(o, "hits", 0) > 0;
 		if (hits) { d = Wire.num(o, "hits", 0); t = Wire.num(o, "hurt", 0); }
@@ -219,9 +262,11 @@ public final class FightsView extends View {
 		lastFrame = now;
 		int bx = x + w;
 		if (mine) {
-			btn(ctx, bx -= 46, y, 46, 18, "Delete", null, 0, () -> s.confirm("Delete this fight?", f.title(), () -> { Fights.delete(f.id); fight = ""; }));
-			if (TeamActions.inTeam()) btn(ctx, bx -= 47, y, 44, 18, Docs.get("fight", f.id) != null ? "Shared" : "Share", null, 0, Docs.get("fight", f.id) != null ? null : () -> Fights.share(f));
+			btn(ctx, bx -= 44, y, 44, 18, "Delete", null, 0, () -> s.confirm("Delete this fight?", f.title(), () -> { Fights.delete(f.id); fight = ""; }));
+			if (TeamActions.inTeam()) btn(ctx, bx -= 45, y, 42, 18, Docs.get("fight", f.id) != null ? "Shared" : "Share", null, 0, Docs.get("fight", f.id) != null ? null : () -> Fights.share(f));
 		} else if (Docs.get("fight", f.id) != null && Docs.mayRemove("fight", Docs.get("fight", f.id))) btn(ctx, bx -= 54, y, 54, 18, "Unshare", null, 0, () -> { Docs.remove("fight", f.id); go(() -> fight = ""); });
+		btn(ctx, bx -= 45, y, 42, 18, "Export", null, 0, () -> Fights.export(f));
+		if (f.scene != null) btn(ctx, bx -= 65, y, 62, 18, "Watch 3D", null, Theme.ACC, () -> { playing = false; mc.setScreen(new ReplayScreen(s, f, at >= f.len ? 0 : (int) at)); });
 		text(ctx, f.title(), x + 52, y + 1, bx - x - 56, color(f.result));
 		text(ctx, (mine ? "" : "Seen by " + f.who.get(0).name + "  ·  ") + Fight.clock(f.len) + " long  ·  " + ago(f.start) + (f.server.isEmpty() ? "" : "  ·  " + f.server), x + 52, y + 11, bx - x - 56, DIM);
 
@@ -264,7 +309,7 @@ public final class FightsView extends View {
 		lx -= tr.getWidth(f.who.get(0).name) + 10;
 		if (lx > cx + 110) ctx.drawText(tr, f.who.get(0).name, lx, cy + 6, GOOD, false);
 		float max = 20;
-		for (int[] a : f.frames) for (int i : new int[]{0, rival}) if (1 + 4 * i < a.length) max = Math.max(max, a[1 + 4 * i] / 4f);
+		for (int[] a : f.frames) for (int i : new int[]{0, rival}) if (1 + f.stride * i < a.length) max = Math.max(max, a[1 + f.stride * i] / 4f);
 		max = Math.min(max, 60);
 		ctx.fill(gx, gy, gx + gw, gy + gh, 0x60000000);
 		for (int q = 0; q <= max; q += max > 30 ? 20 : 10) {
@@ -442,12 +487,13 @@ public final class FightsView extends View {
 
 	private int insights(DrawContext ctx, Fight f, int cx, int cy, int cw) {
 		if (!insOf.equals(f.id)) { insOf = f.id; ins = f.insights(); }
-		int ch = 24, tw = cw - 32;
+		int ch = 24 + f.best.size() * 14, tw = cw - 32;
 		int[] hs = new int[ins.size()];
 		for (int i = 0; i < hs.length; i++) { hs[i] = Math.max(14, tr.wrapLines(net.minecraft.text.Text.literal(ins.get(i).text()), tw).size() * 10 + 4); ch += hs[i]; }
 		if (ins.isEmpty()) ch += 14;
 		title(ctx, "minecraft:writable_book", "What decided it", cx, cy, cw, ch + 4);
 		int yy = cy + 24;
+		for (var q : f.best) { int c = dev.luca.deflink.pvp.Highlights.color(q.kind().tier()); item(ctx, item(q.kind().icon()), cx + 8, yy - 1, 12); text(ctx, q.kind().name() + ": " + q.text(), cx + 25, yy + 1, tw, c); area(cx, yy, cw, 13, () -> watch(f.id, q.t() - 4000)); yy += 14; }
 		if (ins.isEmpty()) text(ctx, "A short one: nothing stood out.", cx + 8, yy + 1, cw - 16, MUT);
 		for (int i = 0; i < hs.length; i++) {
 			Fight.Insight q = ins.get(i);
@@ -575,9 +621,9 @@ public final class FightsView extends View {
 	// ------------------------------------------------------------------ player notes
 
 	private void notes(DrawContext ctx) {
-		btn(ctx, x + w - 70, y + 22, 70, 19, "Add", null, Theme.ACC, this::enter);
+		btn(ctx, x + w - 70, top(), 70, 19, "Add", null, Theme.ACC, this::enter);
 		List<JsonObject> l = Enemies.all();
-		int top = y + 46;
+		int top = top() + 24;
 		if (l.isEmpty()) { empty(ctx, "minecraft:writable_book", "No player notes yet", "Write down who is dangerous, how they fight and where they live. Teammates see the notes too, and you get a hint when someone from here shows up in front of you."); return; }
 		int view = y + h - top, cols = w >= 520 ? 2 : 1, cw = (w - 6 * (cols - 1)) / cols, i = 0;
 		ctx.enableScissor(x - 2, top, x + w + 2, y + h);

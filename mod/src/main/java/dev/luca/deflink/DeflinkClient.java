@@ -92,9 +92,13 @@ public class DeflinkClient implements ClientModInitializer {
 			dev.luca.deflink.cosmetics.JoinIn.render(ctx);
 			dev.luca.deflink.cosmetics.Reactions.render(ctx);
 			dev.luca.deflink.hud.Pings.render(ctx);
+			dev.luca.deflink.pvp.train.Training.render(ctx);
+			dev.luca.deflink.pvp.PvpFx.render(ctx);
 			dev.luca.deflink.team.GroupPhoto.render(ctx, MinecraftClient.getInstance().textRenderer, ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight());
 		}));
 		dev.luca.deflink.ui.PauseCard.register();
+		dev.luca.deflink.pvp.train.Training.init();
+		net.fabricmc.fabric.api.client.rendering.v1.SpecialGuiElementRegistry.register(c -> new dev.luca.deflink.pvp.Stage3D.Renderer(c.vertexConsumers()));
 		WorldRenderEvents.BEFORE_ENTITIES.register(ctx -> Safe.run("pets", () -> dev.luca.deflink.cosmetics.Pets.render(ctx)));
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("marks", () -> MarkRenderer.render(ctx)));
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("ruler", () -> { dev.luca.deflink.team.Ruler.renderWorld(ctx); dev.luca.deflink.team.ChestFinder.renderWorld(ctx); }));
@@ -210,6 +214,8 @@ public class DeflinkClient implements ClientModInitializer {
 		Safe.run("death counter", dev.luca.deflink.team.Deaths::tick);
 		Safe.run("group photo", () -> dev.luca.deflink.team.GroupPhoto.tick(mc));
 		Safe.run("fight recap", () -> dev.luca.deflink.pvp.Fights.tick(mc));
+		Safe.run("fight sounds", () -> dev.luca.deflink.pvp.PvpFx.tick(mc));
+		Safe.run("training room", () -> dev.luca.deflink.pvp.train.Training.tickClient(mc));
 		Safe.run("player notes", () -> dev.luca.deflink.pvp.Enemies.tick(mc));
 		Safe.run("ruler", () -> dev.luca.deflink.team.Ruler.tick(mc));
 		Safe.run("chest search", dev.luca.deflink.team.ChestFinder::tick);

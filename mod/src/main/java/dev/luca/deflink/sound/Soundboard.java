@@ -239,7 +239,10 @@ public final class Soundboard {
 		return out;
 	}
 
-	private static short[] mp3(byte[] bytes) throws Exception {
+	private static short[] mp3(byte[] bytes) throws Exception { Object[] r = mp3Raw(bytes, MAX_SECONDS); return r == null ? null : toMono48((short[]) r[0], (Integer) r[1], (Integer) r[2]); }
+
+	/** {samples, channels, rate}, or null. */
+	static Object[] mp3Raw(byte[] bytes, int maxSeconds) throws Exception {
 		javazoom.jl.decoder.Bitstream bs = new javazoom.jl.decoder.Bitstream(new ByteArrayInputStream(bytes));
 		javazoom.jl.decoder.Decoder dec = new javazoom.jl.decoder.Decoder();
 		java.io.ByteArrayOutputStream raw = new java.io.ByteArrayOutputStream();
@@ -257,7 +260,7 @@ public final class Soundboard {
 				raw.write(part, 0, part.length);
 				total += len;
 				bs.closeFrame();
-				if (rate > 0 && total / Math.max(1, channels) > (long) rate * (MAX_SECONDS + 1)) break;
+				if (rate > 0 && total / Math.max(1, channels) > (long) rate * (maxSeconds + 1)) break;
 			}
 		} finally {
 			bs.close();
@@ -266,7 +269,7 @@ public final class Soundboard {
 		byte[] r = raw.toByteArray();
 		short[] s = new short[r.length / 2];
 		for (int i = 0; i < s.length; i++) s[i] = (short) ((r[i * 2] & 0xFF) | (r[i * 2 + 1] << 8));
-		return toMono48(s, channels, rate);
+		return new Object[]{s, channels, rate};
 	}
 
 	private static short[] ogg(byte[] bytes) {

@@ -2604,6 +2604,7 @@ public class DeflinkScreen extends Screen {
 	public void onFilesDropped(List<java.nio.file.Path> paths) {
 		if (paths.isEmpty()) return;
 		if (tab == Tab.WARDROBE) useCapeFile(paths.get(0));
+		if (tab == Tab.PVP && view(tab) instanceof FightsView v) v.dropped(paths);
 	}
 
 	/** When the pet's name was last typed in (sent once you stop typing). */
@@ -2721,6 +2722,8 @@ public class DeflinkScreen extends Screen {
 		List<Hit> all = new ArrayList<>();
 		for (Tab tt : Tab.values()) if (tt != Tab.LOOKS) all.add(new Hit(tabName(tt), "Tab", tabIcon(tt), () -> tab = tt));
 		String[] pageNames = {"Look & speed", "Team frames", "Above heads", "HUD layout", "Compass", "Marks, pings", "Chat wheel", "Shield", "Sounds", "Privacy", "Keybinds"};
+		for (Object[] pv : new Object[][]{{"Training room (PvP bot)", 4, Items.IRON_SWORD}, {"PvP progress", 5, Items.SPYGLASS}, {"Rare PvP highlights", 3, Items.NETHER_STAR}, {"Player notes", 2, Items.WRITABLE_BOOK}, {"Hit sounds and combo counter", 6, Items.NOTE_BLOCK}, {"Fight music", 6, Items.JUKEBOX}, {"Import a fight, 3D replay", 0, Items.ENDER_EYE}})
+			all.add(new Hit((String) pv[0], "PvP", (net.minecraft.item.Item) pv[2], () -> { tab = Tab.PVP; FightsView.open((Integer) pv[1]); }));
 		for (Page pg : Page.values()) {
 			all.add(new Hit(pageNames[pg.ordinal()], "Settings · " + pageIntro(pg), pageIcon(pg), () -> { tab = Tab.SETTINGS; page = pg; }));
 		}

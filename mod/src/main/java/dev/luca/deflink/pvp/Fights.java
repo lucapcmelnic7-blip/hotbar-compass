@@ -62,13 +62,17 @@ public final class Fights {
 		final long t0 = System.currentTimeMillis();
 		long lastAt = t0, myDeath, enemiesGone;
 		Object world;
-		int tick, step = 4;
+		int tick, step = 2;
 		int misses, swings, pingSum, pingN;
 		float chargeSum; int chargeN;
 		long lowSince, lastEat;
 		int lowMax, noTotem;
 		float noTotemLow = 20;
-		int left, leftG, leftP;
+		/** Blocks that changed: {time, before, after} per place, and what flies around. */
+		final List<Object[]> blocks = new ArrayList<>();
+		final Map<Integer, Fight.Thing> things = new HashMap<>();
+		final Map<String, Integer> held = new HashMap<>();
+		int left, leftG, leftP, exchanged;
 		int now() { return (int) (System.currentTimeMillis() - t0); }
 	}
 
@@ -80,12 +84,15 @@ public final class Fights {
 		int useTicks;
 		ItemStack using = ItemStack.EMPTY;
 		int lastBy = -1;
+		boolean swinging, swung;
 		long lastByAt;
 	}
 
 	private static Live cur;
 
 	public static boolean recording() { return cur != null; }
+	/** A real fight, not one stray punch. */
+	public static boolean hot() { return cur != null && cur.exchanged >= 3 && cur.myDeath == 0; }
 
 	/** Things that explode or fly are often gone by the time their damage arrives: remember what they were. */
 	private static final Map<Integer, String> SEEN = new LinkedHashMap<>() {
@@ -112,6 +119,21 @@ public final class Fights {
 		cur.idx.put(u, cur.f.who.size() - 1);
 		gear(w, p);
 		return cur.f.who.size() - 1;
+	}
+
+	private static int held(ItemStack st) {
+		if (st.isEmpty()) return 0;
+		String k = Registries.ITEM.getId(st.getItem()).toString() + (st.hasGlint() ? "*" : "");
+		return cur.held.computeIfAbsent(k, q -> { if (cur.f.held.size() >= 500) return 0; cur.f.held.add(q); return cur.f.held.size(); });
+	}
+
+	/** A block changed while we fight. */
+	public static void onBlock(net.minecraft.world.World w, BlockPos p, BlockState now) {
+		Live l = cur;
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (l == null || w != l.world || !mc.isOnThread() || l.blocks.size() >= 12000 || mc.player == null || p.getSquaredDistance(mc.player.getEntityPos()) > 64 * 64) return;
+		BlockState old = w.getBlockState(p);
+		if (old != now) l.blocks.add(new Object[]{l.now(), p.toImmutable(), old, now});
 	}
 
 	private static int known(PlayerEntity p) { return p == null ? -1 : cur.idx.getOrDefault(id(p), -1); }
@@ -170,7 +192,7 @@ public final class Fights {
 	/** Somebody got hurt. */
 	public static void onDamage(int victimId, RegistryEntry<DamageType> type, int causeId, int directId) {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if (!Config.get().fightRecaps || mc.world == null || mc.player == null) return;
+		if (mc.world == null || mc.player == null) return;
 		if (!(mc.world.getEntityById(victimId) instanceof PlayerEntity v)) return;
 		PlayerEntity by = mc.world.getEntityById(causeId) instanceof PlayerEntity p ? p : null;
 		boolean guess = false;
@@ -187,6 +209,8 @@ public final class Fights {
 			}
 		}
 		boolean mine = by != null && by != v && (by == mc.player || v == mc.player);
+		if (mine) { if (by == mc.player) PvpFx.mine(victimId); else PvpFx.hurt(); }
+		if (!Config.get().fightRecaps) return;
 		if (cur == null) {
 			if (!mine) return;
 			cur = new Live();
@@ -207,7 +231,7 @@ public final class Fights {
 		a = known(by);
 		b = known(v);
 		if (b < 0) return;
-		if (by != null && by != v && a >= 0 && (a == 0 || b == 0 || cur.f.who.get(a).side != cur.f.who.get(b).side)) cur.lastAt = now;
+		if (by != null && by != v && a >= 0 && (a == 0 || b == 0 || cur.f.who.get(a).side != cur.f.who.get(b).side)) { cur.lastAt = now; cur.exchanged++; }
 		String t = type.getKey().map(k -> k.getValue().getPath()).orElse("");
 		boolean melee = t.equals("player_attack") || t.equals("mace_smash") || t.equals("spear") || guess;
 		Fight.Ev e = add('h', a, b, guess && by != null ? by.getMainHandStack().isEmpty() ? "fist" : Registries.ITEM.getId(by.getMainHandStack().getItem()).toString() : cause(type, by, directId));
@@ -231,6 +255,7 @@ public final class Fights {
 
 	/** Little stars around somebody: the hit just now was a crit. */
 	public static void onCrit(int entityId) {
+		PvpFx.crit(entityId);
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (cur == null || mc.world == null || !(mc.world.getEntityById(entityId) instanceof PlayerEntity p)) return;
 		int i = known(p);
@@ -251,6 +276,7 @@ public final class Fights {
 		if (s.pend != null && s.total > 0) { s.pend.v = Math.max(s.pend.v, s.total); s.pend.flags |= Fight.LETHAL; }
 		s.pend = null;
 		s.popTicks = 6;
+		PvpFx.pop(i != 0 && s.lastBy == 0 && System.currentTimeMillis() - s.lastByAt < 2500);
 		add('p', i, s.lastBy, "minecraft:totem_of_undying");
 	}
 
@@ -282,6 +308,15 @@ public final class Fights {
 			case "splash_potion", "lingering_potion", "potion" -> "minecraft:splash_potion";
 			default -> null;
 		};
+		String t = Registries.ENTITY_TYPE.getId(e.getType()).getPath();
+		if (cur != null && cur.f.things.size() < 1200 && (item != null || t.equals("arrow") || t.equals("spectral_arrow") || t.equals("trident") || t.equals("firework_rocket") || t.equals("snowball")) && !t.equals("creeper")) {
+			Fight.Thing th = new Fight.Thing();
+			th.type = t;
+			cur.f.things.add(th);
+			cur.things.put(e.getId(), th);
+		}
+		if (cur != null && t.equals("arrow") && e instanceof net.minecraft.entity.projectile.ProjectileEntity pr && pr.getOwner() instanceof PlayerEntity o && known(o) >= 0)
+			add('a', known(o), -1, o.getMainHandStack().isOf(Items.CROSSBOW) || o.getOffHandStack().isOf(Items.CROSSBOW) ? "minecraft:crossbow" : "minecraft:bow");
 		if (item == null) return;
 		SEEN.put(e.getId(), item);
 		if (cur == null || !(e instanceof net.minecraft.entity.projectile.ProjectileEntity pr) || !(pr.getOwner() instanceof PlayerEntity o)) return;
@@ -342,10 +377,10 @@ public final class Fights {
 		if (mc.world != cur.world || mc.player == null) { finish(true); return; }
 		long now = System.currentTimeMillis();
 		cur.tick++;
-		int[] frame = cur.tick % cur.step == 0 ? new int[1 + 4 * cur.f.who.size()] : null;
+		int[] frame = cur.tick % cur.step == 0 ? new int[1 + 8 * cur.f.who.size()] : null;
 		if (frame != null) {
 			frame[0] = cur.now();
-			for (int i = 0; i < cur.f.who.size(); i++) { frame[1 + 4 * i] = -1; for (int j = 2; j < 5; j++) frame[4 * i + j] = Integer.MIN_VALUE; }
+			for (int i = 0; i < cur.f.who.size(); i++) { frame[1 + 8 * i] = -1; for (int j = 2; j < 5; j++) frame[8 * i + j] = Integer.MIN_VALUE; }
 		}
 		boolean enemyLeft = false;
 		for (PlayerEntity p : mc.world.getPlayers()) {
@@ -366,14 +401,32 @@ public final class Fights {
 				if (cur.tick % 10 == 0 && !w.died) gear(w, p); // not what they wear after respawning
 			}
 			// someone invisible isn't followed on the map
-			if (frame != null && 4 + 4 * i < frame.length) {
-				frame[1 + 4 * i] = s.dead ? 0 : Math.round(s.total * 4);
-				if (!p.isInvisible() || p == mc.player) { frame[2 + 4 * i] = (int) Math.round(p.getX() * 10); frame[3 + 4 * i] = (int) Math.round(p.getY() * 10); frame[4 + 4 * i] = (int) Math.round(p.getZ() * 10); }
+			if (p.handSwinging && !s.swinging) s.swung = true;
+			s.swinging = p.handSwinging && p.handSwingTicks < 3;
+			if (frame != null && 8 + 8 * i < frame.length) {
+				int o = 1 + 8 * i;
+				frame[o] = s.dead ? 0 : Math.round(s.total * 4);
+				if (!p.isInvisible() || p == mc.player) {
+					frame[o + 1] = (int) Math.round(p.getX() * 10); frame[o + 2] = (int) Math.round(p.getY() * 10); frame[o + 3] = (int) Math.round(p.getZ() * 10);
+					frame[o + 4] = Math.floorMod(Math.round(p.getHeadYaw()), 360); frame[o + 5] = Math.round(p.getPitch());
+					frame[o + 6] = (p.isInSneakingPose() ? Fight.SNEAK : 0) | (s.swung ? Fight.SWING : 0) | (p.isUsingItem() ? Fight.USING : 0) | (p.isOnGround() ? Fight.GROUND : 0) | (p.isGliding() ? Fight.GLIDE : 0) | (p.isSwimming() ? Fight.SWIM : 0) | (p.isBlocking() ? Fight.BLOCK : 0) | (p.isUsingItem() && p.getActiveHand() == net.minecraft.util.Hand.OFF_HAND ? Fight.OFFHAND : 0);
+					frame[o + 7] = held(p.getMainHandStack()) | held(p.getOffHandStack()) << 10;
+					s.swung = false;
+				}
 			}
+		}
+		if (cur.tick % 2 == 0) for (var q = cur.things.entrySet().iterator(); q.hasNext(); ) {
+			var x = q.next();
+			Entity e = mc.world.getEntityById(x.getKey());
+			Fight.Thing th = x.getValue();
+			th.end = cur.now();
+			if (e == null || e.isRemoved()) { q.remove(); continue; }
+			int[] a = {cur.now(), (int) Math.round(e.getX() * 10), (int) Math.round(e.getY() * 10), (int) Math.round(e.getZ() * 10)}, b = th.path.isEmpty() ? null : th.path.get(th.path.size() - 1);
+			if ((b == null || a[1] != b[1] || a[2] != b[2] || a[3] != b[3]) && th.path.size() < 300) th.path.add(a);
 		}
 		if (frame != null) {
 			cur.f.frames.add(frame);
-			if (cur.f.frames.size() > 2400) { cur.f.thin(); cur.step *= 2; }
+			if (cur.f.frames.size() > 3000) { cur.f.thin(); cur.step *= 2; }
 		}
 		if (cur.myDeath == 0) mySelf(mc.player, now);
 		if (!enemyLeft) { if (cur.enemiesGone == 0) cur.enemiesGone = now; } else cur.enemiesGone = 0;
@@ -440,7 +493,7 @@ public final class Fights {
 		for (int i = 0; i < f.who.size(); i++) {
 			Fight.Fighter w = f.who.get(i);
 			w.hp = i == 0 || l.st.get(i).changed;
-			if (!w.hp) { w.end = -1; w.low = -1; for (Fight.Ev e : f.ev) if (e.k == 'h' && e.b == i) e.v = -1; for (int[] x : f.frames) if (1 + 4 * i < x.length) x[1 + 4 * i] = -1; }
+			if (!w.hp) { w.end = -1; w.low = -1; for (Fight.Ev e : f.ev) if (e.k == 'h' && e.b == i) e.v = -1; for (int[] x : f.frames) if (1 + 8 * i < x.length) x[1 + 8 * i] = -1; }
 		}
 		MinecraftClient mc = MinecraftClient.getInstance();
 		f.id = Docs.newId();
@@ -448,17 +501,27 @@ public final class Fights {
 		f.by = TeamStore.get().myUuid();
 		if (l.world instanceof net.minecraft.world.World w) {
 			f.dim = w.getRegistryKey().getValue().toString();
-			if (!leftWorld) ground(f, w);
+			if (!leftWorld) { ground(f, w); long n0 = System.nanoTime(); f.scene = Scenes.capture(f, w, l.blocks); DeflinkClient.LOGGER.debug("Scene took {} ms", (System.nanoTime() - n0) / 1000000); }
 		}
 		f.self.put("misses", l.misses);
 		if (l.chargeN > 0) f.self.put("charge", Math.round(100 * l.chargeSum / l.chargeN));
 		if (l.pingN > 0) f.self.put("ping", l.pingSum / l.pingN);
 		f.self.put("totems", l.left); f.self.put("gapples", l.leftG); f.self.put("pearls", l.leftP);
 		f.self.put("noTotem", l.noTotem); f.self.put("noTotemHp", Math.round(l.noTotemLow * 10)); f.self.put("lowNoHeal", l.lowMax);
+		f.things.removeIf(x -> x.path.isEmpty());
+		boolean bot = f.who.stream().anyMatch(w -> w.name.equals(dev.luca.deflink.pvp.train.Training.BOT));
+		if (bot) f.self.put("bot", 1);
+		else f.best.addAll(Highlights.find(f));
 		keep(f);
+		for (Highlights.Hit h : f.best) collect(h, f);
+		if (!f.best.isEmpty()) {
+			Highlights.Hit top = f.best.stream().max(Comparator.comparingInt(h -> h.kind().tier())).get();
+			dev.luca.deflink.team.Streaks.show(top.kind().name().toUpperCase(java.util.Locale.ROOT), Highlights.tier(top.kind().tier()) + " highlight  ·  " + top.text(), Highlights.color(top.kind().tier()), false);
+			dev.luca.deflink.team.Warnings.playId("minecraft:ui.toast.challenge_complete");
+		}
 		lastId = f.id;
 		lastEnded = System.currentTimeMillis();
-		if (Config.get().fightToast && !leftWorld && mc.player != null) {
+		if (Config.get().fightToast && !bot && !leftWorld && mc.player != null) {
 			float dealt = f.damage(0, -2), taken = f.damage(-1, 0);
 			TeamStore.get().toast(f.title(), (dealt > 0 ? Fight.hearts(dealt) + " dealt, " : f.hits(0, -2) + " hits, ") + Fight.hearts(taken) + " lost  ·  recap: " + key(), f.result == Fight.WON ? "minecraft:diamond_sword" : f.result == Fight.LOST ? "minecraft:skeleton_skull" : "minecraft:iron_sword",
 					f.result == Fight.WON ? 0xFF6FE08A : f.result == Fight.LOST ? 0xFFFF6B5E : 0xFFFFD24A, null);
@@ -474,10 +537,10 @@ public final class Fights {
 	/** Draws the ground around the fight like a map. Columns that start inside rock stay dark, so it shows nothing hidden. */
 	private static void ground(Fight f, net.minecraft.world.World w) {
 		int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = x0, z1 = x1, top = x1;
-		for (int[] a : f.frames) for (int i = 0; 4 * i + 4 < a.length; i++) {
-			if (a[4 * i + 3] == Integer.MIN_VALUE) continue;
-			int x = Math.floorDiv(a[4 * i + 2], 10), y = Math.floorDiv(a[4 * i + 3], 10), z = Math.floorDiv(a[4 * i + 4], 10);
-			if (f.frames.size() > 5 && i > 0 && MinecraftClient.getInstance().player != null && Math.abs(x - Math.floorDiv(a[2], 10)) > 200) continue;
+		for (int[] a : f.frames) for (int i = 0; 8 * i + 8 < a.length; i++) {
+			if (a[8 * i + 3] == Integer.MIN_VALUE) continue;
+			int x = Math.floorDiv(a[8 * i + 2], 10), y = Math.floorDiv(a[8 * i + 3], 10), z = Math.floorDiv(a[8 * i + 4], 10);
+			if (i > 0 && a[3] != Integer.MIN_VALUE && Math.abs(x - Math.floorDiv(a[2], 10)) > 200) continue;
 			x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); top = Math.max(top, y);
 		}
 		if (x0 > x1) return;
@@ -518,7 +581,8 @@ public final class Fights {
 		LIST.add(0, f.summary());
 		OPEN.put(f.id, f);
 		List<String> gone = new ArrayList<>();
-		while (LIST.size() > KEEP) gone.add(Wire.str(LIST.remove(LIST.size() - 1), "id", ""));
+		// the oldest go; fights with a highlight, imported ones and pinned ones stay
+		for (int i = LIST.size() - 1; i > 0 && LIST.size() > KEEP; i--) { JsonObject o = LIST.get(i); if (!o.has("hl") && !o.has("imp")) { gone.add(Wire.str(o, "id", "")); LIST.remove(i); } }
 		byte[] d = f.save();
 		saveList(gone, f.id, d);
 	}
@@ -595,11 +659,72 @@ public final class Fights {
 		TeamStore.get().notice("Shared. Your team finds it under PvP › Team fights.");
 	}
 
+	// ------------------------------------------------------------------ highlights I've earned
+
+	/** kind -> {id, t, text, fight, title, start, n = how often}; the newest of each. */
+	private static JsonObject trophies;
+	private static Path trophyFile() { return dir().resolve("highlights.json"); }
+	public static JsonObject trophies() {
+		if (trophies == null) {
+			trophies = new JsonObject();
+			try { if (Files.exists(trophyFile())) trophies = JsonParser.parseString(Files.readString(trophyFile())).getAsJsonObject(); } catch (Exception e) { SafeFiles.quarantine(trophyFile()); }
+		}
+		return trophies;
+	}
+	private static void collect(Highlights.Hit h, Fight f) {
+		JsonObject o = h.json(), old = trophies().has(h.id()) ? trophies().getAsJsonObject(h.id()) : null;
+		o.addProperty("fight", f.id); o.addProperty("title", f.title()); o.addProperty("start", f.start); o.addProperty("n", old == null ? 1 : Wire.num(old, "n", 1) + 1);
+		trophies().add(h.id(), o);
+		String s = trophies.toString();
+		StandIn.background(() -> { try { SafeFiles.writeString(trophyFile(), s); } catch (Exception ignored) {} });
+	}
+
+	// ------------------------------------------------------------------ files to give away
+
+	public static final String EXT = ".deflinkfight";
+	public static Path exportDir() { return Config.dataDir().resolve("exported fights"); }
+
+	/** Writes the fight as a file anyone with Deflink can open. */
+	public static void export(Fight f) {
+		byte[] d = f.save();
+		String day = new java.text.SimpleDateFormat("yyyy-MM-dd HH-mm", java.util.Locale.ROOT).format(new java.util.Date(f.start)), name = (f.title().replaceAll("[^\\w +-]", "") + " " + day).trim() + EXT;
+		StandIn.background(() -> {
+			try {
+				SafeFiles.write(exportDir().resolve(name), d);
+				MinecraftClient.getInstance().execute(() -> { TeamStore.get().notice("Saved: " + name); net.minecraft.util.Util.getOperatingSystem().open(exportDir()); });
+			} catch (Exception e) { DeflinkClient.LOGGER.warn("Export", e); MinecraftClient.getInstance().execute(() -> TeamStore.get().notice("The file couldn't be written")); }
+		});
+	}
+
+	/** Opens a file someone gave me. then gets its id, or null. */
+	public static void importFile(Path p, java.util.function.Consumer<String> then) {
+		StandIn.background(() -> {
+			Fight f = null;
+			try { if (Files.size(p) < 12_000_000) f = Fight.load(Files.readAllBytes(p)); } catch (Exception ignored) {}
+			Fight g = f;
+			MinecraftClient.getInstance().execute(() -> {
+				if (g == null) { TeamStore.get().notice("That's not a Deflink fight"); then.accept(null); return; }
+				if (!g.id.matches("[0-9a-f]{16}")) g.id = Docs.newId();
+				for (JsonObject o : LIST) if (Wire.str(o, "id", "").equals(g.id)) { then.accept(g.id); return; } // already here
+				JsonObject s = g.summary();
+				s.addProperty("imp", true);
+				LIST.add(s);
+				LIST.sort(Comparator.comparingLong(o -> -Wire.lng(o, "start", 0)));
+				OPEN.put(g.id, g);
+				saveList(List.of(), g.id, g.save());
+				then.accept(g.id);
+			});
+		});
+	}
+
+	/** Counts for my record: not training, not someone else's. */
+	public static boolean counts(JsonObject o) { return !Wire.bool(o, "bot") && !Wire.bool(o, "imp"); }
+
 	/** {won, lost, other} against someone. */
 	public static int[] record(String uuid, String name) {
 		int[] r = new int[3];
 		for (JsonObject o : LIST) {
-			if (!has(o, uuid, name)) continue;
+			if (!has(o, uuid, name) || !counts(o)) continue;
 			int x = Wire.num(o, "res", 0);
 			r[x == Fight.WON ? 0 : x == Fight.LOST ? 1 : 2]++;
 		}

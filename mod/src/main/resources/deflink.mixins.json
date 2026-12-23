@@ -20,7 +20,8 @@
 		"BlockItemMixin",
 		"PlayerListHudMixin",
 		"FightPacketsMixin",
-		"HandledScreenMixin"
+		"HandledScreenMixin",
+		"WorldMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

@@ -50,12 +50,35 @@ public final class Fight {
 
 	public String id = "", server = "", dim = "", by = "";
 	public long start;
-	public int len, result, version = 1;
+	public int len, result, version = 2;
 	public final List<Fighter> who = new ArrayList<>();
 	public final List<Ev> ev = new ArrayList<>();
-	/** {time, then for every fighter: health x4 (-1 unknown/gone), x, y, z in tenths}. null = not loaded. */
+	/** {time, then for every fighter: health x4 (-1 unknown/gone), x, y, z in tenths, and since 2.4 yaw, pitch, flags, held item}. */
 	public List<int[]> frames = new ArrayList<>();
 	/** The ground from above: side length, blocks per dot, where it starts, and Minecraft's map colours. */
+	public int stride = 8;
+	/** Bits of the flags. */
+	public static final int SNEAK = 1, SWING = 2, USING = 4, GROUND = 8, GLIDE = 16, SWIM = 32, BLOCK = 64, OFFHAND = 128;
+	/** Items that were held; frames say which one by number. */
+	public final List<String> held = new ArrayList<>();
+	/** The blocks around, for the 3D replay (null = recorded before 2.4, or too far away). */
+	public Scene scene;
+	/** Crystals, carts, arrows, pearls: what flew and stood around. */
+	public final List<Thing> things = new ArrayList<>();
+	/** Rare moments, see {@link Highlights}. */
+	public final List<Highlights.Hit> best = new ArrayList<>();
+
+	public static final class Thing { public String type = ""; public int end; /** {time, x, y, z in tenths} */ public final List<int[]> path = new ArrayList<>(); }
+
+	/** A box of blocks. cells: 0 = inside rock, never seen; 1 = air; n = palette n-2. In x, then z, then y. */
+	public static final class Scene {
+		public int x, y, z, w, h, d;
+		public final List<String> palette = new ArrayList<>();
+		public short[] cells;
+		/** {time, cell, before, after} */
+		public final List<int[]> changes = new ArrayList<>();
+		public int index(int px, int py, int pz) { int a = px - x, b = py - y, c = pz - z; return a < 0 || b < 0 || c < 0 || a >= w || b >= h || c >= d ? -1 : (b * d + c) * w + a; }
+	}
 	public int mapN, mapScale = 1, mapX, mapZ;
 	public byte[] map;
 	/** Things only the recorder knows about themselves: swings, misses, charge, ping, what was left in the inventory... */
@@ -132,7 +155,7 @@ public final class Fight {
 		int i = frame(t);
 		if (i < 0) return -1;
 		int[] a = frames.get(i);
-		int o = 1 + f * 4;
+		int o = 1 + f * stride;
 		return o >= a.length || a[o] < 0 ? -1 : a[o] / 4f;
 	}
 
@@ -141,7 +164,7 @@ public final class Fight {
 		int i = frame(t);
 		if (i < 0) return null;
 		int[] a = frames.get(i);
-		int o = 1 + f * 4;
+		int o = 1 + f * stride;
 		if (o >= a.length || a[o + 2] == Integer.MIN_VALUE) return null;
 		double[] p = {a[o + 1] / 10.0, a[o + 2] / 10.0, a[o + 3] / 10.0};
 		if (i + 1 < frames.size()) {
@@ -156,7 +179,38 @@ public final class Fight {
 		return p;
 	}
 
-	private int frame(int t) {
+	/** {yaw, pitch, flags, held item} at a time, turned smoothly; null when unknown or from an old recording. */
+	public float[] poseAt(int f, int t) {
+		int i = frame(t);
+		if (i < 0 || stride < 8) return null;
+		int[] a = frames.get(i);
+		int o = 1 + f * stride;
+		if (o >= a.length || a[o + 2] == Integer.MIN_VALUE) return null;
+		float yaw = a[o + 4], pitch = a[o + 5];
+		if (i + 1 < frames.size()) {
+			int[] b = frames.get(i + 1);
+			if (o < b.length && b[o + 2] != Integer.MIN_VALUE && b[0] > a[0]) {
+				float k = Math.max(0, Math.min(1, (t - a[0]) / (float) (b[0] - a[0]))), d = ((b[o + 4] - yaw) % 360 + 540) % 360 - 180;
+				yaw += d * k;
+				pitch += (b[o + 5] - pitch) * k;
+			}
+		}
+		return new float[]{yaw, pitch, a[o + 6], a[o + 7]};
+	}
+
+	/** How far through a swing (0..1), 0 = not swinging. */
+	public float swingAt(int f, int t) {
+		if (stride < 8) return 0;
+		int o = 1 + f * stride;
+		for (int i = frame(t), n = 0; i >= 0 && n < 6; i--, n++) {
+			int[] a = frames.get(i);
+			if (t - a[0] > 300) break;
+			if (o < a.length && (a[o + 6] & SWING) != 0) return Math.max(0.01f, (t - a[0]) / 300f);
+		}
+		return 0;
+	}
+
+	public int frame(int t) {
 		if (frames == null || frames.isEmpty()) return -1;
 		int lo = 0, hi = frames.size() - 1;
 		while (lo < hi) { int m = (lo + hi + 1) >>> 1; if (frames.get(m)[0] <= t) lo = m; else hi = m - 1; }
@@ -316,6 +370,15 @@ public final class Fight {
 			a.add(p);
 		}
 		o.add("who", a);
+		// for the progress page
+		if (self("bot") > 0) o.addProperty("bot", true);
+		int melee = 0;
+		for (Ev e : ev) if (e.k == 'h' && e.a == 0 && e.b != 0 && (e.flags & MELEE) != 0) melee++;
+		o.addProperty("melee", melee); o.addProperty("miss", self("misses")); o.addProperty("crits", crits(0)); o.addProperty("combo", combo(0)); o.addProperty("charge", self("charge"));
+		o.addProperty("pops", count('p', 0));
+		if (result == LOST) { o.addProperty("wt", self("totems")); o.addProperty("wg", self("gapples")); }
+		o.addProperty("low", self("lowNoHeal"));
+		if (!best.isEmpty()) { JsonArray h = new JsonArray(); for (Highlights.Hit x : best) h.add(x.json()); o.add("hl", h); }
 		return o;
 	}
 
@@ -349,6 +412,23 @@ public final class Fight {
 				last = f;
 			}
 			o.add("fr", fr);
+		}
+		o.addProperty("st", stride);
+		JsonArray hd = new JsonArray();
+		held.forEach(hd::add);
+		o.add("held", hd);
+		JsonArray th = new JsonArray();
+		for (Thing x : things) { JsonArray r = new JsonArray(); r.add(x.type); r.add(x.end); for (int[] q : x.path) for (int v : q) r.add(v); th.add(r); }
+		o.add("things", th);
+		if (scene != null) {
+			JsonObject m = new JsonObject();
+			for (Object[] q : new Object[][]{{"x", scene.x}, {"y", scene.y}, {"z", scene.z}, {"w", scene.w}, {"h", scene.h}, {"d", scene.d}}) m.addProperty((String) q[0], (Integer) q[1]);
+			JsonArray p = new JsonArray(), c = new JsonArray(), ch = new JsonArray();
+			scene.palette.forEach(p::add);
+			for (int i = 0; i < scene.cells.length; ) { int v = scene.cells[i], n = 1; while (i + n < scene.cells.length && scene.cells[i + n] == v) n++; c.add(v); c.add(n); i += n; }
+			for (int[] q : scene.changes) for (int v : q) ch.add(v);
+			m.add("pal", p); m.add("cells", c); m.add("ch", ch);
+			o.add("scene", m);
 		}
 		if (map != null) {
 			JsonObject m = new JsonObject();
@@ -418,6 +498,32 @@ public final class Fight {
 					last = a;
 				}
 			}
+			f.stride = o.has("st") && o.get("st").getAsInt() == 8 ? 8 : 4;
+			if (o.has("held")) for (JsonElement e : o.getAsJsonArray("held")) if (f.held.size() < 500) f.held.add(e.getAsString());
+			if (o.has("things")) for (JsonElement e : o.getAsJsonArray("things")) {
+				if (f.things.size() >= 1500) break;
+				JsonArray r = e.getAsJsonArray();
+				Thing x = new Thing();
+				x.type = r.get(0).getAsString(); x.end = r.get(1).getAsInt();
+				for (int i = 2; i + 3 < r.size() && x.path.size() < 400; i += 4) x.path.add(new int[]{r.get(i).getAsInt(), r.get(i + 1).getAsInt(), r.get(i + 2).getAsInt(), r.get(i + 3).getAsInt()});
+				if (!x.path.isEmpty() && x.type.matches("[a-z_]{1,40}")) f.things.add(x);
+			}
+			if (o.has("scene")) {
+				JsonObject m = o.getAsJsonObject("scene");
+				Scene q = new Scene();
+				q.x = m.get("x").getAsInt(); q.y = m.get("y").getAsInt(); q.z = m.get("z").getAsInt(); q.w = m.get("w").getAsInt(); q.h = m.get("h").getAsInt(); q.d = m.get("d").getAsInt();
+				if (q.w > 0 && q.h > 0 && q.d > 0 && q.w <= 128 && q.h <= 96 && q.d <= 128) {
+					for (JsonElement e : m.getAsJsonArray("pal")) if (q.palette.size() < 4000) q.palette.add(e.getAsString());
+					q.cells = new short[q.w * q.h * q.d];
+					JsonArray c = m.getAsJsonArray("cells");
+					int at = 0, top = q.palette.size() + 2;
+					for (int i = 0; i + 1 < c.size(); i += 2) { int v = c.get(i).getAsInt(), m2 = c.get(i + 1).getAsInt(); if (v < 0 || v >= top || m2 < 0) throw new IllegalArgumentException(); for (; m2 > 0 && at < q.cells.length; m2--) q.cells[at++] = (short) v; }
+					JsonArray h = m.getAsJsonArray("ch");
+					for (int i = 0; i + 3 < h.size() && q.changes.size() < 20000; i += 4) { int[] z = {h.get(i).getAsInt(), h.get(i + 1).getAsInt(), h.get(i + 2).getAsInt(), h.get(i + 3).getAsInt()}; if (z[1] >= 0 && z[1] < q.cells.length && z[2] >= 0 && z[2] < top && z[3] >= 0 && z[3] < top) q.changes.add(z); }
+					f.scene = q;
+				}
+			}
+			if (s.has("hl") && s.get("hl").isJsonArray()) for (JsonElement e : s.getAsJsonArray("hl")) { Highlights.Hit h = Highlights.read(e.getAsJsonObject()); if (h != null && f.best.size() < 20) f.best.add(h); }
 			if (o.has("map")) {
 				JsonObject m = o.getAsJsonObject("map");
 				byte[] c = Base64.getDecoder().decode(m.get("c").getAsString());

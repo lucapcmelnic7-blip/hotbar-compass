@@ -18,9 +18,14 @@ Press **J**.
 - With **Litematica**: your schematics show up for the whole team, and so do layer changes
 
 ## After every PvP fight
-The **PvP** page shows what really happened: health over time, a replay seen from above, every hit, totem, apple and pearl, what did the damage, both sides next to each other, and what decided it. Share a fight and your team can watch the replay. Keep notes on players: how dangerous they are, how they fight, where they live.
+The **PvP** page shows what really happened: health over time, a replay seen from above, every hit, totem, apple and pearl, what did the damage, both sides next to each other, and what decided it. **Watch it again in 3D**, inside the menu, from any side or through anyone's eyes. Share a fight with your team, or export it as a file for anybody. Keep notes on players: how dangerous they are, how they fight, where they live.
 
 It is made from what the game shows your client anyway, and appears only after the fight, never during it.
+
+- **Training room**: a bot that fights like a player, with sword, axe, mace, crystals or carts, in five strengths
+- **Rare highlights** to collect: ten hits in a row, a crossbow cart, one against three...
+- **Progress** week by week, and the one thing to work on next
+- **Combo counter, your own hit sounds and fight music**
 
 ## Look good
 Everyone with Deflink sees these, also people who aren't in your team.

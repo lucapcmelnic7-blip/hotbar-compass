@@ -133,6 +133,76 @@ public final class CustomSounds {
 		return true;
 	}
 
+	/** A file from our folder, at any pitch. */
+	public static boolean playFile(String name, float gain, float pitch) {
+		if (!play(soundsDir().resolve(Path.of(name).getFileName()), gain)) return false;
+		AL10.alSourcef(playing.get(playing.size() - 1), AL10.AL_PITCH, Math.max(0.5f, Math.min(2, pitch)));
+		return true;
+	}
+
+	// ------------------------------------------------------------ songs
+
+	public static Path songsDir() { return Config.dataDir().resolve("music"); }
+
+	/** Loads a whole song (not on the game thread). 0 = can't. */
+	public static int song(String name) {
+		try {
+			byte[] b = Files.readAllBytes(songsDir().resolve(Path.of(name).getFileName()));
+			String n = name.toLowerCase(Locale.ROOT);
+			int buf = AL10.alGenBuffers();
+			boolean ok;
+			if (n.endsWith(".mp3")) {
+				Object[] r = Soundboard.mp3Raw(b, 420);
+				ok = r != null;
+				if (ok) {
+					short[] s = (short[]) r[0];
+					ShortBuffer sb = MemoryUtil.memAllocShort(s.length);
+					try { sb.put(s).flip(); AL10.alBufferData(buf, (Integer) r[1] == 1 ? AL10.AL_FORMAT_MONO16 : AL10.AL_FORMAT_STEREO16, sb, (Integer) r[2]); } finally { MemoryUtil.memFree(sb); }
+				}
+			} else ok = n.endsWith(".wav") ? loadWav(buf, b) : loadOgg(buf, b);
+			if (ok) return buf;
+			AL10.alDeleteBuffers(buf);
+		} catch (Throwable t) { DeflinkClient.LOGGER.warn("Song {} can't be read", name, t); }
+		return 0;
+	}
+
+	public static int loop(int buffer, float gain) {
+		int s = AL10.alGenSources();
+		AL10.alSourcei(s, AL10.AL_BUFFER, buffer);
+		AL10.alSourcei(s, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE);
+		AL10.alSourcei(s, AL10.AL_LOOPING, AL10.AL_TRUE);
+		AL10.alSourcef(s, AL10.AL_GAIN, gain);
+		AL10.alSourcePlay(s);
+		return s;
+	}
+
+	/** false = the source is gone (the sound engine restarted). */
+	public static boolean volume(int s, float gain) { if (!AL10.alIsSource(s)) return false; AL10.alSourcef(s, AL10.AL_GAIN, gain); return true; }
+
+	/** buffer -1 = the one the source plays. */
+	public static void free(int s, int buffer) {
+		if (s != 0 && AL10.alIsSource(s)) { if (buffer < 0) buffer = AL10.alGetSourcei(s, AL10.AL_BUFFER); AL10.alSourceStop(s); AL10.alDeleteSources(s); }
+		if (buffer > 0 && AL10.alIsBuffer(buffer)) AL10.alDeleteBuffers(buffer);
+	}
+
+	/** The system's file window, off the game thread; then runs on the game thread with the file, or null. */
+	public static void choose(String title, String kinds, Consumer<Path> then) {
+		Thread t = new Thread(() -> {
+			String f = null;
+			try (MemoryStack stack = MemoryStack.stackPush()) {
+				String[] k = kinds.split(" ");
+				PointerBuffer p = stack.mallocPointer(k.length);
+				for (String q : k) p.put(stack.UTF8(q));
+				p.flip();
+				f = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_openFileDialog(title, "", p, kinds, false);
+			} catch (Throwable e) { DeflinkClient.LOGGER.warn("File picker not available", e); }
+			String g = f;
+			MinecraftClient.getInstance().execute(() -> then.accept(g == null ? null : Path.of(g)));
+		}, "Deflink file picker");
+		t.setDaemon(true);
+		t.start();
+	}
+
 	/** Frees finished sounds. Called every client tick. */
 	public static void tick() {
 		if (playing.isEmpty()) return;

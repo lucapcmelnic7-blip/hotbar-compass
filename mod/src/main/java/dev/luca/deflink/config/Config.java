@@ -264,6 +264,15 @@ public class Config {
 	public boolean seasons = true;
 	/** Ping numbers on teammates and in the Tab list; my own in the corner. */
 	public boolean showPings = true, myPing = true;
+	/** Training room: what, how strong (0 = adapts to you), which armour, and rounds won and lost with each. */
+	public int trainStyle = 0, trainLevel = 0, trainArmor = 1;
+	public java.util.Map<String, int[]> trainScore = new java.util.HashMap<>();
+	public boolean showBotFights = true;
+	/** Combo counter next to the crosshair; sounds for hits (event -> game sound or "file:name"); music during fights. */
+	public boolean comboCounter = true, fightMusic = true;
+	public float hitVolume = 0.6f, fightMusicVolume = 0.5f;
+	public java.util.Map<String, String> hitSounds = new java.util.HashMap<>(java.util.Map.of("hit", "minecraft:entity.experience_orb.pickup", "crit", "minecraft:block.amethyst_block.chime", "pop", "minecraft:block.bell.use", "kill", "minecraft:entity.player.levelup", "hurt", ""));
+	public java.util.List<String> fightSongs = new java.util.ArrayList<>();
 	/** Record fights with players for the recap; tell me when one is ready; warn when someone I have notes on shows up. */
 	public boolean fightRecaps = true, fightToast = true, enemyWarn = true;
 	public float panelDark = 0.68f;
@@ -359,6 +368,9 @@ public class Config {
 		hostKeys.values().removeIf(java.util.Objects::isNull);
 		if (hideFrom == null) hideFrom = new LinkedHashMap<>();
 		if (wheel == null || wheel.size() != 8) wheel = d.wheel;
+		if (hitSounds == null) hitSounds = d.hitSounds;
+		if (fightSongs == null) fightSongs = new java.util.ArrayList<>();
+		if (trainScore == null) trainScore = new java.util.HashMap<>();
 		if (cosmetics == null) cosmetics = new LinkedHashMap<>();
 		if (cosmeticColors == null) cosmeticColors = new LinkedHashMap<>();
 		cosmeticColors.values().removeIf(v -> v == null || v.length != 2);
