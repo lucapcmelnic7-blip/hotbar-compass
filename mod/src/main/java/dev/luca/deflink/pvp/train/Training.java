@@ -86,13 +86,29 @@ public final class Training {
 
 	// ------------------------------------------------------------------ getting there
 
+	/** Test: leave and come back even when already there. */
+	public static boolean comeBack;
+
 	/** Opens the training world, making it the first time. */
 	public static void open(Screen back) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		startIt = true;
 		won = lost = round = 0;
-		if (inside()) { restart = true; mc.setScreen(null); return; }
-		if (mc.world != null) mc.disconnect(new TitleScreen(), false, false);
+		if (inside() && !comeBack) { restart = true; mc.setScreen(null); return; }
+		if (mc.world != null) {
+			// the world I'm in has to be saved and closed completely first
+			closing = mc.getServer();
+			pending = true;
+			mc.disconnect(net.minecraft.client.world.ClientWorld.QUITTING_MULTIPLAYER_TEXT);
+			return;
+		}
+		start(mc);
+	}
+
+	private static MinecraftServer closing;
+	private static boolean pending;
+
+	private static void start(MinecraftClient mc) {
 		var loader = mc.createIntegratedServerLoader();
 		if (mc.getLevelStorage().levelExists(WORLD)) { loader.start(WORLD, () -> mc.setScreen(new TitleScreen())); return; }
 		GameRules rules = new GameRules(DataConfiguration.SAFE_MODE.enabledFeatures());
@@ -356,7 +372,9 @@ public final class Training {
 	// ------------------------------------------------------------------ on the screen
 
 	/** Recipes and advancements have no place here. */
-	public static void tickClient(MinecraftClient mc) { if (stage != Stage.OFF && mc.world != null && inside()) mc.getToastManager().clear(); }
+	public static void tickClient(MinecraftClient mc) {
+		if (pending && mc.world == null && (closing == null || !closing.getThread().isAlive())) { pending = false; closing = null; start(mc); return; }
+	 if (stage != Stage.OFF && mc.world != null && inside()) mc.getToastManager().clear(); }
 
 	public static void render(net.minecraft.client.gui.DrawContext ctx) {
 		MinecraftClient mc = MinecraftClient.getInstance();

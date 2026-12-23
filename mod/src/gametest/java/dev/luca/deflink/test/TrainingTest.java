@@ -51,7 +51,13 @@ public class TrainingTest implements FabricClientGameTest {
 			int[] q = c.computeOnClient(mc -> Training.botFightScore());
 			dev.luca.deflink.DeflinkClient.LOGGER.info("TRAINING {} level {} against {}: {} to {} in {} ticks", s, v[0], v[1], q[0], q[1], q[2]);
 		}
-		c.runOnClient(mc -> { Training.stop(); mc.disconnect(new net.minecraft.client.gui.screen.TitleScreen(), false, false); });
+		// leaving a world for the training room, which exists already
+		c.runOnClient(mc -> { Training.comeBack = true; Training.open(null); Training.comeBack = false; });
+		for (int i = 0; i < 1200 && !c.computeOnClient(mc -> mc.player != null && Training.inside() && Training.round > 0); i++) c.waitTicks(1);
+		c.runOnClient(mc -> say("back in from another world", mc.player != null && Training.round == 1));
+		c.runOnClient(mc -> { Training.stop(); mc.disconnect(net.minecraft.client.world.ClientWorld.QUITTING_MULTIPLAYER_TEXT); });
 		c.waitTicks(20);
+		c.runOnClient(mc -> { dev.luca.deflink.DeflinkClient.LOGGER.info("TRAINING left, now on {}", mc.currentScreen); say("the world is closed", mc.world == null); mc.setScreen(new net.minecraft.client.gui.screen.TitleScreen()); });
+		c.waitTicks(5);
 	}
 }
