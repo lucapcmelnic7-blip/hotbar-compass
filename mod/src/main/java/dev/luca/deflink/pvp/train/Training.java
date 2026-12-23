@@ -264,6 +264,12 @@ public final class Training {
 
 	private static int myHits;
 
+	/** Test: I hit the bot so hard that it's over. */
+	public static void finishIt() {
+		MinecraftServer s = MinecraftClient.getInstance().getServer();
+		s.execute(() -> { ServerPlayerEntity p = s.getPlayerManager().getPlayerList().get(0); bot.timeUntilRegen = 0; bot.damage(s.getOverworld(), s.getOverworld().getDamageSources().playerAttack(p), 5000); });
+	}
+
 	/** For pictures: puts me somewhere in the arena, floating. */
 	public static void camera(double x, double y, double z, float yaw, float pitch) {
 		MinecraftServer s = MinecraftClient.getInstance().getServer();
@@ -539,6 +545,7 @@ public final class Training {
 
 	// ------------------------------------------------------------------ on the screen
 
+	private static boolean begun;
 	private static int idle;
 	private static float veil;
 	private static long veilAt;
@@ -548,6 +555,8 @@ public final class Training {
 		if (pending && mc.world == null && (closing == null || !closing.getThread().isAlive())) { pending = false; closing = null; start(mc); return; }
 		if (stage == Stage.OFF || mc.world == null || !inside()) { overAt = 0; return; }
 		mc.getToastManager().clear();
+		if (stage != Stage.FIGHT) begun = false;
+		else if (!begun && mc.world.getEntity(cast.id) instanceof net.minecraft.entity.player.PlayerEntity e) { begun = true; Fights.begin(e); }
 		if (overAt > 0 && System.currentTimeMillis() - overAt > 900 && stage == Stage.OVER) { overAt = 0; if (mc.currentScreen == null && !Config.get().trainAuto) mc.setScreen(new dev.luca.deflink.ui.RoundScreen()); }
 		if (stage != Stage.OVER) overAt = 0;
 		// the result was closed (or the settings after it): on with it

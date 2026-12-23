@@ -66,6 +66,8 @@ loom {
 			client()
 			name "Screenshot test"
 			vmArg "-Ddeflink.shots=true"
+			// the training arenas can hold the server up for longer than the test framework likes
+			vmArg "-Dfabric.client.gametest.disableNetworkSynchronizer=true"
 			programArgs "--width", "1920", "--height", "1080"
 			runDir "runc"
 		}

@@ -107,7 +107,20 @@ public class TrainingTest implements FabricClientGameTest {
 			say("half speed", Math.abs(mc.getServer().getTickManager().getTickRate() - 10) < 0.1);
 			say("the dummy doesn't hurt anybody", mc.player.getHealth() == 20 && Training.lost == 0);
 			Config g = Config.get(); g.trainDummy = false; g.trainPing = 0; g.trainSpeed = 100;
+			Training.finishIt();
 		});
+		c.waitTicks(60);
+		c.takeScreenshot("train_won");
+		c.runOnClient(mc -> {
+			var f = Fights.get(Fights.lastId);
+			dev.luca.deflink.DeflinkClient.LOGGER.info("TRAINING won: {} {}", f, mc.currentScreen);
+			say("a round won, with its result", Training.won == 1 && mc.currentScreen instanceof dev.luca.deflink.ui.RoundScreen && f.result == dev.luca.deflink.pvp.Fight.WON && f.len > 4000);
+			say("normal speed again", Math.abs(mc.getServer().getTickManager().getTickRate() - 20) < 0.1);
+			Training.nextRound();
+			mc.setScreen(null);
+		});
+		for (int i = 0; i < 400 && !(c.computeOnClient(mc -> Training.fighting())); i++) c.waitTicks(1);
+		c.runOnClient(mc -> say("the next round starts", Training.fighting() && Training.round == 2));
 		c.runOnClient(mc -> dev.luca.deflink.ui.FightsView.test(4, "", "", 0, 0));
 		c.waitTicks(10);
 		c.takeScreenshot("train_page0");

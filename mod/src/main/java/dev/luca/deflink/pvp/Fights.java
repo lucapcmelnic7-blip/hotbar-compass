@@ -332,6 +332,18 @@ public final class Fights {
 	/** Practice servers end a round without a real death. */
 	public static void died() { if (cur != null && cur.myDeath == 0) meDead(); }
 
+	/** A training round starts: recorded from the first second, not from the first hit. */
+	public static void begin(PlayerEntity enemy) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (!Config.get().fightRecaps || mc.player == null || mc.world == null) return;
+		if (cur != null) finish(false);
+		cur = new Live();
+		cur.world = mc.world;
+		cur.f.server = StateSender.currentServer(mc);
+		fighter(mc.player, Fight.ME);
+		fighter(enemy, Fight.ENEMY);
+	}
+
 	/** The training round is over: no need to wait for more. */
 	public static void end() { if (cur != null && cur.ending == 0) cur.ending = System.currentTimeMillis(); }
 
@@ -442,7 +454,7 @@ public final class Fights {
 		}
 		if (cur.myDeath == 0) mySelf(mc.player, now);
 		if (!enemyLeft) { if (cur.enemiesGone == 0) cur.enemiesGone = now; } else cur.enemiesGone = 0;
-		boolean over = cur.ending > 0 && now - cur.ending > 450 || cur.myDeath > 0 && now - cur.myDeath > 500 || now - cur.lastAt > IDLE || cur.enemiesGone > 0 && now - cur.enemiesGone > 2500 && now - cur.lastAt > 2500;
+		boolean over = cur.ending > 0 && now - cur.ending > 450 || cur.myDeath > 0 && now - cur.myDeath > 500 || now - cur.lastAt > IDLE && !dev.luca.deflink.pvp.train.Training.fighting() || cur.enemiesGone > 0 && now - cur.enemiesGone > 2500 && now - cur.lastAt > 2500 && !dev.luca.deflink.pvp.train.Training.fighting();
 		if (over) finish(false);
 	}
 
