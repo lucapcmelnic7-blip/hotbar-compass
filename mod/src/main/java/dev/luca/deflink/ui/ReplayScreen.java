@@ -32,6 +32,9 @@ public class ReplayScreen extends Screen {
 	private static final float[] SPEEDS = {0.25f, 0.5f, 1, 2, 4};
 	private int speed = 2;
 	private long last;
+	private double near;
+	private long frameMs = 16;
+	private float heard;
 	private int drag; // 1 = turning, 2 = the slider
 
 	private record Btn(int x, int y, int w, int h, String t, boolean on, Runnable r) {}
@@ -51,7 +54,9 @@ public class ReplayScreen extends Screen {
 	/** Screenshot test. */
 	public void test(String c, int w, float t) { cam = Cam.valueOf(c); who = w; at = t; playing = false; if (cam == Cam.ABOVE) dist = 24; }
 
-	private boolean here(int i) { return f.posAt(i, (int) at) != null; }
+	public void close(float d) { dist = d; }
+
+	private boolean here(int i) { return f.posAt(i, at) != null; }
 
 	@Override
 	public void renderBackground(DrawContext ctx, int mx, int my, float d) {
@@ -62,19 +67,20 @@ public class ReplayScreen extends Screen {
 	private void camera() {
 		// the middle of everybody who's there
 		double x = 0, y = 0, z = 0; int n = 0;
-		if (who >= 0 && here(who)) { double[] p = f.posAt(who, (int) at); x = p[0]; y = p[1]; z = p[2]; n = 1; }
-		else for (int i = 0; i < f.who.size(); i++) { double[] p = f.posAt(i, (int) at); if (p == null || i > 0 && n > 0 && Math.hypot(p[0] - x / n, p[2] - z / n) > 48) continue; x += p[0]; y += p[1]; z += p[2]; n++; }
+		if (who >= 0 && here(who)) { double[] p = f.posAt(who, at); x = p[0]; y = p[1]; z = p[2]; n = 1; }
+		else for (int i = 0; i < f.who.size(); i++) { double[] p = f.posAt(i, at); if (p == null || i > 0 && n > 0 && Math.hypot(p[0] - x / n, p[2] - z / n) > 48) continue; x += p[0]; y += p[1]; z += p[2]; n++; }
 		if (n > 0) {
 			x /= n; y /= n; z /= n;
-			double k = placed ? Math.hypot(x - tx, z - tz) > 30 ? 1 : 0.12 : 1;
+			double k = placed ? Math.hypot(x - tx, z - tz) > 30 ? 1 : 1 - Math.exp(-frameMs / 130.0) : 1; // the same at any frame rate
 			tx += (x - tx) * k; ty += (y - ty) * k; tz += (z - tz) * k;
 			placed = true;
 		}
 		stage.time = (int) at;
+		stage.exact = at;
 		stage.eyes = -1;
 		if (cam == Cam.EYES && who >= 0 && here(who)) {
-			double[] p = f.posAt(who, (int) at);
-			float[] q = f.poseAt(who, (int) at);
+			double[] p = f.posAt(who, at);
+			float[] q = f.poseAt(who, at);
 			stage.eyes = who;
 			stage.cx = p[0]; stage.cz = p[2]; stage.cy = p[1] + (q != null && ((int) q[2] & Fight.SNEAK) != 0 ? 1.27 : 1.62);
 			stage.yaw = q == null ? 0 : q[0]; stage.pitch = q == null ? 0 : q[1];
@@ -85,6 +91,12 @@ public class ReplayScreen extends Screen {
 		stage.fov = cam == Cam.ABOVE ? 45 : 65;
 		stage.yaw = y0; stage.pitch = p;
 		double ry = Math.toRadians(y0), rp = Math.toRadians(p), dd = cam == Cam.ABOVE ? dist * 1.6 : dist;
+		if (cam == Cam.AROUND) {
+			// never inside or behind a wall
+			double free = stage.clear(tx + px, ty + 1, tz + pz, Math.sin(ry) * Math.cos(rp), Math.sin(rp), -Math.cos(ry) * Math.cos(rp), dist);
+			near = near == 0 || !playing || free < near ? free : near + (free - near) * (1 - Math.exp(-frameMs / 250.0));
+			dd = near;
+		}
 		stage.cx = tx + px + Math.sin(ry) * Math.cos(rp) * dd;
 		stage.cy = ty + 1 + Math.sin(rp) * dd;
 		stage.cz = tz + pz - Math.cos(ry) * Math.cos(rp) * dd;
@@ -96,6 +108,9 @@ public class ReplayScreen extends Screen {
 		Theme.frame();
 		long now = System.currentTimeMillis();
 		if (playing && last > 0) { at += (now - last) * SPEEDS[speed]; if (at >= f.len + 600) { at = f.len + 600; playing = false; } }
+		frameMs = last == 0 ? 16 : Math.min(200, now - last);
+		if (playing && SPEEDS[speed] <= 1) sounds();
+		heard = at;
 		last = now;
 		move();
 		camera();
@@ -119,6 +134,41 @@ public class ReplayScreen extends Screen {
 	}
 	private static boolean down(long w, int k) { return GLFW.glfwGetKey(w, k) == GLFW.GLFW_PRESS; }
 
+	/** Hits sound the way they did. */
+	private void sounds() {
+		for (Fight.Ev e : f.ev) {
+			if (e.t <= heard || e.t > at || at - heard > 400) continue;
+			var s = e.k == 'p' ? net.minecraft.sound.SoundEvents.ITEM_TOTEM_USE : e.k == 's' ? net.minecraft.sound.SoundEvents.ITEM_SHIELD_BREAK.value()
+				: e.k != 'h' ? null : e.s.contains("crystal") || e.s.contains("anchor") || e.s.contains("cart") || e.s.equals("boom") ? net.minecraft.sound.SoundEvents.ENTITY_GENERIC_EXPLODE.value()
+				: e.s.contains("mace") && e.v > 6 ? net.minecraft.sound.SoundEvents.ITEM_MACE_SMASH_GROUND
+				: (e.flags & Fight.CRIT) != 0 ? net.minecraft.sound.SoundEvents.ENTITY_PLAYER_ATTACK_CRIT : (e.flags & Fight.MELEE) != 0 ? net.minecraft.sound.SoundEvents.ENTITY_PLAYER_ATTACK_STRONG : e.s.contains("arrow") ? net.minecraft.sound.SoundEvents.ENTITY_ARROW_HIT_PLAYER : null;
+			if (s != null) client.getSoundManager().play(net.minecraft.client.sound.PositionedSoundInstance.master(s, 1, 0.35f));
+		}
+	}
+
+	/** Where a blow landed: a star that opens and fades, golden for crits. */
+	private void impact(DrawContext ctx, Fight.Ev e, double[] p, int age) {
+		double[] s = stage.project(p[0], p[1] + 1.15, p[2], width, height);
+		if (s == null || age > 260) return;
+		boolean crit = (e.flags & Fight.CRIT) != 0;
+		float k = age / 260f, size = (float) Math.min(70, (crit ? 330 : 230) / Math.max(1.5, s[2]));
+		int a = (int) (255 * (1 - k)), c = a << 24 | (crit ? 0xFFC21A : 0xFFF6D8);
+		var m = ctx.getMatrices();
+		m.pushMatrix();
+		m.translate((float) s[0], (float) s[1]);
+		m.rotate(e.t % 7 * 0.45f);
+		int rays = crit ? 8 : 5;
+		for (int i = 0; i < rays; i++) {
+			m.pushMatrix();
+			m.rotate((float) (i * 2 * Math.PI / rays));
+			int from = Math.round(size * (0.25f + k * 0.75f)), to = Math.round(size * (0.55f + k * 0.8f));
+			ctx.fill(from - 1, -2, Math.max(from + 1, to) + 1, 2, a / 2 << 24);
+			ctx.fill(from, -1, Math.max(from + 1, to), 1, c);
+			m.popMatrix();
+		}
+		m.popMatrix();
+	}
+
 	private int color(int i) { return i == 0 ? GOOD : f.who.get(i).side == Fight.ALLY ? 0xFF6FB8FF : BAD; }
 
 	/** Names, hearts and damage numbers over the people. */
@@ -134,7 +184,9 @@ public class ReplayScreen extends Screen {
 			float hp = f.hpAt(i, t);
 			if (hp == 0) continue;
 			int w = Math.max(40, textRenderer.getWidth(n) + 6), x = (int) s[0] - w / 2, y = (int) s[1] - 16;
-			ctx.fill(x, y, x + w, y + (hp >= 0 ? 16 : 11), 0x90101014);
+			int hurt = 1000;
+			for (Fight.Ev e : f.ev) if (e.k == 'h' && e.b == i && t >= e.t) hurt = Math.min(hurt, t - e.t);
+			ctx.fill(x, y, x + w, y + (hp >= 0 ? 16 : 11), Theme.mix(0x90101014, 0xE0D83030, Math.max(0, 1 - hurt / 350f)));
 			ctx.drawText(textRenderer, n, x + (w - textRenderer.getWidth(n)) / 2, y + 2, color(i), true);
 			if (hp >= 0) Theme.bar(ctx, x + 2, y + 11, w - 4, 4, Math.min(1, hp / f.who.get(i).maxHp), hp > 12 ? GOOD : hp > 6 ? GOLD : BAD);
 		}
@@ -145,12 +197,13 @@ public class ReplayScreen extends Screen {
 			double[] p = i < 0 || i == stage.eyes ? null : f.posAt(i, t);
 			double[] s = p == null ? null : stage.project(p[0], p[1] + 1.5 + age / 900.0, p[2], width, height);
 			if (s == null) continue;
+			if (e.k == 'h' && (e.flags & Fight.MELEE) != 0) impact(ctx, e, p, age);
 			if (e.k == 'p') View.item(ctx, View.item("minecraft:totem_of_undying"), (float) s[0] - 12, (float) s[1] - 12, 24);
 			else if (e.v >= 0.5f) {
 				String d = "-" + Math.round(e.v / 2 * 10) / 10f;
 				if (d.endsWith(".0")) d = d.substring(0, d.length() - 2);
 				boolean c = (e.flags & Fight.CRIT) != 0;
-				ctx.drawText(textRenderer, d, (int) s[0] + 12, (int) s[1], (255 - age * 200 / 900) << 24 | (c ? 0xFFD24A : 0xFFFFFF), true);
+				ctx.drawText(textRenderer, c ? d + " crit" : d, (int) s[0] + 12, (int) s[1], (255 - age * 200 / 900) << 24 | (c ? 0xFFD24A : 0xFFFFFF), true);
 			}
 		}
 		// through somebody's eyes: a crosshair and their health

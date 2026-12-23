@@ -44,7 +44,7 @@ import java.util.Map;
 public final class Fights {
 	private Fights() {}
 
-	private static final int IDLE = 12_000, KEEP = 100;
+	private static final int IDLE = 12_000, KEEP = 100, NUMS = 14;
 
 	/** Newest first. The big parts (samples, map) of old ones are loaded when opened. */
 	public static final List<JsonObject> LIST = new ArrayList<>();
@@ -60,9 +60,9 @@ public final class Fights {
 		final Map<String, Integer> idx = new HashMap<>();
 		final List<State> st = new ArrayList<>();
 		final long t0 = System.currentTimeMillis();
-		long lastAt = t0, myDeath, enemiesGone;
+		long lastAt = t0, myDeath, enemiesGone, ending;
 		Object world;
-		int tick, step = 2;
+		int tick, step = 1, clock;
 		int misses, swings, pingSum, pingN;
 		float chargeSum; int chargeN;
 		long lowSince, lastEat;
@@ -332,6 +332,9 @@ public final class Fights {
 	/** Practice servers end a round without a real death. */
 	public static void died() { if (cur != null && cur.myDeath == 0) meDead(); }
 
+	/** The training round is over: no need to wait for more. */
+	public static void end() { if (cur != null && cur.ending == 0) cur.ending = System.currentTimeMillis(); }
+
 	/** I killed somebody (death messages and dying bodies both report it). */
 	public static void killed(String name) {
 		if (cur == null) return;
@@ -377,10 +380,13 @@ public final class Fights {
 		if (mc.world != cur.world || mc.player == null) { finish(true); return; }
 		long now = System.currentTimeMillis();
 		cur.tick++;
-		int[] frame = cur.tick % cur.step == 0 ? new int[1 + 8 * cur.f.who.size()] : null;
+		int[] frame = cur.tick % cur.step == 0 ? new int[1 + NUMS * cur.f.who.size()] : null;
 		if (frame != null) {
-			frame[0] = cur.now();
-			for (int i = 0; i < cur.f.who.size(); i++) { frame[1 + 8 * i] = -1; for (int j = 2; j < 5; j++) frame[8 * i + j] = Integer.MIN_VALUE; }
+			// an even clock: ticks come in bursts when the game stutters, but the movement in them was even
+			int real = cur.now(), next = cur.clock + Math.round(mc.world.getTickManager().getMillisPerTick()) * cur.step;
+			cur.clock = cur.f.frames.isEmpty() || Math.abs(real - next) > 250 ? Math.max(cur.clock + 1, real) : next + (real - next) / 12;
+			frame[0] = cur.clock;
+			for (int i = 0; i < cur.f.who.size(); i++) { frame[1 + NUMS * i] = -1; for (int j = 2; j < 5; j++) frame[NUMS * i + j] = Integer.MIN_VALUE; }
 		}
 		boolean enemyLeft = false;
 		for (PlayerEntity p : mc.world.getPlayers()) {
@@ -403,34 +409,40 @@ public final class Fights {
 			// someone invisible isn't followed on the map
 			if (p.handSwinging && !s.swinging) s.swung = true;
 			s.swinging = p.handSwinging && p.handSwingTicks < 3;
-			if (frame != null && 8 + 8 * i < frame.length) {
-				int o = 1 + 8 * i;
+			if (frame != null && NUMS * (i + 1) < frame.length) {
+				int o = 1 + NUMS * i;
 				frame[o] = s.dead ? 0 : Math.round(s.total * 4);
 				if (!p.isInvisible() || p == mc.player) {
-					frame[o + 1] = (int) Math.round(p.getX() * 10); frame[o + 2] = (int) Math.round(p.getY() * 10); frame[o + 3] = (int) Math.round(p.getZ() * 10);
-					frame[o + 4] = Math.floorMod(Math.round(p.getHeadYaw()), 360); frame[o + 5] = Math.round(p.getPitch());
-					frame[o + 6] = (p.isInSneakingPose() ? Fight.SNEAK : 0) | (s.swung ? Fight.SWING : 0) | (p.isUsingItem() ? Fight.USING : 0) | (p.isOnGround() ? Fight.GROUND : 0) | (p.isGliding() ? Fight.GLIDE : 0) | (p.isSwimming() ? Fight.SWIM : 0) | (p.isBlocking() ? Fight.BLOCK : 0) | (p.isUsingItem() && p.getActiveHand() == net.minecraft.util.Hand.OFF_HAND ? Fight.OFFHAND : 0);
-					frame[o + 7] = held(p.getMainHandStack()) | held(p.getOffHandStack()) << 10;
+					frame[o + 1] = (int) Math.round(p.getX() * 100); frame[o + 2] = (int) Math.round(p.getY() * 100); frame[o + 3] = (int) Math.round(p.getZ() * 100);
+					frame[o + Fight.YAW] = Math.floorMod(Math.round(p.getHeadYaw() * 10), 3600); frame[o + Fight.PITCH] = Math.round(p.getPitch() * 10);
+					frame[o + Fight.FLAGS] = (p.isInSneakingPose() ? Fight.SNEAK : 0) | (s.swung ? Fight.SWING : 0) | (p.isUsingItem() ? Fight.USING : 0) | (p.isOnGround() ? Fight.GROUND : 0) | (p.isGliding() ? Fight.GLIDE : 0) | (p.isSwimming() ? Fight.SWIM : 0) | (p.isBlocking() ? Fight.BLOCK : 0) | (p.isUsingItem() && p.getActiveHand() == net.minecraft.util.Hand.OFF_HAND ? Fight.OFFHAND : 0);
+					frame[o + Fight.HELD] = held(p.getMainHandStack()) | held(p.getOffHandStack()) << 10;
+					frame[o + Fight.BODY] = Math.floorMod(Math.round(p.bodyYaw * 10), 3600);
+					frame[o + Fight.SWUNG] = Math.round(p.getHandSwingProgress(1) * 100) % 100;
+					frame[o + Fight.LEGS] = Math.round(p.limbAnimator.getAmplitude(1) * 100);
+					frame[o + Fight.WALK] = Math.round(p.limbAnimator.getAnimationProgress(1) * 50);
+					frame[o + Fight.HURT] = p.hurtTime;
+					frame[o + Fight.USE] = p.isUsingItem() ? Math.min(200, p.getItemUseTime()) : 0;
 					s.swung = false;
 				}
 			}
 		}
-		if (cur.tick % 2 == 0) for (var q = cur.things.entrySet().iterator(); q.hasNext(); ) {
+		for (var q = cur.things.entrySet().iterator(); q.hasNext(); ) {
 			var x = q.next();
 			Entity e = mc.world.getEntityById(x.getKey());
 			Fight.Thing th = x.getValue();
 			th.end = cur.now();
 			if (e == null || e.isRemoved()) { q.remove(); continue; }
-			int[] a = {cur.now(), (int) Math.round(e.getX() * 10), (int) Math.round(e.getY() * 10), (int) Math.round(e.getZ() * 10)}, b = th.path.isEmpty() ? null : th.path.get(th.path.size() - 1);
-			if ((b == null || a[1] != b[1] || a[2] != b[2] || a[3] != b[3]) && th.path.size() < 300) th.path.add(a);
+			int[] a = {frame == null ? cur.now() : frame[0], (int) Math.round(e.getX() * 100), (int) Math.round(e.getY() * 100), (int) Math.round(e.getZ() * 100)}, b = th.path.isEmpty() ? null : th.path.get(th.path.size() - 1);
+			if ((b == null || a[1] != b[1] || a[2] != b[2] || a[3] != b[3]) && th.path.size() < 600) th.path.add(a);
 		}
 		if (frame != null) {
 			cur.f.frames.add(frame);
-			if (cur.f.frames.size() > 3000) { cur.f.thin(); cur.step *= 2; }
+			if (cur.f.frames.size() > 12000 || cur.f.frames.size() * cur.f.who.size() > 60000) { cur.f.thin(); cur.step *= 2; }
 		}
 		if (cur.myDeath == 0) mySelf(mc.player, now);
 		if (!enemyLeft) { if (cur.enemiesGone == 0) cur.enemiesGone = now; } else cur.enemiesGone = 0;
-		boolean over = cur.myDeath > 0 && now - cur.myDeath > 500 || now - cur.lastAt > IDLE || cur.enemiesGone > 0 && now - cur.enemiesGone > 2500 && now - cur.lastAt > 2500;
+		boolean over = cur.ending > 0 && now - cur.ending > 450 || cur.myDeath > 0 && now - cur.myDeath > 500 || now - cur.lastAt > IDLE || cur.enemiesGone > 0 && now - cur.enemiesGone > 2500 && now - cur.lastAt > 2500;
 		if (over) finish(false);
 	}
 
@@ -493,7 +505,7 @@ public final class Fights {
 		for (int i = 0; i < f.who.size(); i++) {
 			Fight.Fighter w = f.who.get(i);
 			w.hp = i == 0 || l.st.get(i).changed;
-			if (!w.hp) { w.end = -1; w.low = -1; for (Fight.Ev e : f.ev) if (e.k == 'h' && e.b == i) e.v = -1; for (int[] x : f.frames) if (1 + 8 * i < x.length) x[1 + 8 * i] = -1; }
+			if (!w.hp) { w.end = -1; w.low = -1; for (Fight.Ev e : f.ev) if (e.k == 'h' && e.b == i) e.v = -1; for (int[] x : f.frames) if (1 + NUMS * i < x.length) x[1 + NUMS * i] = -1; }
 		}
 		MinecraftClient mc = MinecraftClient.getInstance();
 		f.id = Docs.newId();
@@ -509,7 +521,7 @@ public final class Fights {
 		f.self.put("totems", l.left); f.self.put("gapples", l.leftG); f.self.put("pearls", l.leftP);
 		f.self.put("noTotem", l.noTotem); f.self.put("noTotemHp", Math.round(l.noTotemLow * 10)); f.self.put("lowNoHeal", l.lowMax);
 		f.things.removeIf(x -> x.path.isEmpty());
-		boolean bot = f.who.stream().anyMatch(w -> w.name.equals(dev.luca.deflink.pvp.train.Training.BOT));
+		boolean bot = f.who.stream().anyMatch(w -> dev.luca.deflink.pvp.train.Cast.is(w.uuid));
 		if (bot) f.self.put("bot", 1);
 		else f.best.addAll(Highlights.find(f));
 		keep(f);
@@ -537,10 +549,10 @@ public final class Fights {
 	/** Draws the ground around the fight like a map. Columns that start inside rock stay dark, so it shows nothing hidden. */
 	private static void ground(Fight f, net.minecraft.world.World w) {
 		int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = x0, z1 = x1, top = x1;
-		for (int[] a : f.frames) for (int i = 0; 8 * i + 8 < a.length; i++) {
-			if (a[8 * i + 3] == Integer.MIN_VALUE) continue;
-			int x = Math.floorDiv(a[8 * i + 2], 10), y = Math.floorDiv(a[8 * i + 3], 10), z = Math.floorDiv(a[8 * i + 4], 10);
-			if (i > 0 && a[3] != Integer.MIN_VALUE && Math.abs(x - Math.floorDiv(a[2], 10)) > 200) continue;
+		for (int[] a : f.frames) for (int i = 0; NUMS * (i + 1) < a.length; i++) {
+			if (a[NUMS * i + 3] == Integer.MIN_VALUE) continue;
+			int x = Math.floorDiv(a[NUMS * i + 2], 100), y = Math.floorDiv(a[NUMS * i + 3], 100), z = Math.floorDiv(a[NUMS * i + 4], 100);
+			if (i > 0 && a[3] != Integer.MIN_VALUE && Math.abs(x - Math.floorDiv(a[2], 100)) > 200) continue;
 			x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); top = Math.max(top, y);
 		}
 		if (x0 > x1) return;

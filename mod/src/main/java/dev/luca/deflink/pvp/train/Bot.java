@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -22,41 +21,54 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
 
+import java.util.ArrayDeque;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Random;
 
 /**
  * The training partner: a real player as far as the game is concerned (same speed, reach, cooldowns, totems and
- * knockback), steered by code. It only does what a person could do with keys and a mouse, and at lower levels it does
- * that late and imprecisely.
+ * knockback), steered by code. This class is its body, eyes and hands. They are made to be human: it sees you late, its
+ * aim follows and drifts, its clicks come early, late or beside you, and how much of that depends on the level. What it
+ * decides to do is up to the brains ({@link Melee} and the others).
  */
 public final class Bot extends FakePlayer {
-	/** How good it is, 1 (new to this) to 5 (hardly human). */
-	private static final float[] TURN = {10, 16, 24, 38, 70}, NOISE = {11, 7, 4, 2.2f, 1}, CRIT = {0, 0.25f, 0.5f, 0.5f, 0.3f}, TAP = {0, 0.2f, 0.5f, 0.85f, 1}, REACH = {2.5f, 2.7f, 2.85f, 2.95f, 3};
-	private static final int[] LATE = {8, 5, 3, 1, 0}, TOTEM = {45, 28, 16, 8, 4}, CRYSTAL = {18, 12, 8, 5, 3}, REACT = {9, 6, 4, 2, 1};
-
-	private final Random r = new Random();
-	private final int lv;
-	private final Style style;
-	private Vec3d push;
+	final Random r = new Random();
+	final Skill sk;
+	final Style style;
+	final Play play;
+	/** Only this one trick, or null for everything. */
+	Tech only;
+	/** Just moves and takes hits. */
+	boolean dummy;
+	/** Pretended connection delay, in ticks. */
+	int ping;
+	Memory mem = new Memory();
 	/** Set by the training: stands still until the round starts. */
 	boolean fighting;
-	private ServerPlayerEntity foe;
+	ServerPlayerEntity foe;
+	private Melee brain;
 
-	private float noiseYaw, noisePitch;
-	private int strafe = 1, strafeFor, wait, tap, totemWait, eating, seen, shieldFor, shieldOff, crystalWait, mace, pearlWait, hitWait;
-	private boolean wantCrit;
+	/** What it did, for the tests. */
+	final Map<Tech, Integer> did = new EnumMap<>(Tech.class);
+	int hits, swings, crits;
+	void did(Tech t) { did.merge(t, 1, Integer::sum); }
 
-	Bot(ServerWorld w, GameProfile p, Style style, int level) {
+	Bot(ServerWorld w, GameProfile p, Style style, Play play, float level) {
 		super(w, p);
-		this.lv = Math.max(1, Math.min(5, level)) - 1;
+		sk = new Skill(level);
 		this.style = style;
+		this.play = play;
 		this.networkHandler = new Line(this);
+		brain = switch (style) { case SWORD -> new Melee(this); case AXE -> new AxeBrain(this); case MACE -> new MaceBrain(this); case CRYSTALS -> new CrystalBrain(this); case CARTS -> new CartBrain(this); };
 	}
 
 	/** Knockback is told to players as a message; this one reads its own mail. */
@@ -66,259 +78,376 @@ public final class Bot extends FakePlayer {
 			super(b.getEntityWorld().getServer(), new ClientConnection(NetworkSide.SERVERBOUND), b, ConnectedClientData.createDefault(b.getGameProfile(), false));
 			bot = b;
 		}
-		@Override public void send(Packet<?> p, ChannelFutureListener c) { if (p instanceof EntityVelocityUpdateS2CPacket v && v.getEntityId() == bot.getId()) bot.push = v.getVelocity(); }
+		@Override public void send(Packet<?> p, ChannelFutureListener c) { if (p instanceof EntityVelocityUpdateS2CPacket v && v.getEntityId() == bot.getId()) bot.mail.add(new Push(bot.now + bot.ping, v.getVelocity())); }
 		@Override public boolean isConnectionOpen() { return true; }
 	}
+	private record Push(int at, Vec3d v) {}
+	private final ArrayDeque<Push> mail = new ArrayDeque<>();
 
 	@Override public boolean isInvulnerableTo(ServerWorld w, DamageSource s) { return isRemoved() || !fighting && !s.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY); }
 	@Override public boolean isControlledByPlayer() { return false; }
 
+	/** Shows the outer layer of its skin. */
+	void dressed() { getDataTracker().set(PLAYER_MODE_CUSTOMIZATION_ID, (byte) 127); }
+
 	void against(ServerPlayerEntity p) { foe = p; }
+
+	// ------------------------------------------------------------------ the body
+
+	int now;
+	/** Ticks since it was last hurt by the other one, and how much that took. */
+	int sinceHurt = 999;
+	float lastHurt;
+	/** Hits taken without giving one back. */
+	int comboed;
+	private float hpBefore = 20;
+	float fwd, side;
+	boolean sprint, jump;
 
 	@Override
 	public void tick() {
+		now++;
 		if (timeUntilRegen > 0) timeUntilRegen--;
 		interactionManager.update();
-		if (push != null) { setVelocity(push); push = null; }
+		sinceHurt++;
+		float hp = health();
+		boolean knocked = false;
+		while (!mail.isEmpty() && mail.peek().at <= now) {
+			setVelocity(mail.poll().v);
+			knocked = true;
+		}
+		if (hp < hpBefore - 0.2f) { sinceHurt = 0; lastHurt = hpBefore - hp; comboed++; }
+		hpBefore = hp;
+		fwd = side = 0;
+		sprint = jump = false;
 		if (isAlive()) {
-			forwardSpeed = sidewaysSpeed = 0;
 			setJumping(false);
-			if (fighting && foe != null && foe.isAlive() && !foe.isSpectator() && foe.getEntityWorld() == getEntityWorld()) think();
-			else { setSprinting(false); if (isUsingItem()) stopUsingItem(); }
+			if (fighting && foe != null && foe.isAlive() && !foe.isSpectator() && foe.getEntityWorld() == getEntityWorld()) {
+				watch();
+				brain.think(knocked);
+				steer();
+			} else { if (isUsingItem()) stopUsingItem(); }
+			// eating, blocking and drawing a bow slow it down like everybody
+			float slow = isUsingItem() ? 0.2f : 1;
+			forwardSpeed = fwd * slow;
+			sidewaysSpeed = side * slow;
+			setSprinting(sprint && fwd > 0.7f && slow == 1 && !horizontalCollision && getHungerManager().getFoodLevel() > 6);
+			setJumping(jump || isTouchingWater());
 		}
 		double y = getY(), x = getX(), z = getZ();
 		playerTick();
 		if (isAlive()) handleFall(getX() - x, getY() - y, getZ() - z, isOnGround());
 	}
 
-	// ------------------------------------------------------------------ hands
+	private int stuck;
+	private Vec3d stuckAt = Vec3d.ZERO;
 
-	private int slot(Item i) { for (int k = 0; k < 36; k++) if (getInventory().getStack(k).isOf(i)) return k; return -1; }
-	private int weapon(boolean axe) {
-		for (int k = 0; k < 9; k++) { ItemStack s = getInventory().getStack(k); if (axe ? s.isIn(ItemTags.AXES) : s.isIn(ItemTags.SWORDS)) return k; }
-		return axe ? weapon(false) : 0;
+	/** Keeps it inside the arena and gets it over steps and around things. */
+	private void steer() {
+		if (fwd == 0 && side == 0) return;
+		double yaw = Math.toRadians(getYaw()), dx = -Math.sin(yaw) * fwd + Math.cos(yaw) * side, dz = Math.cos(yaw) * fwd + Math.sin(yaw) * side;
+		double[] c = Training.middle();
+		double ox = getX() - c[0], oz = getZ() - c[1], out = Math.hypot(ox, oz);
+		boolean after = dx * (foe.getX() - getX()) + dz * (foe.getZ() - getZ()) > 0.2; // you may stand at the edge: then it goes there too
+		if (out > c[2] - 4 && !after && (dx * ox + dz * oz) > 0) {
+			// along the edge instead of out of it
+			Vec3d in = new Vec3d(-ox, 0, -oz).normalize(), right = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw)), front = new Vec3d(-Math.sin(yaw), 0, Math.cos(yaw));
+			side = in.dotProduct(right) >= 0 ? 1 : -1;
+			if (in.dotProduct(front) < 0) { if (fwd > 0) { fwd = 0; } } else fwd = Math.max(0, fwd);
+		}
+		if (horizontalCollision && isOnGround()) jump = true;
+		if (now % 12 == 0) {
+			if (isOnGround() && getEntityPos().squaredDistanceTo(stuckAt) < 0.2 && horizontalCollision) stuck = 14;
+			stuckAt = getEntityPos();
+		}
+		if (stuck > 0) { stuck--; side = (getId() & 1) == 0 ? 1 : -1; jump = true; }
 	}
-	/** Puts something in the hand; from the backpack it swaps into slot 9 first. */
-	private boolean hold(int k) {
-		if (k < 0) return false;
-		if (k > 8) { ItemStack a = getInventory().getStack(k), b = getInventory().getStack(8); getInventory().setStack(8, a); getInventory().setStack(k, b); k = 8; }
-		if (getInventory().getSelectedSlot() != k) { getInventory().setSelectedSlot(k); }
-		return true;
+
+	float health() { return getHealth() + getAbsorptionAmount(); }
+	float foeHealth() { return foe.getHealth() + foe.getAbsorptionAmount(); }
+
+	// ------------------------------------------------------------------ the eyes
+
+	/** You, as you were at one moment. swung = ticks since your last swing. */
+	record Look(Vec3d pos, Vec3d vel, boolean ground, boolean block, boolean use, int swung, ItemStack main, boolean glide) {}
+	private static final int KEEP = 48;
+	private final Look[] looks = new Look[KEEP];
+	private final Vec3d[] mine = new Vec3d[KEEP];
+	private int foeSwung = 99, lastSwingTicks = 9;
+	private boolean lastSwinging;
+	/** Since when it can see you. */
+	int seenFor;
+
+	private void watch() {
+		int st = foe.handSwingTicks;
+		if (foe.handSwinging && (!lastSwinging || st < lastSwingTicks)) foeSwung = 0; else foeSwung++;
+		lastSwinging = foe.handSwinging;
+		lastSwingTicks = st;
+		Look before = looks[Math.floorMod(now - 1, KEEP)];
+		Vec3d p = foe.getEntityPos(), v = before == null ? Vec3d.ZERO : p.subtract(before.pos);
+		if (v.lengthSquared() > 9) v = Vec3d.ZERO; // a teleport isn't a speed
+		looks[Math.floorMod(now, KEEP)] = new Look(p, v, foe.isOnGround(), foe.isBlocking(), foe.isUsingItem(), foeSwung, foe.getMainHandStack(), foe.isGliding());
+		mine[Math.floorMod(now, KEEP)] = getEntityPos();
+		seenFor = canSee(foe) ? seenFor + 1 : 0;
 	}
-	private boolean hold(Item i) { return hold(slot(i)); }
 
-	private void hit(Entity e) {
-		attack(e);
-		swingHand(Hand.MAIN_HAND, true);
+	/** How you looked that many ticks ago (plus its connection delay). */
+	Look seen(int ago) {
+		for (int a = Math.min(KEEP - 1, ago + ping); a >= 0; a--) { Look l = looks[Math.floorMod(now - a, KEEP)]; if (l != null) return l; }
+		return new Look(foe.getEntityPos(), Vec3d.ZERO, true, false, false, 99, ItemStack.EMPTY, false);
+	}
+	/** How you look to somebody with these reactions. */
+	Look noticed() { return seen(sk.react); }
+
+	/** Where it thinks you are now: an older look carried forward, the better the more exactly. */
+	Vec3d guess(int ahead) {
+		Look l = seen(sk.lag);
+		double k = (sk.lag + ping + ahead) * sk.at(0.15f, 0.4f, 0.65f, 0.85f, 1);
+		return l.pos.add(l.vel.x * k, l.ground || Math.abs(l.vel.y) < 0.05 ? 0 : l.vel.y * Math.min(k, 3), l.vel.z * k);
 	}
 
-	// ------------------------------------------------------------------ head
+	double flat() { return Math.hypot(foe.getX() - getX(), foe.getZ() - getZ()); }
+	double dist() { return Math.sqrt(squaredDistanceTo(foe)); }
 
-	private void look(Vec3d at, float speed) {
+	// ------------------------------------------------------------------ the aim
+
+	private float driftYaw, driftPitch;
+	/** Worse when it panics or gets careless. */
+	float shake = 1;
+
+	void aim(Vec3d at, float steady) {
+		driftYaw += -driftYaw * 0.12f + (float) r.nextGaussian() * sk.err * 0.45f;
+		driftPitch += -driftPitch * 0.12f + (float) r.nextGaussian() * sk.err * 0.27f;
 		Vec3d d = at.subtract(getEyePos());
-		float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z)), pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)));
-		if (age % 7 == 0) { noiseYaw = (float) r.nextGaussian() * NOISE[lv]; noisePitch = (float) r.nextGaussian() * NOISE[lv] * 0.6f; }
-		turn(yaw + noiseYaw, pitch + noisePitch, speed);
+		turn(yawTo(d) + driftYaw * steady * shake, pitchTo(d) + driftPitch * steady * shake);
 	}
-	private void turn(float yaw, float pitch, float speed) {
+	static float yawTo(Vec3d d) { return (float) Math.toDegrees(Math.atan2(-d.x, d.z)); }
+	static float pitchTo(Vec3d d) { return (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z))); }
+
+	void turn(float yaw, float pitch) {
 		float dy = MathHelper.wrapDegrees(yaw - getYaw()), dp = pitch - getPitch();
-		setYaw(getYaw() + MathHelper.clamp(dy, -speed, speed));
-		setPitch(MathHelper.clamp(getPitch() + MathHelper.clamp(dp, -speed, speed), -90, 90));
+		float sy = Math.abs(dy) < 0.8f ? dy : dy * sk.gain, sp = Math.abs(dp) < 0.8f ? dp : dp * sk.gain;
+		setYaw(getYaw() + MathHelper.clamp(sy, -sk.turn, sk.turn));
+		setPitch(MathHelper.clamp(getPitch() + MathHelper.clamp(sp, -sk.turn, sk.turn), -90, 90));
 		setHeadYaw(getYaw());
 	}
 
+	/** Turns to a point; true once the crosshair is there. */
+	boolean face(Vec3d at, float tolerance) {
+		aim(at, 0.3f);
+		Vec3d d = at.subtract(getEyePos()).normalize();
+		return getRotationVector().dotProduct(d) > Math.cos(Math.toRadians(tolerance));
+	}
+	boolean face(float yaw, float pitch, float tolerance) {
+		turn(yaw, pitch);
+		return Math.abs(getPitch() - pitch) < tolerance && (Math.abs(pitch) > 80 || Math.abs(MathHelper.wrapDegrees(yaw - getYaw())) < tolerance);
+	}
+
+	/** At your chest, where it thinks you are. */
+	void aimAtFoe() { aim(guess(0).add(0, sk.v < 1.5f ? 1.2 : 1.05, 0), 1); }
+
+	/** Your screen shows others a little in the past. It only hits you from where you saw it stand. */
+	private Vec3d shown() { Vec3d v = mine[Math.floorMod(now - Math.min(KEEP - 1, 3 + ping / 2), KEEP)]; return v == null ? getEntityPos() : v; }
+
+	/** In reach both for the game and on your screen. */
+	boolean reaches(Entity e, double reach) {
+		Box b = e.getBoundingBox();
+		return b.squaredMagnitude(getEyePos()) <= reach * reach && b.squaredMagnitude(shown().add(0, getStandingEyeHeight(), 0)) <= (reach + 0.12) * (reach + 0.12);
+	}
 	/** The crosshair is on it and nothing is in between. */
-	private boolean aimed(Entity e, double reach) {
-		Vec3d a = getEyePos(), b = a.add(getRotationVector().multiply(reach));
-		Box box = e.getBoundingBox().expand(0.05);
-		if (!box.contains(a) && box.raycast(a, b).isEmpty()) return false;
+	boolean aimed(Entity e, double reach) {
+		Vec3d a = getEyePos();
+		Box box = e.getBoundingBox();
+		if (!box.contains(a) && box.raycast(a, a.add(getRotationVector().multiply(reach + 0.4))).isEmpty()) return false;
 		return canSee(e);
 	}
 
-	// ------------------------------------------------------------------ the fight
+	// ------------------------------------------------------------------ the hands
 
-	private void think() {
-		double dist = Math.sqrt(squaredDistanceTo(foe)), flat = Math.hypot(foe.getX() - getX(), foe.getZ() - getZ());
-		if (wait > 0) wait--; if (tap > 0) tap--; if (shieldOff > 0) shieldOff--; if (crystalWait > 0) crystalWait--; if (pearlWait > 0) pearlWait--; if (hitWait > 0) hitWait--; if (mace > 0) mace--;
-		seen = canSee(foe) ? seen + 1 : 0;
-		totem();
-		if (eat(dist)) return;
-		boolean free = true;
-		if (style == Style.CRYSTALS && crystals(dist)) free = false;
-		if (style == Style.MACE && smash(dist, flat)) free = false;
-		if (free) pearl(dist);
-		walk(flat, dist);
-		if (!free) return;
-		if (style == Style.AXE) shield(dist);
-		if (isUsingItem()) return;
-		// look where they'll be, not where they are
-		Vec3d v = foe.getEntityPos().subtract(foe.lastX, foe.lastY, foe.lastZ).multiply(0.4);
-		look(foe.getEyePos().add(v.x, -0.35, v.z), TURN[lv]);
-		sword(dist);
+	int slot(Item i) { for (int k = 0; k < 36; k++) if (getInventory().getStack(k).isOf(i)) return k; return -1; }
+	int count(Item i) { int n = 0; for (int k = 0; k < 36; k++) if (getInventory().getStack(k).isOf(i)) n += getInventory().getStack(k).getCount(); return n; }
+	int sword() { for (int k = 0; k < 9; k++) if (getInventory().getStack(k).isIn(ItemTags.SWORDS)) return k; return 0; }
+	int axe() { for (int k = 0; k < 9; k++) if (getInventory().getStack(k).isIn(ItemTags.AXES)) return k; return -1; }
+
+	/** Puts something in the hand; from the backpack it swaps into slot 9 first. */
+	boolean hold(int k) {
+		if (k < 0) return false;
+		if (k > 8) { ItemStack a = getInventory().getStack(k), b = getInventory().getStack(8); getInventory().setStack(8, a); getInventory().setStack(k, b); k = 8; }
+		if (getInventory().getSelectedSlot() != k) { if (isUsingItem() && getActiveHand() == Hand.MAIN_HAND) stopUsingItem(); getInventory().setSelectedSlot(k); }
+		return true;
+	}
+	boolean hold(Item i) { return getMainHandStack().isOf(i) || hold(slot(i)); }
+
+	float charge() { return getAttackCooldownProgress(0.5f); }
+
+	void hit(Entity e) {
+		boolean players = e == foe, crit = charge() > 0.9f && fallDistance > 0 && !isOnGround() && !isSprinting();
+		attack(e);
+		swingHand(Hand.MAIN_HAND, true);
+		if (players) { hits++; swings++; comboed = 0; if (crit) crits++; }
+	}
+	/** A click into the air: the swing is gone. */
+	void miss() {
+		swingHand(Hand.MAIN_HAND, true);
+		resetTicksSinceLastAttack();
+		swings++;
 	}
 
-	private void walk(double flat, double dist) {
-		boolean close = flat < (style == Style.CRYSTALS ? 2.8 : 1.6 + (4 - lv) * 0.12);
-		forwardSpeed = close ? tap > 0 || lv >= 2 && flat < 1.2 ? -0.6f : 0 : 1;
-		if (--strafeFor <= 0) { strafeFor = 8 + r.nextInt(lv > 2 ? 22 : 40); strafe = r.nextInt(lv == 0 ? 4 : 8) == 0 ? 0 : strafe == 0 ? r.nextBoolean() ? 1 : -1 : -strafe; }
-		sidewaysSpeed = flat < 5 ? strafe * (lv == 0 ? 0.4f : 0.9f) : 0;
-		// good fighters step out of reach while their swing charges, and come back in with it ready
-		if (lv >= 3 && (style == Style.SWORD || style == Style.CARTS) && flat < 5) {
-			float c = getAttackCooldownProgress(0);
-			if (c < (lv == 4 ? 0.52f : 0.5f)) forwardSpeed = flat < (3.2) ? -1 : 0;
-			else if (flat > 1.2) forwardSpeed = 1;
-			tap = 0;
+	boolean use(Hand h) {
+		boolean ok = interactionManager.interactItem(this, getEntityWorld(), getStackInHand(h), h).isAccepted();
+		if (ok && !isUsingItem()) swingHand(h, true);
+		return ok;
+	}
+	boolean throwIt(Item i) { return hold(i) && !getItemCooldownManager().isCoolingDown(getMainHandStack()) && use(Hand.MAIN_HAND); }
+
+	// ------------------------------------------------------------------ blocks
+
+	/** The point on a block it could click from here, or null. */
+	Vec3d click(BlockPos p, double reach) {
+		Vec3d eye = getEyePos(), best = null;
+		double bd = reach * reach;
+		var shape = getEntityWorld().getBlockState(p).getOutlineShape(getEntityWorld(), p);
+		if (shape.isEmpty()) return null;
+		Box o = shape.getBoundingBox().offset(p);
+		Vec3d c = o.getCenter();
+		for (Direction d : Direction.values()) {
+			Vec3d q = c.add(d.getOffsetX() * o.getLengthX() * 0.499, d.getOffsetY() * o.getLengthY() * 0.499, d.getOffsetZ() * o.getLengthZ() * 0.499);
+			if (eye.subtract(q).dotProduct(Vec3d.of(d.getVector())) <= 0) continue; // the far side
+			double e = q.squaredDistanceTo(eye) - (d == Direction.UP ? 0.5 : 0);
+			if (e >= bd) continue;
+			BlockHitResult h = look(q);
+			if (h != null && h.getBlockPos().equals(p)) { bd = e; best = q; }
 		}
-		if (tap > 0 && forwardSpeed > 0) forwardSpeed = 0; // lets go of W for a moment: the next hit knocks back again
-		setSprinting(forwardSpeed > 0.8f && tap == 0 && !(wantCrit && !isOnGround()) && getHungerManager().getFoodLevel() > 6);
-		if (horizontalCollision && isOnGround() || isTouchingWater()) setJumping(true);
-		if (flat > 7 && isOnGround() && isSprinting() && lv > 1) setJumping(true); // sprint-jumps to catch up
+		return best;
+	}
+	private BlockHitResult look(Vec3d q) {
+		Vec3d eye = getEyePos();
+		BlockHitResult h = getEntityWorld().raycast(new RaycastContext(eye, eye.add(q.subtract(eye).multiply(1.02)), RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, this));
+		return h.getType() == HitResult.Type.BLOCK ? h : null;
 	}
 
-	private void sword(double dist) {
-		boolean axe = style == Style.AXE && (foe.isBlocking() || lv > 1 && getHealth() > 8);
-		if (seen < REACT[lv]) return;
-		hold(weapon(axe));
-		float charge = getAttackCooldownProgress(0.5f);
-		double reach = REACH[lv];
-		// jump so the hit lands while falling
-		if (isOnGround() && charge > 0.45f && dist < 3.8 && hitWait == 0 && !wantCrit && r.nextFloat() < (style == Style.AXE ? lv * 0.25f : CRIT[lv]) * 0.35f) { wantCrit = true; setJumping(true); return; }
-		if (wantCrit && isOnGround() && getVelocity().y <= 0 && charge > 0.99f && r.nextInt(3) == 0) wantCrit = false;
-		if (hitWait > 0 || charge < (lv == 0 ? 0.55f : lv == 1 ? 0.8f : 0.94f) || !aimed(foe, reach)) return;
-		if (wantCrit && !isOnGround() && getVelocity().y > -0.08) return; // still going up
-		if (wantCrit) setSprinting(false);
-		hit(foe);
-		wantCrit = false;
-		hitWait = LATE[lv] == 0 ? 0 : r.nextInt(LATE[lv] + 1);
-		if (r.nextFloat() < TAP[lv]) tap = 2 + r.nextInt(2);
+	/** Uses what it holds on a block: false while still turning there. sneak = place against it instead of using it. */
+	boolean clickBlock(BlockPos p, float tolerance) {
+		Vec3d q = click(p, 4.5);
+		if (q == null) return false;
+		if (!face(q, tolerance)) return false;
+		BlockHitResult h = look(q);
+		if (h == null) return false;
+		interactionManager.interactBlock(this, getEntityWorld(), getMainHandStack(), Hand.MAIN_HAND, h);
+		swingHand(Hand.MAIN_HAND, true);
+		return true;
 	}
 
-	/** Shield up while waiting for the own swing, down in time to hit. */
-	private void shield(double dist) {
-		boolean has = getOffHandStack().isOf(Items.SHIELD) && !getItemCooldownManager().isCoolingDown(getOffHandStack());
-		if (isBlocking() || isUsingItem()) {
-			if (--shieldFor <= 0 || !has || dist > 6) { stopUsingItem(); shieldOff = 14 + r.nextInt(16); }
-			else look(foe.getEyePos(), TURN[lv]);
-			return;
+	/** A face of a neighbour to put a block at p against, as {neighbour, point}, or null. */
+	private Object[] against(BlockPos p) {
+		Vec3d eye = getEyePos();
+		Object[] best = null;
+		double bd = 4.5 * 4.5;
+		for (Direction d : Direction.values()) {
+			BlockPos n = p.offset(d);
+			if (!getEntityWorld().getBlockState(n).isSolidBlock(getEntityWorld(), n)) continue;
+			Direction f = d.getOpposite();
+			Vec3d q = Vec3d.ofCenter(n).add(f.getOffsetX() * 0.499, f.getOffsetY() * 0.499, f.getOffsetZ() * 0.499);
+			if (eye.subtract(q).dotProduct(Vec3d.of(f.getVector())) <= 0) continue;
+			double e = q.squaredDistanceTo(eye);
+			if (e >= bd) continue;
+			BlockHitResult h = look(q);
+			if (h != null && h.getBlockPos().equals(n) && h.getSide() == f) { bd = e; best = new Object[]{n, q}; }
 		}
-		if (has && lv > 0 && shieldOff == 0 && dist < 4.5 && getAttackCooldownProgress(0) < 0.5f && r.nextInt(Math.max(2, 5 - lv)) == 0) { setCurrentHand(Hand.OFF_HAND); shieldFor = 8 + r.nextInt(12); }
+		return best;
+	}
+	boolean canPlace(BlockPos p) { return free(p) && against(p) != null; }
+	boolean free(BlockPos p) { return getEntityWorld().getBlockState(p).isReplaceable() && getEntityWorld().getOtherEntities(null, new Box(p), e -> !(e instanceof net.minecraft.entity.ItemEntity) && !(e instanceof net.minecraft.entity.projectile.ProjectileEntity)).isEmpty(); }
+
+	/** Puts the block it holds at p: false while still turning there. */
+	boolean place(BlockPos p, float tolerance) {
+		Object[] a = against(p);
+		if (a == null || !face((Vec3d) a[1], tolerance)) return false;
+		BlockHitResult h = look((Vec3d) a[1]);
+		if (h == null) return false;
+		boolean used = !getEntityWorld().getBlockState(h.getBlockPos()).isOf(net.minecraft.block.Blocks.RESPAWN_ANCHOR);
+		if (used) interactionManager.interactBlock(this, getEntityWorld(), getMainHandStack(), Hand.MAIN_HAND, h);
+		swingHand(Hand.MAIN_HAND, true);
+		return true;
 	}
 
-	private void totem() {
-		if (style == Style.AXE) return;
+	// ------------------------------------------------------------------ staying alive
+
+	private int totemWait, eating, eatWait, pearlWait = 60;
+
+	void totem() {
 		if (getOffHandStack().isOf(Items.TOTEM_OF_UNDYING)) { totemWait = 0; return; }
 		int k = slot(Items.TOTEM_OF_UNDYING);
-		if (k < 0) return;
-		if (++totemWait < TOTEM[lv]) return;
+		if (k < 0 || ++totemWait < sk.totem) return;
 		ItemStack off = getOffHandStack();
 		equipStack(EquipmentSlot.OFFHAND, getInventory().getStack(k));
 		getInventory().setStack(k, off);
 		totemWait = 0;
 	}
 
-	private boolean eat(double dist) {
+	boolean eating() { return eating > 0; }
+
+	/** Eats when it should; true while it chews. below = the health at which it wants to. */
+	boolean eat(float below) {
+		if (eatWait > 0) eatWait--;
 		if (eating > 0) {
-			if (!isUsingItem() || --eating == 0) { eating = 0; if (isUsingItem()) stopUsingItem(); wait = 30; return false; }
-			// backs off while chewing
-			look(foe.getEyePos(), TURN[lv]);
-			forwardSpeed = dist < 9 ? -1 : 0;
-			sidewaysSpeed = strafe;
+			if (!isUsingItem() || --eating == 0) { eating = 0; if (isUsingItem()) stopUsingItem(); eatWait = 25; return false; }
+			aimAtFoe();
+			fwd = dist() < 9 ? -1 : 0;
+			side = (now / 14 & 1) == 0 ? 1 : -1;
 			return true;
 		}
-		float hp = getHealth() + getAbsorptionAmount();
-		boolean hurt = hp < (lv < 2 ? 7 : 11) && (dist > 4 || hp < 6 || lv < 2);
-		if (!hurt && getHungerManager().getFoodLevel() > 8 || wait > 0 || isUsingItem()) return false;
-		if (!hold(Items.GOLDEN_APPLE)) return false;
+		if (health() >= below || eatWait > 0 || isUsingItem() || slot(Items.GOLDEN_APPLE) < 0) return false;
+		hold(Items.GOLDEN_APPLE);
 		setCurrentHand(Hand.MAIN_HAND);
 		eating = 36;
 		return true;
 	}
 
-	private void pearl(double dist) {
-		if (pearlWait > 0 || dist < 13 || lv < 1 || slot(Items.ENDER_PEARL) < 0 || seen < 10) return;
-		// a thrown pearl drops 0.03 a tick at 1.5 blocks a tick
-		double d = Math.min(dist - 1.5, 40), up = Math.toDegrees(0.5 * Math.asin(Math.min(1, 0.03 * d / (1.5 * 1.5))));
-		Vec3d v = foe.getEntityPos().subtract(getEntityPos());
-		setYaw((float) Math.toDegrees(Math.atan2(-v.x, v.z)));
-		setHeadYaw(getYaw());
-		setPitch((float) (-up - Math.toDegrees(Math.atan2(v.y - 1, d))));
-		hold(Items.ENDER_PEARL);
-		interactionManager.interactItem(this, getEntityWorld(), getMainHandStack(), Hand.MAIN_HAND);
-		swingHand(Hand.MAIN_HAND, true);
-		pearlWait = 140;
-	}
+	boolean pearlReady() { return pearlWait <= 0 && slot(Items.ENDER_PEARL) >= 0 && !getItemCooldownManager().isCoolingDown(Items.ENDER_PEARL.getDefaultStack()); }
+	void tickPearl() { if (pearlWait > 0) pearlWait--; }
 
-	// ------------------------------------------------------------------ mace
-
-	/** Wind charge under the feet, up, then down with the mace. */
-	private boolean smash(double dist, double flat) {
-		if (!isOnGround() && (mace > 0 || fallDistance > 2)) {
-			// in the air: steer over them
-			look(foe.getEyePos(), 90);
-			Vec3d d = foe.getEntityPos().subtract(getEntityPos());
-			forwardSpeed = flat > 0.7 ? 1 : 0;
-			setSprinting(flat > 2);
-			if (getVelocity().y < 0) {
-				hold(Items.MACE);
-				if (fallDistance > 1.6 && d.length() < 4.2 && getEyePos().distanceTo(foe.getBoundingBox().getCenter()) < REACH[lv] + 0.8 && canSee(foe) && r.nextFloat() < 0.35f + lv * 0.16f) { look(foe.getBoundingBox().getCenter(), 180); hit(foe); mace = 0; hitWait = 6; }
-			}
-			return true;
-		}
-		if (!isOnGround() || mace > 0 || dist > 9 || slot(Items.WIND_CHARGE) < 0 || getItemCooldownManager().isCoolingDown(Items.WIND_CHARGE.getDefaultStack()) || r.nextInt(26 - lv * 4) != 0) return false;
-		hold(Items.WIND_CHARGE);
-		setPitch(90);
-		jump();
-		interactionManager.interactItem(this, getEntityWorld(), getMainHandStack(), Hand.MAIN_HAND);
-		swingHand(Hand.MAIN_HAND, true);
-		mace = 60;
+	/** Throws a pearl that lands about there. False while still turning. */
+	boolean pearlTo(Vec3d at) {
+		float[] a = throwAt(at, 1.5, 0.03);
+		if (!hold(Items.ENDER_PEARL)) return false;
+		if (!face(a[0], a[1], sk.at(9, 7, 5, 3, 2))) return false;
+		if (!use(Hand.MAIN_HAND)) return false;
+		pearlWait = 90 + r.nextInt(80);
 		return true;
 	}
 
-	// ------------------------------------------------------------------ crystals
-
-	private boolean crystals(double dist) {
-		if (dist > 8 || crystalWait > 0 || seen < REACT[lv]) return false;
-		ServerWorld w = getEntityWorld();
-		float hp = getHealth() + getAbsorptionAmount();
-		boolean brave = getOffHandStack().isOf(Items.TOTEM_OF_UNDYING) || hp > 14;
-		// blow up what stands well: closer to them than to me
-		EndCrystalEntity best = null;
-		double score = 0.4;
-		for (EndCrystalEntity c : w.getEntitiesByClass(EndCrystalEntity.class, getBoundingBox().expand(6), Entity::isAlive)) {
-			double mine = Math.sqrt(squaredDistanceTo(c)), theirs = Math.sqrt(foe.squaredDistanceTo(c));
-			if (theirs > 5.5 || getEyePos().distanceTo(c.getEntityPos().add(0, 1, 0)) > 4.3) continue;
-			double s = 6 - theirs - (brave ? 0.4 : 1) * Math.max(0, 6 - mine) + (c.getY() <= foe.getY() + 0.1 ? 0.4 : 0) + (brave ? 1.5 : 0);
-			if (s > score) { score = s; best = c; }
-		}
-		if (best != null) {
-			look(best.getEntityPos().add(0, 0.8, 0), 180);
-			hit(best);
-			crystalWait = CRYSTAL[lv] / 2 + r.nextInt(3);
-			return true;
-		}
-		// a spot next to them
-		BlockPos f = foe.getBlockPos(), base = null, floor = null;
-		double bs = -99, fs = -99;
-		for (int y = -2; y <= 1; y++) for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
-			BlockPos p = f.add(x, y - 1, z);
-			if (getEyePos().distanceTo(Vec3d.ofCenter(p).add(0, 0.5, 0)) > 4.4) continue;
-			double theirs = Math.sqrt(foe.squaredDistanceTo(Vec3d.ofBottomCenter(p.up()))), mine = Math.sqrt(squaredDistanceTo(Vec3d.ofBottomCenter(p.up()))), s = -theirs + mine * (brave ? 0.35 : 0.8);
-			boolean clear = w.isAir(p.up()) && w.isAir(p.up(2)) && w.getOtherEntities(null, new Box(p.up()).stretch(0, 1, 0)).isEmpty();
-			if (!clear) continue;
-			var st = w.getBlockState(p);
-			if (st.isOf(net.minecraft.block.Blocks.OBSIDIAN) || st.isOf(net.minecraft.block.Blocks.BEDROCK)) { if (s > bs) { bs = s; base = p; } }
-			else if (y == 0 && st.isFullCube(w, p) && w.isAir(p.up(3)) && s > fs) { fs = s; floor = p; }
-		}
-		if (base != null && bs > -3.2 && hold(Items.END_CRYSTAL)) { use(base); crystalWait = Math.max(1, CRYSTAL[lv] / 2 + r.nextInt(2)); return true; }
-		if (floor != null && hold(Items.OBSIDIAN)) { use(floor); crystalWait = Math.max(1, CRYSTAL[lv] / 2 + r.nextInt(3)); return true; }
-		return false;
+	/** The bow or crossbow points where it should. */
+	boolean aimedFar;
+	/** Leads and lifts the shot. speed = blocks per tick. */
+	void shootAt(Vec3d at, double speed) {
+		double t = Math.sqrt(squaredDistanceTo(at)) / speed;
+		Vec3d v = seen(sk.lag).vel;
+		double k = t * sk.at(0, 0.3f, 0.6f, 0.9f, 1);
+		Vec3d q = at.add(v.x * k, 1.0, v.z * k);
+		float[] a = throwAt(q, speed, 0.05);
+		driftYaw += -driftYaw * 0.1f + (float) r.nextGaussian() * sk.err * 0.18f;
+		driftPitch += -driftPitch * 0.1f + (float) r.nextGaussian() * sk.err * 0.12f;
+		turn(a[0] + driftYaw, a[1] + driftPitch);
+		aimedFar = Math.abs(MathHelper.wrapDegrees(a[0] - getYaw())) < sk.at(12, 7, 4, 2.5f, 1.5f) && Math.abs(a[1] - getPitch()) < sk.at(8, 5, 3, 2, 1.2f) && seenFor > 0;
 	}
 
-	private void use(BlockPos p) {
-		Vec3d top = Vec3d.ofCenter(p).add(0, 0.5, 0);
-		look(top, 180);
-		interactionManager.interactBlock(this, getEntityWorld(), getMainHandStack(), Hand.MAIN_HAND, new BlockHitResult(top, Direction.UP, p, false));
-		swingHand(Hand.MAIN_HAND, true);
+	/** Yaw and pitch to throw or shoot something (speed and fall per tick) so that it comes down at a point. */
+	float[] throwAt(Vec3d at, double speed, double gravity) {
+		Vec3d d = at.subtract(getEyePos());
+		double flat = Math.hypot(d.x, d.z);
+		float best = pitchTo(d);
+		double bd = 1e9;
+		for (float p = 60; p >= -52; p -= 1.5f) {
+			double vx = Math.cos(Math.toRadians(p)) * speed, vy = -Math.sin(Math.toRadians(p)) * speed, x = 0, y = 0;
+			for (int t = 0; t < 90; t++) {
+				double nx = x + vx, ny = y + vy;
+				if (nx >= flat) { double k = (flat - x) / Math.max(1e-6, vx), e = Math.abs(y + vy * k - d.y); if (e < bd) { bd = e; best = p; } break; }
+				x = nx; y = ny;
+				vx *= 0.99; vy = vy * 0.99 - gravity;
+				if (y < d.y - 30) break;
+			}
+		}
+		return new float[]{yawTo(d), best};
 	}
-
 }

@@ -185,26 +185,88 @@ final class PvpPages {
 			v.area(cx, y, cw, 46, () -> { c.trainStyle = s.ordinal(); Config.save(); });
 		}
 		y += 51;
-		Style st = Style.values()[Math.max(0, Math.min(cols - 1, c.trainStyle))];
-		y += v.para(ctx, st.about, x, y, w, Theme.TXT, 2) + 6;
-		ctx.drawText(v.tr, "The bot", x, y + 4, Theme.ACC, true);
-		int bx = x + 54, n = Training.LEVELS.length + 1, bw = Math.min(70, (w - 54 - 3 * (n - 1)) / n);
-		for (int i = 0; i < n; i++) { int k = i; v.btn(ctx, bx + i * (bw + 3), y, bw, 16, i == 0 ? "Auto" : Training.LEVELS[i - 1], null, c.trainLevel == i ? Theme.ACC : 0, () -> { c.trainLevel = k; Config.save(); }); }
-		y += 20;
-		ctx.drawText(v.tr, "Armour", x, y + 4, Theme.ACC, true);
-		for (int i = 0; i < 3; i++) { int k = i; v.btn(ctx, bx + i * (Math.max(bw, 60) + 3), y, Math.max(bw, 60), 16, Training.ARMOR[i], null, c.trainArmor == i ? Theme.ACC : 0, () -> { c.trainArmor = k; Config.save(); }); }
-		y += 22;
-		int[] r = c.trainScore.getOrDefault(c.trainStyle + "|" + (c.trainLevel == 0 ? "auto" : c.trainLevel), new int[2]);
-		y += v.para(ctx, (c.trainLevel == 0 ? "Auto gets harder when you win and easier when you lose. " : "") + "Rounds so far: " + r[0] + " won, " + r[1] + " lost.", x, y, w, Theme.MUT, 2) + 5;
+		Style st = Training.style();
+		y += v.para(ctx, st.about, x, y, w, Theme.TXT, 3) + 6;
 		boolean away = v.mc.world != null && !in;
-		v.btn(ctx, x, y, Math.min(180, w / 2), 22, in ? "Start again" : "Enter the training room", "minecraft:iron_sword", Theme.ACC, () -> {
+		v.btn(ctx, x, y, Math.min(190, w / 2), 22, in ? "Start again" : "Enter the training room", "minecraft:iron_sword", Theme.ACC, () -> {
 			if (in) { Training.again(); v.mc.setScreen(null); }
 			else if (away) v.s.confirm("Leave this world?", "The training room is its own world. You'll be disconnected from here.", () -> Training.open(null));
 			else Training.open(null);
 		});
-		y += 28;
-		y += v.para(ctx, "It is a separate world called \"" + Training.WORLD + "\", so nothing you own is at risk. Fights there are recorded like real ones, and your hotbar order is kept between rounds.", x, y, w, Theme.DIM, 4);
+		int[] r = c.trainScore.getOrDefault(c.trainStyle + "|" + (c.trainLevel == 0 ? "auto" : c.trainLevel), new int[2]);
+		v.text(ctx, r[0] + " won, " + r[1] + " lost at this level", x + Math.min(190, w / 2) + 10, y + 7, w - Math.min(190, w / 2) - 10, Theme.MUT);
+		y += 30;
+		// how good
+		String[] lv = new String[Training.LEVELS.length + 1];
+		lv[0] = "Auto";
+		System.arraycopy(Training.LEVELS, 0, lv, 1, lv.length - 1);
+		y = choice(v, ctx, "Level", x, y, w, lv, c.trainLevel, k -> c.trainLevel = k);
+		y += v.para(ctx, switch (c.trainLevel) { case 0 -> "Gets harder when you win and easier when you lose."; case 1 -> "First day with a sword: slow, misses most swings, forgets things."; case 2 -> "Knows a trick or two, but reacts late and hits only up close."; case 3 -> "A solid player: strafes, times its swings, uses most techs now and then."; case 4 -> "Few mistakes, quick hands, all techs."; default -> "Hardly human. For fun."; }, x + 64, y, w - 64, Theme.DIM, 2) + 5;
+		// who
+		ctx.drawText(v.tr, "Opponent", x, y + 8, Theme.ACC, true);
+		int fx = x + 64, fs = 25, per = Math.max(1, (w - 64) / (fs + 3)), n = dev.luca.deflink.pvp.train.Cast.values().length + 1;
+		for (int i = 0; i < n; i++) {
+			int k = i, cx = fx + i % per * (fs + 3), cy = y + i / per * (fs + 3);
+			boolean on = c.trainBot == i, hot = v.my >= top && v.over(cx, cy, fs, fs);
+			Theme.card(ctx, cx, cy, cx + fs, cy + fs, on ? 1 : v.hover("tb" + i, hot));
+			if (i == 0) v.center(ctx, "?", cx + fs / 2 + 1, cy + 9, 0xFFFFFFFF);
+			else face(ctx, dev.luca.deflink.pvp.train.Cast.values()[i - 1], cx + 4, cy + 4, fs - 8);
+			if (on) ctx.fill(cx + 2, cy + fs - 2, cx + fs - 2, cy + fs - 1, Theme.ACC | 0xFF000000);
+			v.area(cx, cy, fs, fs, () -> { c.trainBot = k; Config.save(); });
+		}
+		y += (n + per - 1) / per * (fs + 3) + 2;
+		var who = c.trainBot == 0 ? null : dev.luca.deflink.pvp.train.Cast.values()[Math.min(n - 1, c.trainBot) - 1];
+		y += v.para(ctx, who == null ? "Somebody else every round." : who.name + ", " + who.play.name.toLowerCase(Locale.ROOT) + ". " + who.about, fx, y, w - 64, who == null ? Theme.DIM : Theme.TXT, 2) + 5;
+		String[] pl = new String[dev.luca.deflink.pvp.train.Play.values().length + 1];
+		pl[0] = "Its own";
+		for (var p : dev.luca.deflink.pvp.train.Play.values()) pl[p.ordinal() + 1] = p.name;
+		y = choice(v, ctx, "Playstyle", x, y, w, pl, c.trainPlay, k -> c.trainPlay = k);
+		if (c.trainPlay > 0) y += v.para(ctx, dev.luca.deflink.pvp.train.Play.values()[Math.min(5, c.trainPlay) - 1].about, fx, y, w - 64, Theme.DIM, 2) + 5;
+		// one trick only
+		ctx.drawText(v.tr, "Practise", x, y + 4, Theme.ACC, true);
+		var techs = dev.luca.deflink.pvp.train.Tech.of(st);
+		var only = dev.luca.deflink.pvp.train.Tech.named(c.trainTech);
+		if (only != null && only.style != st) only = null;
+		int tx = fx, ty = y;
+		for (int i = 0; i <= techs.size(); i++) {
+			var t = i == 0 ? null : techs.get(i - 1);
+			String name = t == null ? "Everything" : t.name;
+			int bw = v.tr.getWidth(name) + 14;
+			if (tx + bw > x + w && tx > fx) { tx = fx; ty += 19; }
+			v.btn(ctx, tx, ty, bw, 16, name, null, only == t ? Theme.ACC : 0, () -> { c.trainTech = t == null ? "" : t.name(); Config.save(); });
+			tx += bw + 3;
+		}
+		y = ty + 20;
+		if (only != null) {
+			y += v.para(ctx, "The bot does only this: " + only.does, fx, y, w - 64, Theme.TXT, 3) + 2;
+			y += v.para(ctx, "Against it: " + only.beat, fx, y, w - 64, GOOD, 3) + 5;
+		} else y += 2;
+		y = choice(v, ctx, "Speed", x, y, w, new String[]{"Normal", "75%", "50%"}, c.trainSpeed == 100 ? 0 : c.trainSpeed == 75 ? 1 : 2, k -> c.trainSpeed = k == 0 ? 100 : k == 1 ? 75 : 50);
+		y = choice(v, ctx, "Bot's ping", x, y, w, new String[]{"None", "50 ms", "100 ms", "150 ms"}, Math.max(0, Math.min(3, c.trainPing / 50)), k -> c.trainPing = k * 50);
+		y = choice(v, ctx, "Armour", x, y, w, Training.GEAR, c.trainGear, k -> c.trainGear = k);
+		y = choice(v, ctx, "Bot fights", x, y, w, new String[]{"Yes", "No, a moving dummy"}, c.trainDummy ? 1 : 0, k -> c.trainDummy = k == 1);
+		y = choice(v, ctx, "After it", x, y, w, new String[]{"Show the result", "Next round by itself"}, c.trainAuto ? 1 : 0, k -> c.trainAuto = k == 1);
+		y += 4;
+		y += v.para(ctx, "Changes count from the next round; a new style or arena from \"Start again\". It is a separate world called \"" + Training.WORLD + "\", so nothing you own is at risk. Your hotbar order is kept between rounds.", x, y, w, Theme.DIM, 4);
 		return y - y0;
+	}
+
+	/** A line of choices with its name in front. Returns where the next line goes. */
+	private static int choice(FightsView v, DrawContext ctx, String name, int x, int y, int w, String[] what, int now, java.util.function.IntConsumer set) {
+		ctx.drawText(v.tr, name, x, y + 4, Theme.ACC, true);
+		int tx = x + 64;
+		for (int i = 0; i < what.length; i++) {
+			int k = i, bw = Math.max(44, v.tr.getWidth(what[i]) + 14);
+			if (tx + bw > x + w && tx > x + 64) { tx = x + 64; y += 19; }
+			v.btn(ctx, tx, y, bw, 16, what[i], null, now == i ? Theme.ACC : 0, () -> { set.accept(k); Config.save(); });
+			tx += bw + 3;
+		}
+		return y + 20;
+	}
+
+	/** The face of a bot. */
+	static void face(DrawContext ctx, dev.luca.deflink.pvp.train.Cast c, int x, int y, int size) {
+		net.minecraft.client.gui.PlayerSkinDrawer.draw(ctx, dev.luca.deflink.pvp.BotSkins.of(c), x, y, size);
 	}
 
 	// ------------------------------------------------------------------ sounds, combo, music

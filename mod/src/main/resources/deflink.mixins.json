@@ -21,7 +21,8 @@
 		"PlayerListHudMixin",
 		"FightPacketsMixin",
 		"HandledScreenMixin",
-		"WorldMixin"
+		"WorldMixin",
+		"BotSkinMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

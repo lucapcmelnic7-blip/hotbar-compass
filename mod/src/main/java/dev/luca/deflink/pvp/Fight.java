@@ -56,7 +56,12 @@ public final class Fight {
 	/** {time, then for every fighter: health x4 (-1 unknown/gone), x, y, z in tenths, and since 2.4 yaw, pitch, flags, held item}. */
 	public List<int[]> frames = new ArrayList<>();
 	/** The ground from above: side length, blocks per dot, where it starts, and Minecraft's map colours. */
-	public int stride = 8;
+	/** 14 since 2.5: every tick, positions in hundredths, angles in tenths, and the game's own swing, legs, body and hurt. 8 in 2.4 (tenths, whole degrees), 4 before. */
+	public int stride = 14;
+	/** Where things are inside a fighter's numbers. */
+	public static final int YAW = 4, PITCH = 5, FLAGS = 6, HELD = 7, BODY = 8, SWUNG = 9, LEGS = 10, WALK = 11, HURT = 12, USE = 13;
+	/** Position numbers per block. */
+	public int unit() { return stride >= 14 ? 100 : 10; }
 	/** Bits of the flags. */
 	public static final int SNEAK = 1, SWING = 2, USING = 4, GROUND = 8, GLIDE = 16, SWIM = 32, BLOCK = 64, OFFHAND = 128;
 	/** Items that were held; frames say which one by number. */
@@ -68,7 +73,7 @@ public final class Fight {
 	/** Rare moments, see {@link Highlights}. */
 	public final List<Highlights.Hit> best = new ArrayList<>();
 
-	public static final class Thing { public String type = ""; public int end; /** {time, x, y, z in tenths} */ public final List<int[]> path = new ArrayList<>(); }
+	public static final class Thing { public String type = ""; public int end; /** {time, x, y, z} in the same units as the positions */ public final List<int[]> path = new ArrayList<>(); }
 
 	/** A box of blocks. cells: 0 = inside rock, never seen; 1 = air; n = palette n-2. In x, then z, then y. */
 	public static final class Scene {
@@ -160,52 +165,72 @@ public final class Fight {
 	}
 
 	/** Position {x, y, z} at a time, gliding between two samples, or null. */
-	public double[] posAt(int f, int t) {
-		int i = frame(t);
+	public double[] posAt(int f, float t) {
+		int i = frame((int) t);
 		if (i < 0) return null;
 		int[] a = frames.get(i);
 		int o = 1 + f * stride;
 		if (o >= a.length || a[o + 2] == Integer.MIN_VALUE) return null;
-		double[] p = {a[o + 1] / 10.0, a[o + 2] / 10.0, a[o + 3] / 10.0};
-		if (i + 1 < frames.size()) {
-			int[] b = frames.get(i + 1);
-			if (o < b.length && b[o + 2] != Integer.MIN_VALUE && b[0] > a[0]) {
-				double k = Math.max(0, Math.min(1, (t - a[0]) / (double) (b[0] - a[0])));
-				// a pearl or a respawn jumps, it doesn't glide
-				double d = Math.hypot(b[o + 1] - a[o + 1], b[o + 3] - a[o + 3]) / 10;
-				if (d < 6) for (int j = 0; j < 3; j++) p[j] += (b[o + 1 + j] / 10.0 - p[j]) * k;
-			}
+		double u = unit();
+		double[] p = {a[o + 1] / u, a[o + 2] / u, a[o + 3] / u};
+		int[] b = after(i, o, a);
+		if (b != null) {
+			double k = part(a, b, t);
+			// a pearl or a respawn jumps, it doesn't glide
+			double d = Math.hypot(b[o + 1] - a[o + 1], b[o + 3] - a[o + 3]) / u;
+			if (d < (stride >= 14 ? 3.5 : 6)) for (int j = 0; j < 3; j++) p[j] += (b[o + 1 + j] / u - p[j]) * k;
 		}
 		return p;
 	}
+	private int[] after(int i, int o, int[] a) { if (i + 1 >= frames.size()) return null; int[] b = frames.get(i + 1); return o < b.length && b[o + 2] != Integer.MIN_VALUE && b[0] > a[0] ? b : null; }
+	private static float part(int[] a, int[] b, float t) { return Math.max(0, Math.min(1, (t - a[0]) / (float) (b[0] - a[0]))); }
+	private static float turn(float a, float b) { return ((b - a) % 360 + 540) % 360 - 180; }
 
 	/** {yaw, pitch, flags, held item} at a time, turned smoothly; null when unknown or from an old recording. */
-	public float[] poseAt(int f, int t) {
-		int i = frame(t);
+	public float[] poseAt(int f, float t) {
+		int i = frame((int) t);
 		if (i < 0 || stride < 8) return null;
 		int[] a = frames.get(i);
 		int o = 1 + f * stride;
 		if (o >= a.length || a[o + 2] == Integer.MIN_VALUE) return null;
-		float yaw = a[o + 4], pitch = a[o + 5];
-		if (i + 1 < frames.size()) {
-			int[] b = frames.get(i + 1);
-			if (o < b.length && b[o + 2] != Integer.MIN_VALUE && b[0] > a[0]) {
-				float k = Math.max(0, Math.min(1, (t - a[0]) / (float) (b[0] - a[0]))), d = ((b[o + 4] - yaw) % 360 + 540) % 360 - 180;
-				yaw += d * k;
-				pitch += (b[o + 5] - pitch) * k;
-			}
+		float u = stride >= 14 ? 10 : 1, yaw = a[o + YAW] / u, pitch = a[o + PITCH] / u;
+		int[] b = after(i, o, a);
+		if (b != null) { float k = part(a, b, t); yaw += turn(yaw, b[o + YAW] / u) * k; pitch += (b[o + PITCH] / u - pitch) * k; }
+		return new float[]{yaw, pitch, a[o + FLAGS], a[o + HELD]};
+	}
+
+	/** The body as the game drew it: {body yaw, swing 0..1, leg swing, leg position, hurt, ticks using an item}; null in older recordings. */
+	public float[] bodyAt(int f, float t) {
+		int i = frame((int) t);
+		if (i < 0 || stride < 14) return null;
+		int[] a = frames.get(i);
+		int o = 1 + f * stride;
+		if (o >= a.length || a[o + 2] == Integer.MIN_VALUE) return null;
+		float[] r = {a[o + BODY] / 10f, a[o + SWUNG] / 100f, a[o + LEGS] / 100f, a[o + WALK] / 50f, a[o + HURT], a[o + USE]};
+		int[] b = after(i, o, a);
+		if (b != null) {
+			float k = part(a, b, t), sw = b[o + SWUNG] / 100f - r[1];
+			r[0] += turn(r[0], b[o + BODY] / 10f) * k;
+			if (sw < 0) sw += 1; // on to the end of the swing, or into the next one
+			r[1] = (r[1] + sw * k) % 1f;
+			r[2] += (b[o + LEGS] / 100f - r[2]) * k;
+			float w = b[o + WALK] / 50f - r[3];
+			if (w > 0 && w < 4) r[3] += w * k;
+			if (b[o + USE] > r[5]) r[5] += k;
 		}
-		return new float[]{yaw, pitch, a[o + 6], a[o + 7]};
+		return r;
 	}
 
 	/** How far through a swing (0..1), 0 = not swinging. */
-	public float swingAt(int f, int t) {
+	public float swingAt(int f, float t) {
+		float[] g = bodyAt(f, t);
+		if (g != null) return g[1];
 		if (stride < 8) return 0;
 		int o = 1 + f * stride;
-		for (int i = frame(t), n = 0; i >= 0 && n < 6; i--, n++) {
+		for (int i = frame((int) t), n = 0; i >= 0 && n < 6; i--, n++) {
 			int[] a = frames.get(i);
 			if (t - a[0] > 300) break;
-			if (o < a.length && (a[o + 6] & SWING) != 0) return Math.max(0.01f, (t - a[0]) / 300f);
+			if (o < a.length && (a[o + FLAGS] & SWING) != 0) return Math.max(0.01f, (t - a[0]) / 300f);
 		}
 		return 0;
 	}
@@ -411,7 +436,7 @@ public final class Fight {
 				fr.add(r);
 				last = f;
 			}
-			o.add("fr", fr);
+			o.add(stride >= 14 ? "fr14" : "fr", fr); // 2.4 shows such a fight without its map instead of a wrong one
 		}
 		o.addProperty("st", stride);
 		JsonArray hd = new JsonArray();
@@ -484,10 +509,11 @@ public final class Fight {
 				if (x.a < -1 || x.a >= n || x.b < -1 || x.b >= n || !Float.isFinite(x.v)) continue;
 				f.ev.add(x);
 			}
-			if (o.has("fr")) {
+			String key = o.has("fr14") ? "fr14" : "fr";
+			if (o.has(key)) {
 				int[] last = new int[0];
-				for (JsonElement e : o.getAsJsonArray("fr")) {
-					if (f.frames.size() >= 6000) break;
+				for (JsonElement e : o.getAsJsonArray(key)) {
+					if (f.frames.size() >= 13000) break;
 					JsonArray r = e.getAsJsonArray();
 					int[] a = new int[r.size()];
 					for (int i = 0; i < a.length; i++) {
@@ -498,14 +524,15 @@ public final class Fight {
 					last = a;
 				}
 			}
-			f.stride = o.has("st") && o.get("st").getAsInt() == 8 ? 8 : 4;
+			int st = o.has("st") ? o.get("st").getAsInt() : 4;
+			f.stride = key.equals("fr14") ? 14 : st == 8 ? 8 : 4;
 			if (o.has("held")) for (JsonElement e : o.getAsJsonArray("held")) if (f.held.size() < 500) f.held.add(e.getAsString());
 			if (o.has("things")) for (JsonElement e : o.getAsJsonArray("things")) {
 				if (f.things.size() >= 1500) break;
 				JsonArray r = e.getAsJsonArray();
 				Thing x = new Thing();
 				x.type = r.get(0).getAsString(); x.end = r.get(1).getAsInt();
-				for (int i = 2; i + 3 < r.size() && x.path.size() < 400; i += 4) x.path.add(new int[]{r.get(i).getAsInt(), r.get(i + 1).getAsInt(), r.get(i + 2).getAsInt(), r.get(i + 3).getAsInt()});
+				for (int i = 2; i + 3 < r.size() && x.path.size() < 700; i += 4) x.path.add(new int[]{r.get(i).getAsInt(), r.get(i + 1).getAsInt(), r.get(i + 2).getAsInt(), r.get(i + 3).getAsInt()});
 				if (!x.path.isEmpty() && x.type.matches("[a-z_]{1,40}")) f.things.add(x);
 			}
 			if (o.has("scene")) {

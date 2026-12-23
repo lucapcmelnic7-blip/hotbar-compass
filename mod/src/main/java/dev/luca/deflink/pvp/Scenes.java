@@ -22,16 +22,17 @@ final class Scenes {
 	private static final int[][] SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
 	static Fight.Scene capture(Fight f, World w, List<Object[]> changes) {
+		int u = f.unit();
 		int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
-		for (int[] a : f.frames) for (int o = 1; o + 7 < a.length; o += 8) {
+		for (int[] a : f.frames) for (int o = 1; o + f.stride - 1 < a.length; o += f.stride) {
 			if (a[o + 2] == Integer.MIN_VALUE) continue;
-			int x = Math.floorDiv(a[o + 1], 10), y = Math.floorDiv(a[o + 2], 10), z = Math.floorDiv(a[o + 3], 10);
-			if (o > 1 && a[3] != Integer.MIN_VALUE && (Math.abs(x - Math.floorDiv(a[2], 10)) > 60 || Math.abs(z - Math.floorDiv(a[4], 10)) > 60)) continue;
+			int x = Math.floorDiv(a[o + 1], u), y = Math.floorDiv(a[o + 2], u), z = Math.floorDiv(a[o + 3], u);
+			if (o > 1 && a[3] != Integer.MIN_VALUE && (Math.abs(x - Math.floorDiv(a[2], u)) > 60 || Math.abs(z - Math.floorDiv(a[4], u)) > 60)) continue;
 			x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
 		}
 		if (x0 > x1) return null;
 		Fight.Scene s = new Fight.Scene();
-		s.w = Math.min(80, x1 - x0 + 25); s.d = Math.min(80, z1 - z0 + 25); s.h = Math.min(48, y1 - y0 + 15);
+		s.w = Math.min(100, x1 - x0 + 41); s.d = Math.min(100, z1 - z0 + 41); s.h = Math.min(60, y1 - y0 + 24);
 		s.x = (x0 + x1) / 2 - s.w / 2; s.z = (z0 + z1) / 2 - s.d / 2; s.y = Math.max(w.getBottomY(), y0 - 6);
 		s.h = Math.min(s.h, w.getTopYInclusive() + 1 - s.y);
 		if (s.h < 3) return null;
@@ -42,9 +43,9 @@ final class Scenes {
 		boolean[] seen = new boolean[n];
 		int[] queue = new int[n];
 		int head = 0, tail = 0;
-		for (int[] a : f.frames) for (int o = 1; o + 7 < a.length; o += 8) {
+		for (int[] a : f.frames) for (int o = 1; o + f.stride - 1 < a.length; o += f.stride) {
 			if (a[o + 2] == Integer.MIN_VALUE) continue;
-			int i = s.index(Math.floorDiv(a[o + 1], 10), Math.floorDiv(a[o + 2], 10) + 1, Math.floorDiv(a[o + 3], 10));
+			int i = s.index(Math.floorDiv(a[o + 1], u), Math.floorDiv(a[o + 2], u) + 1, Math.floorDiv(a[o + 3], u));
 			if (i >= 0 && !seen[i]) { seen[i] = true; queue[tail++] = i; }
 		}
 		s.cells = new short[n];

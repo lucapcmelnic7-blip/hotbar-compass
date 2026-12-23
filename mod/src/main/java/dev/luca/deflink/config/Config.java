@@ -266,15 +266,21 @@ public class Config {
 	public boolean showPings = true, myPing = true;
 	/** Training room: what, how strong (0 = adapts to you), which armour, and rounds won and lost with each. */
 	public int trainStyle = 0, trainLevel = 0, trainArmor = 1;
+	/** trainBot: which one (0 = a new one every round), trainPlay: 0 = its own, trainTech: only this trick, trainPing in ms, trainSpeed in percent, trainGear: 0 = the kit's own armour. */
+	public int trainBot = 0, trainPlay = 0, trainPing = 0, trainSpeed = 100, trainGear = 0;
+	public String trainTech = "";
+	public boolean trainDummy = false, trainAuto = false;
 	public java.util.Map<String, int[]> trainScore = new java.util.HashMap<>();
 	public boolean showBotFights = true;
 	/** Combo counter next to the crosshair; sounds for hits (event -> game sound or "file:name"); music during fights. */
-	public boolean comboCounter = true, fightMusic = true;
+	public boolean comboCounter = false, fightMusic = false;
+	/** 2.5 turned these extras off once for everybody; after that they stay as you set them. */
+	public boolean calmExtras = false;
 	public float hitVolume = 0.6f, fightMusicVolume = 0.5f;
-	public java.util.Map<String, String> hitSounds = new java.util.HashMap<>(java.util.Map.of("hit", "minecraft:entity.experience_orb.pickup", "crit", "minecraft:block.amethyst_block.chime", "pop", "minecraft:block.bell.use", "kill", "minecraft:entity.player.levelup", "hurt", ""));
+	public java.util.Map<String, String> hitSounds = new java.util.HashMap<>(java.util.Map.of("hit", "", "crit", "", "pop", "", "kill", "", "hurt", ""));
 	public java.util.List<String> fightSongs = new java.util.ArrayList<>();
 	/** Record fights with players for the recap; tell me when one is ready; warn when someone I have notes on shows up. */
-	public boolean fightRecaps = true, fightToast = true, enemyWarn = true;
+	public boolean fightRecaps = true, fightToast = false, enemyWarn = true;
 	public float panelDark = 0.68f;
 	/** Animations: 0 none, 1 some, 2 all. */
 	public int animations = 2;
@@ -369,6 +375,9 @@ public class Config {
 		if (hideFrom == null) hideFrom = new LinkedHashMap<>();
 		if (wheel == null || wheel.size() != 8) wheel = d.wheel;
 		if (hitSounds == null) hitSounds = d.hitSounds;
+		if (!calmExtras) { calmExtras = true; comboCounter = fightMusic = fightToast = false; hitSounds = d.hitSounds; }
+		if (trainTech == null) trainTech = "";
+		if (trainSpeed < 50 || trainSpeed > 100) trainSpeed = 100;
 		if (fightSongs == null) fightSongs = new java.util.ArrayList<>();
 		if (trainScore == null) trainScore = new java.util.HashMap<>();
 		if (cosmetics == null) cosmetics = new LinkedHashMap<>();

@@ -22,7 +22,7 @@ The **PvP** page shows what really happened: health over time, a replay seen fro
 
 It is made from what the game shows your client anyway, and appears only after the fight, never during it.
 
-- **Training room**: a bot that fights like a player, with sword, axe, mace, crystals or carts, in five strengths
+- **Training room**: five arenas (a colosseum, a frost ring, a temple in the sky, a crystal valley, a red canyon) and ten bots with their own look and playstyle. Sword, axe and shield, mace, crystals or carts, five levels from first day to hardly human. Practise one tech at a time, slow the fight down, or give the bot a ping
 - **Rare highlights** to collect: ten hits in a row, a crossbow cart, one against three...
 - **Progress** week by week, and the one thing to work on next
 - **Combo counter, your own hit sounds and fight music**

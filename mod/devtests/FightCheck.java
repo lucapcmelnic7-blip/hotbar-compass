@@ -41,7 +41,7 @@ public class FightCheck {
 		f.scene = s; f.held.add("minecraft:bow*");
 		Fight.Thing t = new Fight.Thing(); t.type = "arrow"; t.end = 900; t.path.add(new int[]{100, 1, 2, 3}); t.path.add(new int[]{200, 4, 5, 6}); f.things.add(t);
 		f.best.addAll(Highlights.find(f));
-		f.frames.add(new int[]{0, 80, 10, 640, -30, 350, 10, 2, 1}); f.frames.add(new int[]{100, 80, 10, 640, -30, 10, 20, 0, 1});
+		f.stride = 8; f.frames.add(new int[]{0, 80, 10, 640, -30, 350, 10, 2, 1}); f.frames.add(new int[]{100, 80, 10, 640, -30, 10, 20, 0, 1});
 		Fight g = Fight.load(f.save());
 		ok(g != null && Arrays.equals(g.scene.cells, s.cells) && g.scene.palette.equals(s.palette) && Arrays.equals(g.scene.changes.get(0), s.changes.get(0)) && g.scene.index(-7, 61, 10) == 24, "the 3D scene is read back");
 		ok(g.things.size() == 1 && Arrays.equals(g.things.get(0).path.get(1), t.path.get(1)) && g.held.equals(f.held) && g.best.equals(f.best), "arrows, items and highlights too");
@@ -78,7 +78,7 @@ public class FightCheck {
 		ok(!in.isEmpty() && in.get(0).text().startsWith("You died with 2 totems"), in.isEmpty() ? "no insights" : in.get(0).text());
 		ok(in.stream().anyMatch(i -> i.text().contains("Rival was left with 2.5 hearts")), "says how close it was");
 		ok(f.turning() != null && Math.abs(f.turning()[1]) == 15, "turning point " + Arrays.toString(f.turning()));
-		f.frames.add(new int[]{0, 80, 10, 640, -30}); f.frames.add(new int[]{200, 76, 20, 640, -30, 40, 5, 6, 7}); f.frames.add(new int[]{400, -1, 1, Integer.MIN_VALUE, 3, 40, 5, 6, 7}); f.frames.add(new int[]{600, 70, 1000, 640, 3, 40, 5, 6, 7});
+		f.stride = 8; f.frames.add(new int[]{0, 80, 10, 640, -30}); f.frames.add(new int[]{200, 76, 20, 640, -30, 40, 5, 6, 7}); f.frames.add(new int[]{400, -1, 1, Integer.MIN_VALUE, 3, 40, 5, 6, 7}); f.frames.add(new int[]{600, 70, 1000, 640, 3, 40, 5, 6, 7});
 		ok(f.hpAt(0, 250) == 19 && f.hpAt(1, 100) == -1 && f.posAt(1, 100) == null && f.posAt(0, 450) == null, "samples with gaps");
 		ok(Math.abs(f.posAt(0, 100)[0] - 1.5) < 1e-6, "glides between samples");
 		f.map = new byte[16]; f.mapN = 4; f.map[3] = -7;

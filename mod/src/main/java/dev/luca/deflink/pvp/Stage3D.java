@@ -81,6 +81,8 @@ public final class Stage3D {
 	public double cx, cy, cz;
 	public float yaw, pitch, fov = 70;
 	public int time;
+	/** The same, between two milliseconds. */
+	public float exact;
 	/** Whose eyes it is (not drawn), or -1. */
 	public int eyes = -1;
 	Matrix4f projection = new Matrix4f();
@@ -117,7 +119,7 @@ public final class Stage3D {
 			int[] a = f.frames.get(i - 1), b = f.frames.get(i);
 			int o = 1 + k * f.stride;
 			float d = 0;
-			if (o + 3 < a.length && o + 3 < b.length && a[o + 2] != Integer.MIN_VALUE && b[o + 2] != Integer.MIN_VALUE) d = (float) Math.hypot(b[o + 1] - a[o + 1], b[o + 3] - a[o + 3]) / 10;
+			if (o + 3 < a.length && o + 3 < b.length && a[o + 2] != Integer.MIN_VALUE && b[o + 2] != Integer.MIN_VALUE) d = (float) Math.hypot(b[o + 1] - a[o + 1], b[o + 3] - a[o + 3]) / f.unit();
 			walked[k][i] = walked[k][i - 1] + (d > 4 ? 0 : d);
 		}
 		states = new PlayerEntityRenderState[f.who.size()];
@@ -130,7 +132,9 @@ public final class Stage3D {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		UUID id;
 		try { id = UUID.fromString(w.uuid.replaceFirst("(.{8})(.{4})(.{4})(.{4})(.{12})", "$1-$2-$3-$4-$5")); } catch (Exception e) { id = UUID.nameUUIDFromBytes(w.name.getBytes()); }
-		skins.put(w.uuid, DefaultSkinHelper.getSkinTextures(id));
+		SkinTextures bot = BotSkins.of(id);
+		skins.put(w.uuid, bot != null ? bot : DefaultSkinHelper.getSkinTextures(id));
+		if (bot != null) return;
 		var e = mc.getNetworkHandler() == null ? null : mc.getNetworkHandler().getPlayerListEntry(id);
 		if (e != null) { skins.put(w.uuid, e.getSkinTextures()); return; }
 		UUID q = id;
@@ -159,8 +163,8 @@ public final class Stage3D {
 	private int deathOf(int i) { int t = -1; for (Fight.Ev e : f.ev) if (e.k == 'd' && e.a == i && e.t <= time) t = e.t; return t; }
 
 	private PlayerEntityRenderState person(int i) {
-		double[] p = f.posAt(i, time);
-		float[] q = f.poseAt(i, time);
+		double[] p = f.posAt(i, exact);
+		float[] q = f.poseAt(i, exact), body = f.bodyAt(i, exact);
 		if (p == null) return null;
 		float hp = f.hpAt(i, time);
 		int died = deathOf(i);
@@ -177,10 +181,11 @@ public final class Stage3D {
 		s.skinTextures = skins.get(w.uuid);
 		s.x = p[0]; s.y = p[1]; s.z = p[2];
 		s.id = Integer.MIN_VALUE + i;
-		s.age = time / 50f;
+		s.age = exact / 50f;
 		s.width = 0.6f; s.height = 1.8f; s.standingEyeHeight = 1.62f;
 		s.relativeHeadYaw = Math.max(-45, Math.min(45, turn));
 		s.bodyYaw = q[0] - s.relativeHeadYaw;
+		if (body != null) { s.bodyYaw = body[0]; s.relativeHeadYaw = ((q[0] - body[0]) % 360 + 540) % 360 - 180; }
 		s.pitch = q[1];
 		s.isInSneakingPose = (fl & Fight.SNEAK) != 0;
 		s.isGliding = (fl & Fight.GLIDE) != 0;
@@ -193,16 +198,20 @@ public final class Stage3D {
 		s.limbSwingAmplitude = Math.min(1, sp * 4);
 		float next = k + 1 < f.frames.size() ? walked[i][k + 1] : walked[i][k], part = k + 1 < f.frames.size() ? Math.max(0, Math.min(1, (time - f.frames.get(k)[0]) / (float) Math.max(1, f.frames.get(k + 1)[0] - f.frames.get(k)[0]))) : 0;
 		s.limbSwingAnimationProgress = (walked[i][k] + (next - walked[i][k]) * part) * 3.6f;
-		s.handSwingProgress = f.swingAt(i, time);
+		if (body != null) { s.limbSwingAmplitude = body[2]; s.limbSwingAnimationProgress = body[3]; }
+		s.limbAmplitudeInverse = 1;
+		s.handSwingProgress = body != null ? body[1] : f.swingAt(i, exact);
+		s.preferredArm = net.minecraft.util.Arm.RIGHT;
 		s.deathTime = dead ? Math.min(20, (time - died) / 50f) : 0;
 		s.hurt = dead;
-		for (Fight.Ev e : f.ev) if (e.k == 'h' && e.b == i && time >= e.t && time - e.t < 400) s.hurt = true;
+		if (body != null) s.hurt |= body[4] > 0;
+		else for (Fight.Ev e : f.ev) if (e.k == 'h' && e.b == i && time >= e.t && time - e.t < 400) s.hurt = true;
 		s.capeVisible = true;
 		int hands = (int) q[3];
 		ItemStack main = stack(hands & 1023), off = stack(hands >> 10 & 1023);
 		s.isUsingItem = (fl & Fight.USING) != 0;
 		s.activeHand = (fl & Fight.OFFHAND) != 0 ? Hand.OFF_HAND : Hand.MAIN_HAND;
-		s.itemUseTime = s.isUsingItem ? 12 : 0;
+		s.itemUseTime = s.isUsingItem ? body != null ? body[5] : 12 : 0;
 		boolean block = (fl & Fight.BLOCK) != 0, bow = s.isUsingItem && main.isOf(Items.BOW), xbow = main.isOf(Items.CROSSBOW);
 		s.rightHandItem = main; s.leftHandItem = off;
 		s.rightArmPose = block && !((fl & Fight.OFFHAND) != 0) ? BipedEntityModel.ArmPose.BLOCK : bow ? BipedEntityModel.ArmPose.BOW_AND_ARROW : xbow ? BipedEntityModel.ArmPose.CROSSBOW_HOLD : main.isEmpty() ? BipedEntityModel.ArmPose.EMPTY : BipedEntityModel.ArmPose.ITEM;
@@ -223,6 +232,15 @@ public final class Stage3D {
 		projection = new Matrix4f().perspective((float) Math.toRadians(fov), w / (float) Math.max(1, h), 0.05f, 400);
 		view = new Matrix4f().rotateX((float) Math.toRadians(pitch)).rotateY((float) Math.toRadians(yaw + 180));
 		seek();
+	}
+
+	/** How far one can look from a point before a wall is in the way. */
+	public double clear(double x, double y, double z, double dx, double dy, double dz, double max) {
+		for (double d = 0.4; d < max; d += 0.2) {
+			int i = f.scene.index((int) Math.floor(x + dx * d), (int) Math.floor(y + dy * d), (int) Math.floor(z + dz * d));
+			if (i >= 0 && cells[i] > 1 && palette[cells[i]].isOpaqueFullCube()) return Math.max(1.6, d - 0.5);
+		}
+		return max;
 	}
 
 	/** World to menu pixels: {x, y, distance}, or null when behind. */
@@ -375,8 +393,8 @@ public final class Stage3D {
 		int[] a = t.path.get(0), b = a;
 		for (int[] p : t.path) { if (p[0] <= time) { a = p; b = p; } else { b = p; break; } }
 		// standing still in between keeps no samples: only glide between close ones
-		float k = b[0] - a[0] > 0 && b[0] - a[0] < 250 ? (time - a[0]) / (float) (b[0] - a[0]) : 0;
-		double x = (a[1] + (b[1] - a[1]) * k) / 10, y = (a[2] + (b[2] - a[2]) * k) / 10, z = (a[3] + (b[3] - a[3]) * k) / 10;
+		float k = b[0] - a[0] > 0 && b[0] - a[0] < 250 ? (exact - a[0]) / (b[0] - a[0]) : 0, u = f.unit();
+		double x = (a[1] + (b[1] - a[1]) * k) / u, y = (a[2] + (b[2] - a[2]) * k) / u, z = (a[3] + (b[3] - a[3]) * k) / u;
 		MinecraftClient game = MinecraftClient.getInstance();
 		net.minecraft.client.render.entity.state.EntityRenderState es = null;
 		if (t.type.equals("end_crystal")) {
@@ -389,7 +407,7 @@ public final class Stage3D {
 			es = c;
 		}
 		if (es != null) {
-			es.x = x; es.y = y; es.z = z; es.age = time / 50f;
+			es.x = x; es.y = y; es.z = z; es.age = exact / 50f;
 			game.getEntityRenderDispatcher().render(es, new CameraRenderState(), x - cx, y - cy, z - cz, ms, queue);
 			return;
 		}
