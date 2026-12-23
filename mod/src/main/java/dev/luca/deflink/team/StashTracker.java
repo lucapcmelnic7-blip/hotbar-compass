@@ -35,6 +35,7 @@ public final class StashTracker {
 	static void reset() { sentSig.clear(); }
 
 	public static void tick(MinecraftClient mc) {
+		loadOwn();
 		if (!Config.get().shareStash || mc.player == null || mc.world == null) { openPos = null; return; }
 		boolean container = mc.currentScreen instanceof HandledScreen<?> && !(mc.currentScreen instanceof InventoryScreen)
 				&& !(mc.currentScreen instanceof CreativeInventoryScreen);
@@ -54,6 +55,7 @@ public final class StashTracker {
 					if (other.compareTo(pos) < 0) pos = other;
 				}
 				openPos = pos;
+				ChestFinder.opened(pos);
 				first = null;
 				openBlock = mc.world.getBlockState(pos).getBlock().getName().getString();
 			}
@@ -82,6 +84,35 @@ public final class StashTracker {
 		emptyTicks = 0;
 		openPos = null;
 		last = null;
+	}
+
+	/** Chests I opened while not in a team. */
+	private static final Map<String, JsonObject> OWN = new LinkedHashMap<>();
+	private static boolean ownLoaded, ownDirty, ownShown;
+	private static long ownSaved;
+
+	private static java.nio.file.Path ownFile() { return Config.dataDir().resolve("chests.json"); }
+
+	private static void loadOwn() {
+		if (!ownLoaded) {
+			ownLoaded = true;
+			try {
+				if (java.nio.file.Files.exists(ownFile())) for (var e : com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(ownFile())).getAsJsonObject().entrySet()) OWN.put(e.getKey(), e.getValue().getAsJsonObject());
+			} catch (Exception e) { dev.luca.deflink.util.SafeFiles.quarantine(ownFile()); }
+		}
+		boolean alone = !TeamActions.inTeam();
+		if (alone && !ownShown) OWN.forEach((k, v) -> TeamStore.get().readStash(k, v));
+		ownShown = alone;
+		if (ownDirty && System.currentTimeMillis() - ownSaved > 20_000) flush();
+	}
+
+	public static void flush() {
+		if (!ownDirty) return;
+		ownDirty = false;
+		ownSaved = System.currentTimeMillis();
+		JsonObject o = new JsonObject();
+		OWN.forEach(o::add);
+		try { dev.luca.deflink.util.SafeFiles.writeString(ownFile(), o.toString()); } catch (Exception ignored) {}
 	}
 
 	/** Counts a stack, and what's inside it if it's a shulker box or bundle. */
@@ -116,6 +147,13 @@ public final class StashTracker {
 			for (Map.Entry<String, Integer> e : items.entrySet()) { if (n++ >= 128) break; o.addProperty(e.getKey(), e.getValue()); }
 			d.add("items", o);
 		}
-		TeamStore.get().sendEvent("stash", d);
+		// with a team the host keeps it; alone it stays on this PC
+		if (TeamActions.inTeam()) { TeamStore.get().sendEvent("stash", d); return; }
+		d.addProperty("time", System.currentTimeMillis());
+		d.addProperty("by", TeamStore.get().myName());
+		TeamStore.get().readStash(key, d);
+		if (d.has("remove")) OWN.remove(key); else OWN.put(key, d);
+		while (OWN.size() > 1000) OWN.remove(OWN.keySet().iterator().next());
+		ownDirty = true;
 	}
 }

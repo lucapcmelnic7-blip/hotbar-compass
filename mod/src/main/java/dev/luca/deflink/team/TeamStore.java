@@ -306,6 +306,7 @@ public final class TeamStore {
 	}
 
 	public void toast(String text, String sub, String item, int color, Request req) {
+		if (Status.quiet() && req == null) return; // don't disturb
 		Toast t = new Toast();
 		t.text = text; t.sub = sub; t.item = item; t.color = color; t.time = System.currentTimeMillis(); t.request = req;
 		toasts.add(t);

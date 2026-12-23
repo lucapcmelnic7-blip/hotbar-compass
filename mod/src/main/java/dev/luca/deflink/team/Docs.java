@@ -58,6 +58,7 @@ public final class Docs {
 				if (e.getValue().isJsonObject()) kind(k.getKey()).put(e.getKey(), e.getValue().getAsJsonObject());
 		if (m.has("week") && m.get("week").isJsonObject()) week = m.getAsJsonObject("week");
 		if (m.has("clock")) clock = Wire.lng(m, "clock", 0) - System.currentTimeMillis();
+		dev.luca.deflink.pvp.Enemies.welcome();
 		WAITING.clear();
 		version++;
 	}
@@ -65,6 +66,7 @@ public final class Docs {
 	static void received(JsonObject m) {
 		String k = Wire.str(m, "kind", ""), id = Wire.str(m, "id", "");
 		version++;
+		if (k.equals("enemy")) dev.luca.deflink.pvp.Enemies.received(id, m.has("doc") ? m.getAsJsonObject("doc") : null);
 		if (!m.has("doc")) { kind(k).remove(id); return; }
 		JsonObject d = m.getAsJsonObject("doc");
 		kind(k).put(id, d);
@@ -77,6 +79,7 @@ public final class Docs {
 			case "note" -> { if (!mine) ts.toast(doc.name() + " left a voice note", VoiceNotes.where(doc), "minecraft:goat_horn", 0xFF7FD4FF, null); }
 			case "photo" -> { if (!mine) ts.toast(doc.name() + " added a photo", Wire.str(d, "title", "Photo album"), "minecraft:painting", 0xFFFFD37F, null); }
 			case "project" -> { if (!mine) ts.toast("New project: " + Wire.str(d, "title", ""), "by " + doc.name(), "minecraft:beacon", 0xFF8FE388, null); }
+			case "fight" -> { if (!mine) ts.toast(doc.name() + " shared a fight", Wire.str(d, "title", ""), "minecraft:iron_sword", 0xFFFFD24A, null); }
 			case "award" -> Awards.arrived(doc);
 			default -> {}
 		}
@@ -96,7 +99,7 @@ public final class Docs {
 	}
 
 	public static boolean mayRemove(String kind, Doc d) {
-		return kind.equals("note") || kind.equals("project") || d.by().equals(TeamStore.get().myUuid()) || TeamStore.get().isAdmin();
+		return kind.equals("note") || kind.equals("project") || kind.equals("enemy") || d.by().equals(TeamStore.get().myUuid()) || TeamStore.get().isAdmin();
 	}
 
 	public static JsonObject week() { return week; }

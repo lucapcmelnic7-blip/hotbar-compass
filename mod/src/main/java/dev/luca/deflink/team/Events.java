@@ -138,7 +138,7 @@ public final class Events {
 		d.addProperty("srv", StateSender.currentServer(mc));
 		d.add("drops", drops);
 		TeamStore.get().sendEvent("death", d);
-		stat("deaths");
+		Deaths.mine(p);
 		var src = p.getRecentDamageSource();
 		if (p.isOnFire() || p.isInLava() || src != null && src.isIn(net.minecraft.registry.tag.DamageTypeTags.IS_FIRE)) Docs.count("lava", 1);
 	}
@@ -203,6 +203,7 @@ public final class Events {
 	/** Every sound the game plays passes through here (totem pops). */
 	public static void onSound(SoundInstance s) {
 		Identifier id = s.getId();
+		if ("minecraft".equals(id.getNamespace()) && !s.isRelative()) dev.luca.deflink.pvp.Fights.onSound(id.getPath(), s.getX(), s.getY(), s.getZ());
 		if (!"minecraft".equals(id.getNamespace()) || !id.getPath().equals("item.totem.use")) return;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player == null || mc.world == null || s.isRelative()) return;
@@ -330,7 +331,7 @@ public final class Events {
 				ts.deaths.removeIf(o -> o.from.equals(d.from));
 				if (cfg.deathBeacon) ts.deaths.add(d);
 				if (!mine) {
-					ts.toast(name + " died", "Beacon at their death spot", "minecraft:totem_of_undying", 0xFFFF5555, null);
+					ts.toast(name + " died", ts.stats.containsKey(from) ? "Death number " + (Deaths.count(from) + 1) : "Beacon at their death spot", "minecraft:totem_of_undying", 0xFFFF5555, null);
 					Warnings.died(from);
 				}
 			}
@@ -338,6 +339,8 @@ public final class Events {
 			case "wp" -> ts.readWaypoint(m);
 			case "stash" -> ts.readStash(Wire.str(m, "key", ""), m);
 			case "kill" -> { if (!mine) ts.addKill(Wire.str(m, "killer", "?"), Wire.str(m, "victim", "?")); }
+			case "ruler" -> Ruler.received(m, from, name, mine);
+			case "gphoto" -> GroupPhoto.received(m, from, name, mine);
 			case "duo", "duo_go" -> DuoEmotes.received(m, from, name, mine);
 			case "wscreen" -> { if (!mine) dev.luca.deflink.browser.SharedScreens.received(from, name, m); }
 			case "streak" -> { if (!mine) Streaks.fromTeammate(name, Wire.str(m, "title", ""), Wire.num(m, "n", 0), Wire.num(m, "tier", 2)); }
@@ -355,7 +358,10 @@ public final class Events {
 				}
 			}
 			case "stat" -> {
-				if (m.has("stats")) ts.stats.put(from, m.getAsJsonObject("stats"));
+				if (m.has("stats")) {
+					JsonObject now = m.getAsJsonObject("stats"), old = ts.stats.put(from, now);
+					if (Wire.str(m, "stat", "").equals("deaths")) Deaths.changed(from, name, old, now, mine);
+				}
 			}
 			case "onway" -> {
 				String req = Wire.str(m, "req", "");

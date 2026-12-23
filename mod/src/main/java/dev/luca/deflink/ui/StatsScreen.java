@@ -14,7 +14,7 @@ import java.util.Map;
 /** Team stats: kills, deaths, K/D and totems popped, best first. Plus the recent kill feed. */
 public class StatsScreen extends PanelScreen {
 	public StatsScreen(Screen parent) {
-		super("Team stats", parent, 360, 240);
+		super("Team stats", parent, 360, 260);
 	}
 
 	@Override
@@ -42,17 +42,21 @@ public class StatsScreen extends PanelScreen {
 		rows.sort((a, b) -> Integer.compare((Integer) b[1], (Integer) a[1]));
 		int rank = 0;
 		for (Object[] r : rows) {
-			if (y > py + ph - 80) break;
+			if (y > py + ph - 96) break;
 			TeamStore.Member m = (TeamStore.Member) r[0];
 			int k = (Integer) r[1], d = (Integer) r[2], p = (Integer) r[3];
-			if (rank % 2 == 1) ctx.fill(x, y - 2, x + w, y + 12, 0xFF18181C);
-			TeamHud.head(ctx, m.uuid, cols[0], y - 1, 10);
-			ctx.drawText(textRenderer, m.name, cols[0] + 14, y, rank == 0 && k > 0 ? 0xFFFFD24A : TXT, false);
+			if (rank % 2 == 1) ctx.fill(x, y - 2, x + w, y + 21, 0x28000000);
+			JsonObject st = ts.stats.get(m.uuid);
+			TeamHud.head(ctx, m.uuid, cols[0], y, 16);
+			String how = st == null ? "" : dev.luca.deflink.team.Deaths.mostly(st);
+			ctx.drawText(textRenderer, dev.luca.deflink.team.Deaths.title(st), cols[0] + 21, y + 10, 0xFFFFB347, false);
+			if (!how.isEmpty()) ctx.drawText(textRenderer, textRenderer.trimToWidth("died " + how, x + w - cols[1] - 2), cols[1], y + 10, DIM, false);
+			ctx.drawText(textRenderer, m.name, cols[0] + 21, y, rank == 0 && k > 0 ? 0xFFFFD24A : TXT, false);
 			ctx.drawText(textRenderer, String.valueOf(k), cols[1], y, 0xFF7CE07C, false);
 			ctx.drawText(textRenderer, String.valueOf(d), cols[2], y, 0xFFFF8080, false);
 			ctx.drawText(textRenderer, d == 0 ? (k == 0 ? "-" : k + ".0") : String.format(java.util.Locale.ROOT, "%.2f", k / (double) d), cols[3], y, TXT, false);
 			ctx.drawText(textRenderer, String.valueOf(p), cols[4], y, 0xFFFFD24A, false);
-			y += 14;
+			y += 24;
 			rank++;
 		}
 		// recent kills

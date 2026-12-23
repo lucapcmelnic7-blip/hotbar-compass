@@ -83,8 +83,9 @@ final class AlbumView extends View {
 		List<Docs.Doc> l = Docs.of("photo");
 		if (open != null) { one(ctx, l); return; }
 		String key = DeflinkClient.photoKey.getBoundKeyLocalizedText().getString();
-		text(ctx, l.size() + " photo" + (l.size() == 1 ? "" : "s") + "  ·  press " + key + " while playing to add one", x, y + 5, w - 110, MUT);
-		btn(ctx, x + w - 100, y, 100, 18, "Take a photo", "minecraft:spyglass", Theme.ACC, () -> Photos.take(""));
+		text(ctx, l.size() + " photo" + (l.size() == 1 ? "" : "s") + "  ·  " + key + " while playing adds one, hold it for a group photo", x, y + 5, w - 200, MUT);
+		btn(ctx, x + w - 84, y, 84, 18, "Take a photo", null, Theme.ACC, () -> Photos.take(""));
+		btn(ctx, x + w - 172, y, 84, 18, "Group photo", null, 0, dev.luca.deflink.team.GroupPhoto::start);
 		if (l.isEmpty()) { empty(ctx, "minecraft:painting", "The album is empty", "Photos are kept with the place, the date and which teammates were there. Everyone in the team sees them."); return; }
 		int top = y + 24, cols = Math.max(2, w / 170), gap = 6, cw = (w - gap * (cols - 1)) / cols, ih = cw * 9 / 16, rh = ih + 24 + gap;
 		ctx.enableScissor(x - 2, top, x + w + 2, y + h);
@@ -97,7 +98,7 @@ final class AlbumView extends View {
 			Theme.card(ctx, cx, cy - up, cx + cw, cy + ih + 24 - up, f);
 			picture(ctx, d, cx + 2, cy + 2 - up, cw - 4, ih, true);
 			String t = Wire.str(d.d(), "title", "");
-			text(ctx, t.isEmpty() ? Photos.place(d) : t, cx + 5, cy + ih + 5 - up, cw - 10, TXT);
+			text(ctx, t.isEmpty() ? (Wire.bool(d.d(), "group") ? "Group photo, " : "") + Photos.place(d) : t, cx + 5, cy + ih + 5 - up, cw - 10, TXT);
 			text(ctx, d.name() + "  ·  " + ago(Docs.mine(d.time())), cx + 5, cy + ih + 14 - up, cw - 10, DIM);
 			area(cx, cy, cw, ih + 24, () -> { open(d.id()); s.reopen(); });
 		}

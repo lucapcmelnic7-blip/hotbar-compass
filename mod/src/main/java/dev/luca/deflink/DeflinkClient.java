@@ -68,8 +68,12 @@ public class DeflinkClient implements ClientModInitializer {
 		shotKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.screenshot", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		noteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.note", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_X, cat));
 		photoKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.photo", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_I, cat));
+		chestKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.chests", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, cat));
+		rulerKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.ruler", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_U, cat));
+		fightKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.fight", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
 		KeyBinding.Category visualsCat = KeyBinding.Category.create(Identifier.of(MOD_ID, "visuals"));
 		emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.emotes", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Y, visualsCat));
+		reactKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.react", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, visualsCat));
 		wardrobeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.deflink.wardrobe", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, visualsCat));
 
 		CompassHud compass = new CompassHud();
@@ -82,9 +86,18 @@ public class DeflinkClient implements ClientModInitializer {
 				(ctx, tc) -> {
 					Safe.run("team HUD", () -> TeamHud.render(ctx, tc));
 				});
+		HudElementRegistry.addLast(Identifier.of(MOD_ID, "together"), (ctx, tc) -> Safe.run("together", () -> {
+			dev.luca.deflink.team.Ruler.renderHud(ctx);
+			dev.luca.deflink.team.ChestFinder.renderHud(ctx);
+			dev.luca.deflink.cosmetics.JoinIn.render(ctx);
+			dev.luca.deflink.cosmetics.Reactions.render(ctx);
+			dev.luca.deflink.hud.Pings.render(ctx);
+			dev.luca.deflink.team.GroupPhoto.render(ctx, MinecraftClient.getInstance().textRenderer, ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight());
+		}));
 		dev.luca.deflink.ui.PauseCard.register();
 		WorldRenderEvents.BEFORE_ENTITIES.register(ctx -> Safe.run("pets", () -> dev.luca.deflink.cosmetics.Pets.render(ctx)));
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("marks", () -> MarkRenderer.render(ctx)));
+		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("ruler", () -> { dev.luca.deflink.team.Ruler.renderWorld(ctx); dev.luca.deflink.team.ChestFinder.renderWorld(ctx); }));
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("world effects", () -> WorldFx.render(ctx)));
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("cosmetic fx", () -> dev.luca.deflink.cosmetics.FxRender.render(ctx)));
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("browser screen", () -> dev.luca.deflink.browser.BrowserHud.renderWorld(ctx)));
@@ -113,9 +126,15 @@ public class DeflinkClient implements ClientModInitializer {
 			if (world.isClient()) {
 				dev.luca.deflink.cosmetics.Cosmetics.combat();
 				dev.luca.deflink.cosmetics.KillEffects.onAttack(entity);
+				Safe.run("fight recap", () -> dev.luca.deflink.pvp.Fights.onAttack(entity));
 			}
 			return net.minecraft.util.ActionResult.PASS;
 		});
+		net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback.EVENT.register((client, player, clicks) -> {
+			if (clicks > 0) Safe.run("fight recap", dev.luca.deflink.pvp.Fights::onSwing);
+			return false;
+		});
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_LOAD.register((e, w) -> Safe.run("fight recap", () -> dev.luca.deflink.pvp.Fights.onSpawn(e)));
 		// weekly awards: blocks placed and mined
 		net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents.AFTER.register((world, player, pos, state) -> dev.luca.deflink.team.Docs.count("mined", 1));
 		// cosmetics on players
@@ -147,6 +166,8 @@ public class DeflinkClient implements ClientModInitializer {
 			if (HostServer.isRunning() || !cfg.teamAddress.isBlank() || dev.luca.deflink.net.Link.isTeamCode(cfg.inviteCode)) TeamClient.get().start();
 		}));
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+			Safe.run("player notes", dev.luca.deflink.pvp.Enemies::flush);
+			Safe.run("own chests", dev.luca.deflink.team.StashTracker::flush);
 			Safe.run("update", dev.luca.deflink.team.Updates::onExit);
 			Safe.run("voice stop", Voice::stop);
 			Safe.run("lines stop", dev.luca.deflink.stream.Lines::stop);
@@ -185,6 +206,13 @@ public class DeflinkClient implements ClientModInitializer {
 		Safe.run("awards", () -> dev.luca.deflink.team.Awards.tick(mc));
 		Safe.run("death markers", () -> Events.tick(mc));
 		Safe.run("team list", dev.luca.deflink.net.TeamDirectory::tick);
+		Safe.run("status", () -> dev.luca.deflink.team.Status.tick(mc));
+		Safe.run("death counter", dev.luca.deflink.team.Deaths::tick);
+		Safe.run("group photo", () -> dev.luca.deflink.team.GroupPhoto.tick(mc));
+		Safe.run("fight recap", () -> dev.luca.deflink.pvp.Fights.tick(mc));
+		Safe.run("player notes", () -> dev.luca.deflink.pvp.Enemies.tick(mc));
+		Safe.run("ruler", () -> dev.luca.deflink.team.Ruler.tick(mc));
+		Safe.run("chest search", dev.luca.deflink.team.ChestFinder::tick);
 		Safe.run("duo emotes", () -> dev.luca.deflink.team.DuoEmotes.tick(mc));
 		if (mc.world != null && mc.world.getTime() % 1200 == 0) Safe.run("keys", dev.luca.deflink.net.Ident::savePins);
 		Safe.run("keys", () -> keys(mc));
@@ -200,6 +228,9 @@ public class DeflinkClient implements ClientModInitializer {
 			mc.setScreen(s);
 		}
 		while (emoteKey.wasPressed()) if (mc.currentScreen == null && mc.player != null) mc.setScreen(new dev.luca.deflink.ui.EmoteWheelScreen());
+		while (reactKey.wasPressed()) if (mc.currentScreen == null && mc.player != null) mc.setScreen(new dev.luca.deflink.ui.ReactionWheelScreen());
+		while (chestKey.wasPressed()) if (mc.currentScreen == null && mc.player != null) mc.setScreen(new dev.luca.deflink.ui.StashScreen(null));
+		while (fightKey.wasPressed()) if (mc.currentScreen == null) dev.luca.deflink.ui.FightsView.openLast();
 		while (wardrobeKey.wasPressed()) if (mc.currentScreen == null) mc.setScreen(DeflinkScreen.open(true, DeflinkScreen.Tab.WARDROBE));
 		while (openKey.wasPressed()) {
 			if (mc.currentScreen != null) continue;
@@ -218,7 +249,8 @@ public class DeflinkClient implements ClientModInitializer {
 		}
 		while (pingKey.wasPressed()) {} // handled below by watching the key itself
 		pingKey(mc);
-		while (photoKey.wasPressed()) if (mc.currentScreen == null && mc.player != null) dev.luca.deflink.team.Photos.take("");
+		while (photoKey.wasPressed()) {} // handled below: tap or hold
+		photoKey(mc);
 		while (noteKey.wasPressed()) {} // VoiceNotes watches the key itself
 		while (shotKey.wasPressed()) Images.sendScreenshot("team");
 		if (wheelKey.isPressed() && mc.currentScreen == null && mc.player != null) {
@@ -228,11 +260,11 @@ public class DeflinkClient implements ClientModInitializer {
 		dev.luca.deflink.ui.AskScreen.openNext(mc);
 	}
 
-	public static KeyBinding emoteKey, wardrobeKey;
+	public static KeyBinding emoteKey, wardrobeKey, reactKey, fightKey, chestKey, rulerKey;
 
 	/** Every Deflink key, for the key editor in the menu. */
 	public static KeyBinding[] allKeys() {
-		return new KeyBinding[]{openKey, pingKey, talkKey, noteKey, photoKey, muteKey, deafenKey, emoteKey, wheelKey, shotKey, wardrobeKey, panicKey};
+		return new KeyBinding[]{openKey, pingKey, talkKey, noteKey, photoKey, chestKey, rulerKey, fightKey, muteKey, deafenKey, emoteKey, reactKey, wheelKey, shotKey, wardrobeKey, panicKey};
 	}
 
 	private static net.minecraft.client.gui.screen.Screen pendingScreen;
@@ -245,6 +277,21 @@ public class DeflinkClient implements ClientModInitializer {
 	private static boolean setUpAlready() {
 		Config c = Config.get();
 		return c.hostOnStart || !c.teamAddress.isBlank() || dev.luca.deflink.net.Link.isTeamCode(c.inviteCode);
+	}
+
+	private static long photoDownAt;
+
+	/** Tap = photo for the album, hold = group photo with everyone near you. */
+	private static void photoKey(MinecraftClient mc) {
+		boolean down = mc.player != null && mc.currentScreen == null && held(photoKey);
+		long now = System.currentTimeMillis();
+		if (down && photoDownAt == 0) photoDownAt = now;
+		else if (down && photoDownAt > 0 && now - photoDownAt >= 450) { photoDownAt = -1; dev.luca.deflink.team.GroupPhoto.start(); }
+		else if (!down && photoDownAt != 0) {
+			boolean tap = photoDownAt > 0 && mc.currentScreen == null && mc.player != null;
+			photoDownAt = 0;
+			if (tap) dev.luca.deflink.team.Photos.take("");
+		}
 	}
 
 	private static boolean pingDown, wheelOpened;

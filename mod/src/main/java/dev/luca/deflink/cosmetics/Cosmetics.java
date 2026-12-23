@@ -28,6 +28,8 @@ public final class Cosmetics {
 	/** Emote playing per player (uuid without dashes): id + when it started. */
 	private static final Map<String, long[]> emoteStart = new ConcurrentHashMap<>();
 	private static final Map<String, String> emoteId = new ConcurrentHashMap<>();
+	/** Who somebody is dancing along with (uuid without dashes); missing = nobody, they lead. */
+	private static final Map<String, String> LEAD = new ConcurrentHashMap<>();
 	private static final Map<String, Integer> WALKING = new java.util.HashMap<>();
 	private static boolean started, dirty = true;
 	private static long lastWatch, lastPublish;
@@ -56,11 +58,26 @@ public final class Cosmetics {
 						MinecraftClient.getInstance().execute(() -> KillEffects.play(fx, at, KillEffects.findBody(at)));
 					return;
 				}
+				String react = Wire.str(e, "r", "");
+				if (!react.isEmpty()) {
+					MinecraftClient.getInstance().execute(() -> { if (sees(uuid)) Reactions.show(uuid, react); });
+					return; // it only repeats the emote for older versions
+				}
 				String id = Wire.str(e, "e", "");
 				MinecraftClient.getInstance().execute(() -> {
 					if (!sees(uuid)) return;
-					if (id.isEmpty() || Catalog.emote(id) == null) { emoteId.remove(uuid); emoteStart.remove(uuid); }
-					else { emoteId.put(uuid, id); emoteStart.put(uuid, new long[]{System.currentTimeMillis()}); }
+					if (id.isEmpty() || Catalog.emote(id) == null) { emoteId.remove(uuid); emoteStart.remove(uuid); LEAD.remove(uuid); return; }
+					long now = System.currentTimeMillis(), at = now - Math.max(0, Math.min(600_000, Wire.lng(e, "s", 0)));
+					// dancing along: exactly in step with the leader as I see them, whatever the delay on the line
+					String with = Wire.str(e, "w", "");
+					if (with.matches("[0-9a-f]{32}") && !with.equals(uuid)) {
+						LEAD.put(uuid, with);
+						if (id.equals(emoteId.get(with)) && emoteStart.get(with) != null) at = emoteStart.get(with)[0];
+						burst(uuid);
+					} else LEAD.remove(uuid);
+					emoteId.put(uuid, id);
+					emoteStart.put(uuid, new long[]{at});
+					follow(uuid);
 				});
 			}
 		});
@@ -214,6 +231,82 @@ public final class Cosmetics {
 
 	// ------------------------------------------------------------------ emotes
 
+	/** Whom this player is dancing along with: the leader's id, or their own when they lead (or dance alone). */
+	static String leadOf(UUID uuid) { String i = id(uuid); return LEAD.getOrDefault(i, i); }
+
+	/** How many are doing this leader's emote right now, the leader included. */
+	static int together(String lead) {
+		int n = 0;
+		for (String u : emoteId.keySet()) if (LEAD.getOrDefault(u, u).equals(lead)) n++;
+		return Math.max(1, n);
+	}
+
+	/** Do what this player is doing, in step with them. */
+	public static void join(PlayerEntity p) {
+		Object[] e = emoteOf(p.getUuid());
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (e == null || mc.player == null) return;
+		Catalog.Emote em = Catalog.emote((String) e[0]);
+		long t = (Long) e[1];
+		boolean late = em != null && em.ms() > 0 && t > em.ms() * 0.6; // nearly over: do it once from the start instead
+		begin((String) e[0], late ? 0 : t, leadOf(p.getUuid()), true);
+		burst(id(mc.player.getUuid()));
+	}
+
+	/** My leader started something else: I go along. */
+	private static void follow(String leader) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.player == null || mc.world == null) return;
+		if (!leader.equals(LEAD.get(id(mc.player.getUuid()))) || emoteOf(mc.player.getUuid()) == null) return;
+		for (PlayerEntity p : mc.world.getPlayers())
+			if (id(p.getUuid()).equals(leader)) {
+				Object[] e = emoteOf(p.getUuid());
+				if (e != null && !((String) e[0]).startsWith("duo_") && p.squaredDistanceTo(mc.player) < 12 * 12) join(p);
+				return;
+			}
+	}
+
+	/** A few notes when somebody joins in. */
+	private static void burst(String uuid) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.world == null) return;
+		for (PlayerEntity p : mc.world.getPlayers()) {
+			if (!id(p.getUuid()).equals(uuid)) continue;
+			for (int i = 0; i < 6; i++) {
+				double a = i * Math.PI / 3;
+				SoftFx.add(SoftFx.NOTE, p.getX() + Math.cos(a) * 0.6, p.getY() + 1.6, p.getZ() + Math.sin(a) * 0.6).vel(Math.cos(a) * 0.03, 0.05, Math.sin(a) * 0.03)
+						.size(0.12f, 0.12f).life(1.1f).col(net.minecraft.util.math.MathHelper.hsvToRgb(i / 6f, 0.6f, 1f));
+			}
+			return;
+		}
+	}
+
+	/** A pose for a group photo: like an emote, but the camera stays where it is. */
+	public static void pose(String id) { begin(id, 0, "", false); }
+
+	private static void begin(String id, long since, String lead, boolean camera) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.player == null) return;
+		String me = id(mc.player.getUuid());
+		if (lead.equals(me)) lead = "";
+		emoteId.put(me, id);
+		emoteStart.put(me, new long[]{System.currentTimeMillis() - since});
+		if (lead.isEmpty()) LEAD.remove(me); else LEAD.put(me, lead);
+		// see yourself do it (like Essential); back to normal when it ends
+		if (camera && Config.get().emoteCamera && mc.options.getPerspective() == net.minecraft.client.option.Perspective.FIRST_PERSON) {
+			mc.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT);
+			cameraChanged = true;
+		}
+		JsonObject e = new JsonObject();
+		e.addProperty("e", id);
+		if (since > 0) e.addProperty("s", since);
+		if (!lead.isEmpty()) e.addProperty("w", lead);
+		CosmeticNet.emote(mc.player.getUuid().toString(), e);
+	}
+
+	/** Pictures and tests only: somebody else does this emote. */
+	public static void testOther(UUID uuid, String id) { emoteId.put(id(uuid), id); emoteStart.put(id(uuid), new long[]{System.currentTimeMillis()}); }
+
 	public static void playEmote(String id) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player == null) return;
@@ -221,18 +314,10 @@ public final class Cosmetics {
 		if (id == null || id.isEmpty() || id.equals(emoteId.get(me))) {
 			emoteId.remove(me);
 			emoteStart.remove(me);
-			id = "";
-		} else {
-			emoteId.put(me, id);
-			emoteStart.put(me, new long[]{System.currentTimeMillis()});
-			// see yourself do it (like Essential); back to normal when it ends
-			if (Config.get().emoteCamera && mc.options.getPerspective() == net.minecraft.client.option.Perspective.FIRST_PERSON) {
-				mc.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT);
-				cameraChanged = true;
-			}
-		}
+			LEAD.remove(me);
+		} else { begin(id, 0, "", true); return; }
 		JsonObject e = new JsonObject();
-		e.addProperty("e", id);
+		e.addProperty("e", "");
 		CosmeticNet.emote(mc.player.getUuid().toString(), e);
 	}
 
@@ -355,6 +440,8 @@ public final class Cosmetics {
 		remote.clear();
 		emoteId.clear();
 		emoteStart.clear();
+		LEAD.clear();
+		Reactions.clear();
 		DeflinkClient.LOGGER.debug("Cosmetics: cleared");
 	}
 }

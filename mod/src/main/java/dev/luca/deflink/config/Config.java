@@ -262,6 +262,10 @@ public class Config {
 	public boolean liveScene = true;
 	/** Snow over the holidays, bats around Halloween. */
 	public boolean seasons = true;
+	/** Ping numbers on teammates and in the Tab list; my own in the corner. */
+	public boolean showPings = true, myPing = true;
+	/** Record fights with players for the recap; tell me when one is ready; warn when someone I have notes on shows up. */
+	public boolean fightRecaps = true, fightToast = true, enemyWarn = true;
 	public float panelDark = 0.68f;
 	/** Animations: 0 none, 1 some, 2 all. */
 	public int animations = 2;

@@ -25,6 +25,10 @@ public final class MateState {
 	public float hp = 20, maxHp = 20, absorption;
 	public int food = 20;
 	public boolean dead;
+	/** What they say they are doing ("Building"), or "". */
+	public String status = "";
+	/** Their ping to the server they play on, or -1. */
+	public int ping = -1;
 	public final ItemStack[] armor = new ItemStack[]{ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY}; // head..feet
 	public ItemStack offhand = ItemStack.EMPTY;
 	public ItemStack hand = ItemStack.EMPTY;
@@ -67,6 +71,8 @@ public final class MateState {
 			if (hp + absorption < before - 0.5f) hurtAt = receivedAt;
 		}
 		dead = Wire.bool(m, "dead");
+		ping = Math.max(-1, Math.min(9999, Wire.num(m, "ms", -1)));
+		status = Status.clean(Wire.str(m, "st", ""));
 		if (m.has("armor")) {
 			JsonArray a = m.getAsJsonArray("armor");
 			for (int i = 0; i < 4 && i < a.size(); i++) armor[i] = stack(a.get(i));

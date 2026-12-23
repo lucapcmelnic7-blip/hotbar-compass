@@ -29,7 +29,7 @@ import java.util.function.Consumer;
  */
 final class TeamDocs {
 	/** kind -> most docs kept (oldest go first) */
-	private static final Map<String, Integer> KINDS = Map.of("project", 60, "poll", 80, "note", 300, "photo", 600, "award", 104);
+	private static final Map<String, Integer> KINDS = Map.of("project", 60, "poll", 80, "note", 300, "photo", 600, "award", 104, "fight", 80, "enemy", 200);
 	private static final Set<String> COUNTERS = Set.of("kills", "deaths", "pops", "lava", "msgs", "deposited", "placed", "mined", "dist", "mins");
 	private static final int MAX_DOC = 8_000, MAX_BLOB = 2_500_000;
 	private static final long MAX_BLOBS = 600L * 1024 * 1024;
@@ -115,8 +115,8 @@ final class TeamDocs {
 				if (!m.has("doc") || !m.get("doc").isJsonObject()) return;
 				JsonObject d = m.getAsJsonObject("doc").deepCopy();
 				if (d.toString().length() > MAX_DOC) return;
-				// projects are everyone's; the rest can only be changed by who made it (or an admin)
-				if (cur != null && !kind.equals("project") && !mayManage) return;
+				// projects and notes on enemies are everyone's; the rest can only be changed by who made it (or an admin)
+				if (cur != null && !kind.equals("project") && !kind.equals("enemy") && !mayManage) return;
 				// who made it, when, the votes and who heard it aren't up to the sender
 				d.addProperty("by", cur == null ? from : Wire.str(cur, "by", from));
 				d.addProperty("name", cur == null ? me.name : Wire.str(cur, "name", me.name));
@@ -139,7 +139,7 @@ final class TeamDocs {
 			}
 			case "remove" -> {
 				// notes stay "until someone deletes them", so anyone can; projects too
-				if (cur == null || !(mayManage || kind.equals("note") || kind.equals("project"))) return;
+				if (cur == null || !(mayManage || kind.equals("note") || kind.equals("project") || kind.equals("enemy"))) return;
 				remove(kind, all, id);
 			}
 			case "vote" -> {

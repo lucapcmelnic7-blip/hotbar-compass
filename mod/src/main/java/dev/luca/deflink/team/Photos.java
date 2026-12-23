@@ -15,29 +15,57 @@ import net.minecraft.util.Identifier;
 import org.lwjgl.system.MemoryUtil;
 
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /** The team's photo album: pictures of the game with the place, the date and who was there. */
 public final class Photos {
 	private Photos() {}
 
-	private static boolean armed;
+	private static boolean armed, group, hudWas;
+	private static int wait;
+	private static Runnable after;
 	private static String title = "";
 
 	/** Take a picture for the album (menus close first). */
 	public static void take(String name) {
 		if (!TeamClient.get().isOnline()) { TeamStore.get().notice("Not connected to your team"); return; }
-		title = name == null ? "" : name;
+		arm(name == null ? "" : name, false, null);
+	}
+
+	/** The picture at the end of a group photo countdown; then runs once it is taken (or couldn't be). */
+	static void group(Runnable then) { arm("", true, then); }
+
+	private static void arm(String name, boolean all, Runnable then) {
+		if (armed) return;
+		MinecraftClient mc = MinecraftClient.getInstance();
+		title = name;
+		group = all;
+		after = then;
 		armed = true;
-		MinecraftClient.getInstance().setScreen(null);
+		wait = 2; // the next whole frame is drawn without the HUD, your hand and the names
+		hudWas = mc.options.hudHidden;
+		mc.options.hudHidden = true;
+		mc.setScreen(null);
+	}
+
+	private static void disarm() {
+		armed = false;
+		MinecraftClient.getInstance().options.hudHidden = hudWas;
+		Runnable a = after;
+		after = null;
+		if (a != null) a.run();
 	}
 
 	/** End of a frame: the finished picture is there. */
 	public static void frameEnd() {
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if (!armed || mc.currentScreen != null || mc.player == null || mc.world == null) return;
-		armed = false;
+		if (!armed) return;
+		if (mc.currentScreen != null || mc.player == null || mc.world == null) { disarm(); return; }
+		if (--wait > 0) return;
+		boolean all = group;
 		JsonObject d = new JsonObject();
 		if (!title.isBlank()) d.addProperty("title", title.trim());
 		d.addProperty("x", (int) Math.floor(mc.player.getX()));
@@ -49,9 +77,14 @@ public final class Photos {
 		JsonArray with = new JsonArray();
 		TeamStore ts = TeamStore.get();
 		for (AbstractClientPlayerEntity p : mc.world.getPlayers())
-			if (p != mc.player && ts.isMateName(p.getName().getString()) && p.squaredDistanceTo(mc.player) < 64 * 64) with.add(p.getName().getString());
+			if (p != mc.player && ts.isMateName(p.getName().getString()) && p.squaredDistanceTo(mc.player) < (all ? 24 * 24 : 64 * 64)) with.add(p.getName().getString());
 		d.add("with", with);
-		ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(), img -> {
+		if (all) d.addProperty("group", true);
+		List<String> names = new ArrayList<>();
+		names.add(ts.myName());
+		for (var n : with) names.add(n.getAsString());
+		String caption = all ? String.join(", ", names) : "", team = ts.teamName;
+		try { ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(), img -> {
 			int w, h;
 			int[] px;
 			try (NativeImage i = img) { w = i.getWidth(); h = i.getHeight(); px = i.copyPixelsArgb(); }
@@ -64,6 +97,7 @@ public final class Photos {
 					g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
 					g.drawImage(full, 0, 0, ow, oh, null);
 					g.dispose();
+					if (all) caption(out, team, caption);
 					byte[] jpg = jpeg(out, 0.9f);
 					if (jpg.length > 1_700_000) jpg = jpeg(out, 0.75f);
 					String id = Docs.newId();
@@ -80,7 +114,31 @@ public final class Photos {
 					DeflinkClient.LOGGER.warn("Photo failed", e);
 				}
 			});
-		});
+		}); } finally { disarm(); }
+	}
+
+	/** Who is on it and when, written along the bottom of a group photo. */
+	private static void caption(BufferedImage im, String team, String names) {
+		try {
+			int w = im.getWidth(), h = im.getHeight(), bar = h / 9;
+			var g = im.createGraphics();
+			g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			g.setPaint(new java.awt.GradientPaint(0, h - bar * 1.6f, new java.awt.Color(0, 0, 0, 0), 0, h, new java.awt.Color(0, 0, 0, 200)));
+			g.fillRect(0, h - bar * 2, w, bar * 2);
+			g.setColor(java.awt.Color.WHITE);
+			int size = bar * 2 / 5;
+			java.awt.Font f;
+			do f = new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, size); while (g.getFontMetrics(f).stringWidth(names) > w - bar && --size > 9);
+			g.setFont(f);
+			g.drawString(names, bar / 2, h - bar * 2 / 5);
+			g.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, bar / 4));
+			g.setColor(new java.awt.Color(255, 255, 255, 190));
+			String day = new java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.ENGLISH).format(new java.util.Date());
+			g.drawString((team.isEmpty() ? "" : team + "  ·  ") + day, bar / 2, h - bar * 2 / 5 - size - bar / 10);
+			g.dispose();
+		} catch (Throwable e) { // a PC without fonts: the names are in the album anyway
+			DeflinkClient.LOGGER.debug("No caption", e);
+		}
 	}
 
 	static byte[] jpeg(BufferedImage bi, float q) throws Exception {

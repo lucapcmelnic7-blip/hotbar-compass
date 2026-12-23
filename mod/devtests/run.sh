@@ -12,6 +12,9 @@ java -cp "$OUT/chess:$GSON_JAR" dev.luca.deflink.team.ChessTest
 echo "== games"
 javac -cp "$GSON_JAR" -d "$OUT/games" $SRC/team/games/{Engine,Checkers,Battleship,Poker}.java GamesTest.java
 java -cp "$OUT/games:$GSON_JAR" dev.luca.deflink.team.games.GamesTest
+echo "== fight recap"
+javac -cp "$GSON_JAR" -d "$OUT/fight" $SRC/pvp/Fight.java FightCheck.java
+java -cp "$OUT/fight:$GSON_JAR" dev.luca.deflink.pvp.FightCheck
 echo "== team connection"
 javac -cp "$GSON_JAR" -d "$OUT/net" $(find stubs/host -name '*.java') $SRC/net/{HostServer,Outbox,Wire,Link,Mqtt,Pipe,Relay,TeamClient,TeamDocs,Version,Ident,Direct}.java $SRC/util/SafeFiles.java TinyBroker.java TeamTest.java DirectTest.java
 java -cp "$OUT/net:$GSON_JAR" dev.luca.deflink.net.TeamTest

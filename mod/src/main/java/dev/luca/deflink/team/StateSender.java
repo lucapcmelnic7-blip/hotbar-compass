@@ -164,6 +164,9 @@ public final class StateSender {
 		else hidden.add("server");
 		s.add("hidden", hidden);
 		s.addProperty("popAt", Events.lastSelfPop);
+		int ms = dev.luca.deflink.hud.Pings.mine();
+		if (ms > 0) s.addProperty("ms", ms / 5 * 5); // steps of 5, so it isn't new every time
+		if (!Status.shown().isEmpty()) s.addProperty("st", Status.shown());
 		// tells teammates they can open my screen any time (Settings > Privacy)
 		if (dev.luca.deflink.config.Config.get().shareScreenNoAsk || dev.luca.deflink.config.Config.get().controlNoAsk) s.addProperty("watch", true);
 		return s;
@@ -224,6 +227,9 @@ public final class StateSender {
 		if (args[0] instanceof Text v0 && v0.getString().equals(me)) {
 			// any vanilla death line about me (catches instant respawn, where the game never shows me dead)
 			Streaks.died();
+			String by = args.length > 1 && args[1] instanceof Text t ? t.getString() : "";
+			Deaths.message(tc.getKey(), !by.isEmpty() && !by.equals(me) && MinecraftClient.getInstance().getNetworkHandler() != null
+					&& MinecraftClient.getInstance().getNetworkHandler().getPlayerListEntry(by) != null);
 			ClientPlayerEntity p = MinecraftClient.getInstance().player;
 			if (p != null && TeamClient.get().isOnline()) ownDeath(p);
 		}
@@ -234,7 +240,9 @@ public final class StateSender {
 		// kill feed: anything involving the team; I report my own kills and deaths to teammates elsewhere
 		if (killer.equals(me) || victim.equals(me)) Events.kill(killer, victim);
 		else if (ts.isMateName(killer) || ts.isMateName(victim)) ts.addKill(killer, victim);
+		if (!victim.equals(me)) dev.luca.deflink.pvp.Fights.killed(victim);
 		if (killer.equals(me) && !victim.equals(me)) {
+			dev.luca.deflink.pvp.Fights.killed(victim);
 			dev.luca.deflink.cosmetics.KillEffects.onMyKill(victim);
 			Events.stat("kills");
 			Map<String, Config.Mark> marks = Config.get().marks;

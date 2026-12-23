@@ -13,5 +13,9 @@
   "key.deflink.mute": "Mute mic (team call)",
   "key.deflink.deafen": "Deafen (team call)",
   "key.deflink.note": "Voice note (hold = record, tap = listen)",
-  "key.deflink.photo": "Photo for the team album"
+  "key.deflink.photo": "Photo (hold = group photo)",
+  "key.deflink.react": "Reactions (hold)",
+  "key.deflink.chests": "Find items in chests",
+  "key.deflink.ruler": "Ruler (hold = clear)",
+  "key.deflink.fight": "Last fight recap"
 }

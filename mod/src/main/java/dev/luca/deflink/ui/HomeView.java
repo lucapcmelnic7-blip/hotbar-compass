@@ -83,12 +83,15 @@ final class HomeView extends View {
 		int on = 0;
 		for (TeamStore.Member mm : ts.members.values()) if (mm.online) on++;
 		String sub = TeamClient.get().isOnline() || DeflinkScreen.previewTeam ? on + " of " + ts.members.size() + " online" + (Voice.callers.isEmpty() ? "" : "  ·  " + Voice.callers.size() + " in the call") : TeamClient.get().detail();
+		String my = dev.luca.deflink.team.Status.shown();
+		if (team && !my.isEmpty()) sub += "  ·  you: " + my;
 		text(ctx, sub, x + 44, top + 25, w - 52, MUT);
 		// quick buttons
 		Object[][] b = {
 				{Voice.inCall ? "Leave call" : "Join call", "minecraft:goat_horn", (Runnable) () -> { if (Voice.inCall) Voice.leaveCall(); else Voice.joinCall(); }},
 				{"Invite here", "minecraft:ender_pearl", (Runnable) ts::inviteToServer},
-				{"Photo", "minecraft:spyglass", (Runnable) () -> Photos.take("")},
+				{"Status", dev.luca.deflink.team.Status.icon(my), (Runnable) () -> mc.setScreen(new StatusScreen(s))},
+				{"Photo", "minecraft:spyglass", (Runnable) dev.luca.deflink.team.GroupPhoto::start},
 				{"Copy code", "minecraft:name_tag", (Runnable) () -> { mc.keyboard.setClipboard(dev.luca.deflink.team.TeamActions.currentCode()); ts.notice("Code copied. They paste it in Deflink › Join."); }}};
 		int n = b.length, bw = (w - 16 - 3 * (n - 1)) / n, bx = x + 8, by = top + hh - 22;
 		for (Object[] o : b) { btn(ctx, bx, by, bw, 17, (String) o[0], bw < 70 ? null : (String) o[1], 0, (Runnable) o[2]); bx += bw + 3; }
@@ -109,13 +112,19 @@ final class HomeView extends View {
 			"Type @ and a name in the chat and that teammate hears a ping.",
 			"Your schematics from Litematica show up for the whole team on the same server.",
 			"Every theme has its own animals. Change it in Settings › Look & speed.",
-			"With the Photo button everybody gets the picture in the album, with the place it was taken.",
+			"Hold %p for a group photo: everyone near you gets the countdown and strikes a pose.",
+			"Someone near you is dancing? Tap %e and you dance along, in step.",
+			"Hold %h to pop a reaction over your head.",
+			"After a fight, look under PvP: health over time, a replay from above and what decided it.",
+			"Press %k to search every chest you opened. The right ones light up.",
+			"Tap %u on two blocks to measure. Your team sees it. Sneak and tap for a line or a circle.",
+			"Set a status on this page. Your team sees it over your head.",
 			"Watching a teammate's screen? Ask for control and they decide with one click.",
 	};
 	private static int tip = (int) (System.currentTimeMillis() / 3_600_000 % TIPS.length);
 
 	private static String tipText() {
-		return TIPS[tip % TIPS.length].replace("%e", key(DeflinkClient.emoteKey)).replace("%g", key(DeflinkClient.pingKey)).replace("%x", key(DeflinkClient.noteKey));
+		return TIPS[tip % TIPS.length].replace("%e", key(DeflinkClient.emoteKey)).replace("%g", key(DeflinkClient.pingKey)).replace("%x", key(DeflinkClient.noteKey)).replace("%p", key(DeflinkClient.photoKey)).replace("%h", key(DeflinkClient.reactKey)).replace("%k", key(DeflinkClient.chestKey)).replace("%u", key(DeflinkClient.rulerKey));
 	}
 
 	private static String key(net.minecraft.client.option.KeyBinding k) { return k.isUnbound() ? "(a key you choose)" : k.getBoundKeyLocalizedText().getString(); }
@@ -267,7 +276,9 @@ final class HomeView extends View {
 				Vec3d me = mc.player.getEntityPos();
 				where = Math.round(st.pos.distanceTo(me)) + "m " + Project.dir8(Project.bearing(me, st.pos));
 			} else if (!st.server.isEmpty()) where = st.server;
-			text(ctx, where, cx + 80, cy + 13, cw - 80 - 44, MUT);
+			int wx = cx + 80;
+			if (!st.status.isEmpty()) { text(ctx, st.status, wx, cy + 13, cx + cw - 44 - wx, dev.luca.deflink.team.Status.color(st.status)); wx += tr.getWidth(st.status) + 6; }
+			if (cx + cw - 44 - wx > 24) text(ctx, where, wx, cy + 13, cx + cw - 44 - wx, MUT);
 		}
 		if (mm.online) {
 			btn(ctx, cx + cw - 38, cy + 4, 18, 16, "", "minecraft:writable_book", 0, () -> { ts().openChat = mm.uuid; s.go(DeflinkScreen.Tab.CHATS); });

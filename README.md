@@ -10,14 +10,23 @@ Press **J**.
 - **Live team frames**: health, armour, totems, distance. Everybody chooses what they share
 - **Pings**: tap **G** on anything, double tap for danger, hold for the wheel
 - **Projects**: paste a list of materials and see what is still missing from the chests you've opened
-- **Waypoints, death markers, a stash search, a photo album, weekly awards**
+- **Find anything**: press **K**, type an item, and every chest you opened that has it lights up
+- **A shared ruler**: tap **U** on two blocks and everyone sees the box, line or circle with its size
+- **Group photos** with a countdown, a death counter with silly titles, and a status over your head
+- **Waypoints, death markers, a photo album, weekly awards**
 - **Games** while you wait: chess (with bots), battleship, checkers and poker with chips that are worth nothing
 - With **Litematica**: your schematics show up for the whole team, and so do layer changes
+
+## After every PvP fight
+The **PvP** page shows what really happened: health over time, a replay seen from above, every hit, totem, apple and pearl, what did the damage, both sides next to each other, and what decided it. Share a fight and your team can watch the replay. Keep notes on players: how dangerous they are, how they fight, where they live.
+
+It is made from what the game shows your client anyway, and appears only after the fight, never during it.
 
 ## Look good
 Everyone with Deflink sees these, also people who aren't in your team.
 - **32 pets** that follow you: axolotls, a mini dragon, a ghastling, a puppy, a copper golem... Name yours. Crouch and look at it to stroke it
-- **43 emotes** and 6 for two people. Hold **Y** for the wheel
+- **43 emotes** and 6 for two people. Hold **Y** for the wheel, tap it next to someone dancing to join in
+- **Reactions** over your head: hold **H**
 - **Wings, hats, tails, capes, auras, trails and kill effects.** Drop any picture or GIF on the wardrobe to make it your cape
 - Point at anything in the wardrobe to try it on first
 
@@ -34,7 +43,8 @@ The server doesn't need Deflink. Some servers don't allow mods that show teammat
 Deflink has no server of its own, so here is where things go:
 - **Team messages, calls and screen share** are encrypted between you and your team. They travel through free public message relays (HiveMQ, EMQX and Mosquitto), or straight between your PCs when that is possible. For the straight line, your teammate's PC learns your IP address, and a public STUN server (Google or Cloudflare) is asked for it.
 - **The team's history** (chat, projects, album) is stored on the host's PC, with a copy on the PCs of its admins.
-- **Your cosmetics and emotes** are public: your Minecraft id, what you wear and your pet's name are kept on those same relays, so others can see them. This happens when you join a world.
+- **Fight recaps** stay on your PC until you press Share. Notes on players go to your team; you can keep each one to yourself.
+- **Your cosmetics, emotes and reactions** are public: your Minecraft id, what you wear and your pet's name are kept on those same relays, so others can see them. This happens when you join a world.
 - **To prove who you are**, Deflink uses the normal Minecraft login check (the one every server does). It never sees your password.
 - Your team is in the public list only if the host turns that on.
 - Links to YouTube or Spotify in the chat are looked up on those sites to show a title and picture.

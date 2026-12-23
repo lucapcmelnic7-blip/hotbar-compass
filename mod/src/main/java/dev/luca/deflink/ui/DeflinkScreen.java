@@ -57,10 +57,10 @@ import java.util.function.Supplier;
 
 /** The Deflink menu (J): Chats, Team, Chess, Host, Alerts, Settings. */
 public class DeflinkScreen extends Screen {
-	public enum Tab { HOME, CHATS, TEAM, PROJECTS, PLANS, GAMES, ALBUM, NOTES, AWARDS, BROWSER, WARDROBE, EMOTES, ALERTS, SETTINGS, HOST, CHESS, LOOKS }
+	public enum Tab { HOME, CHATS, TEAM, PROJECTS, PLANS, GAMES, ALBUM, NOTES, AWARDS, BROWSER, WARDROBE, EMOTES, ALERTS, SETTINGS, HOST, CHESS, LOOKS, PVP }
 
 	/** What's on the rail on the left, in groups. */
-	private static final Tab[][] RAIL = {{Tab.HOME, Tab.CHATS, Tab.TEAM}, {Tab.PROJECTS, Tab.PLANS, Tab.GAMES, Tab.ALBUM, Tab.NOTES, Tab.AWARDS}, {Tab.BROWSER, Tab.WARDROBE, Tab.EMOTES}, {Tab.ALERTS, Tab.SETTINGS, Tab.HOST}};
+	private static final Tab[][] RAIL = {{Tab.HOME, Tab.CHATS, Tab.TEAM}, {Tab.PROJECTS, Tab.PLANS, Tab.GAMES, Tab.ALBUM, Tab.NOTES, Tab.AWARDS, Tab.PVP}, {Tab.BROWSER, Tab.WARDROBE, Tab.EMOTES}, {Tab.ALERTS, Tab.SETTINGS, Tab.HOST}};
 
 	/** Open the menu on a given tab (e.g. the emotes key). */
 	public static DeflinkScreen open(boolean falseSection, Tab t) {
@@ -80,6 +80,7 @@ public class DeflinkScreen extends Screen {
 			case GAMES -> VIEWS.computeIfAbsent(t, k -> new GamesView());
 			case NOTES -> VIEWS.computeIfAbsent(t, k -> new NotesView());
 			case AWARDS -> VIEWS.computeIfAbsent(t, k -> new AwardsView());
+			case PVP -> VIEWS.computeIfAbsent(t, k -> new FightsView());
 			default -> null;
 		};
 	}
@@ -88,7 +89,7 @@ public class DeflinkScreen extends Screen {
 		return switch (t) {
 			case HOME -> "Home"; case CHATS -> "Chats"; case TEAM -> "Team"; case PROJECTS -> "Projects"; case PLANS -> "Plans"; case GAMES -> "Games";
 			case ALBUM -> "Album"; case NOTES -> "Voice notes"; case AWARDS -> "Awards"; case BROWSER -> "Browser"; case WARDROBE -> "Wardrobe"; case EMOTES -> "Emotes";
-			case ALERTS -> "Alerts"; case SETTINGS, LOOKS -> "Settings"; case HOST -> inTeam() ? "Members" : "Join a team"; case CHESS -> "Chess";
+			case ALERTS -> "Alerts"; case SETTINGS, LOOKS -> "Settings"; case HOST -> inTeam() ? "Members" : "Join a team"; case CHESS -> "Chess"; case PVP -> "PvP";
 		};
 	}
 
@@ -164,6 +165,9 @@ public class DeflinkScreen extends Screen {
 
 	/** Screenshot test: act as if connected to a team. */
 	public static boolean previewTeam = false;
+
+	/** Screenshot test: scroll the open page. */
+	static void scrollView(int by) { View v = view(tab); if (v != null) v.scroll = v.scrollTo = by; }
 
 	/** Screenshot test: type this in the search box. */
 	public static String previewSearch = null;
@@ -271,6 +275,7 @@ public class DeflinkScreen extends Screen {
 				if (!inTeam()) { tab = Tab.HOST; reopen(); return; }
 				if (tab == Tab.CHATS) initChats(top); else if (tab == Tab.TEAM) initTeam(top); else view(tab).place(this, px + 8, py + HEAD + 8, pw - 20, ph - HEAD - 16);
 			}
+			case PVP -> view(tab).place(this, px + 8, py + HEAD + 8, pw - 20, ph - HEAD - 16);
 			case CHESS -> initChess(top);
 			case HOST -> initHost(top);
 			case ALERTS -> initAlerts(top);
@@ -745,7 +750,7 @@ public class DeflinkScreen extends Screen {
 		// team tools along the bottom of the list
 		int tb = py + ph - 26, tw3 = 38;
 		button(px + 8, tb, tw3, "Wayp.", () -> client.setScreen(new WaypointsScreen(this)));
-		button(px + 8 + tw3 + 1, tb, tw3, "Stash", () -> client.setScreen(new StashScreen(this)));
+		button(px + 8 + tw3 + 1, tb, tw3, "Chest", () -> client.setScreen(new StashScreen(this)));
 		button(px + 8 + 2 * (tw3 + 1), tb, tw3, "Stats", () -> client.setScreen(new StatsScreen(this)));
 		button(px + 8, tb - 21, 116, "Invite team here", () -> ts.inviteToServer());
 		if (selectedMate == null && !list.isEmpty()) selectedMate = list.get(0).uuid;
@@ -1936,6 +1941,13 @@ public class DeflinkScreen extends Screen {
 				toggle(x2, y, h2, "Team waypoints", () -> c.showWaypoints, v -> c.showWaypoints = v);
 				y += 22;
 				toggle(x, y, h2, "Who's talking list", () -> c.voiceList, v -> c.voiceList = v);
+				toggle(x2, y, h2, "My ping in the corner", () -> c.myPing, v -> c.myPing = v);
+				y += 22;
+				toggle(x, y, h2, "Pings: team and Tab", () -> c.showPings, v -> c.showPings = v);
+				toggle(x2, y, h2, "Record PvP fights", () -> c.fightRecaps, v -> c.fightRecaps = v);
+				y += 22;
+				toggle(x, y, h2, "Say when a recap is ready", () -> c.fightToast, v -> c.fightToast = v);
+				toggle(x2, y, h2, "Warn about noted players", () -> c.enemyWarn, v -> c.enemyWarn = v);
 			}
 			case COMPASS -> {
 				toggle(x, y, h2, "Compass", () -> c.compassEnabled, v -> c.compassEnabled = v);
@@ -2266,8 +2278,7 @@ public class DeflinkScreen extends Screen {
 				else ctx.drawCenteredTextWithShadow(textRenderer, "Off", bx + bw / 2, by + bh / 2, MUT);
 			}
 			case KEYS -> {
-				for (Object[] r : keyRows) ctx.drawText(textRenderer, (String) r[0], x, (Integer) r[1] + 5, TXT, false);
-				ctx.drawText(textRenderer, "Click a key, then press the new one (Esc = none, ↺ = default).", x, py + ph - 18, DIM, false);
+				for (Object[] r : keyRows) if ((Integer) r[1] >= py + 34 && (Integer) r[1] + 18 < py + ph - 4) ctx.drawText(textRenderer, textRenderer.trimToWidth((String) r[0], px + pw - 146 - x), x, (Integer) r[1] + 5, TXT, false);
 			}
 			default -> {}
 		}
@@ -2692,7 +2703,7 @@ public class DeflinkScreen extends Screen {
 	private static net.minecraft.item.Item tabIcon(Tab t) {
 		return switch (t) {
 			case HOME -> Items.CAMPFIRE; case CHATS -> Items.WRITABLE_BOOK; case TEAM -> Items.SHIELD; case PROJECTS -> Items.BEACON; case PLANS -> Items.CLOCK;
-			case GAMES -> Items.EMERALD; case ALBUM -> Items.PAINTING; case NOTES -> Items.GOAT_HORN; case AWARDS -> Items.NETHER_STAR; case BROWSER -> Items.FILLED_MAP;
+			case GAMES -> Items.EMERALD; case ALBUM -> Items.PAINTING; case NOTES -> Items.GOAT_HORN; case AWARDS -> Items.NETHER_STAR; case PVP -> Items.IRON_SWORD; case BROWSER -> Items.FILLED_MAP;
 			case WARDROBE -> Items.LEATHER_CHESTPLATE; case EMOTES -> Items.JUKEBOX; case ALERTS -> Items.BELL; case SETTINGS, LOOKS -> Items.COMPARATOR;
 			case HOST -> Items.NAME_TAG; case CHESS -> Items.CHISELED_BOOKSHELF;
 		};

@@ -402,6 +402,7 @@ public final class TeamHud {
 			float f = ms.maxHp <= 0 ? 1 : Math.min(1f, (ms.hp + ms.absorption) / ms.maxHp);
 			int col = f > 0.6f ? 0xFFFFFFFF : f > 0.3f ? 0xFFFFD24A : 0xFFFF5555;
 			if (bgA != 0) ctx.fill(-tw / 2 - 2, -13, tw / 2 + 2, -2, bgA);
+			if (!ms.status.isEmpty()) title(ctx, tr, ms, -25, cfg);
 			ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, HEART_F, -tw / 2, -12, 9, 9);
 			ctx.drawText(tr, hp, -tw / 2 + 11, -11, col, true);
 		} else if (cfg.cardStyle == Config.CardStyle.BAR) {
@@ -423,6 +424,7 @@ public final class TeamHud {
 		} else if (cfg.cardStyle == Config.CardStyle.COMPACT) {
 			int w = 56;
 			int x0 = -w / 2, y0 = -14;
+			if (!ms.status.isEmpty()) title(ctx, tr, ms, y0 - 11, cfg);
 			ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, HEART_F, x0 + 2, y0 + 2, 9, 9);
 			ctx.drawText(tr, hpText(ms), x0 + 13, y0 + 3, 0xFFFFFFFF, true);
 			if (cfg.cardTotems && ms.totems >= 0) {
@@ -534,6 +536,20 @@ public final class TeamHud {
 
 	/** This week's award, floating above the card. */
 	private static void title(DrawContext ctx, TextRenderer tr, MateState ms, int y, Config cfg) {
+		if (!ms.status.isEmpty()) {
+			// what they're up to comes first, in a small pill with its icon
+			int tw = tr.getWidth(ms.status), x = -(tw + 13) / 2;
+			ctx.fill(x - 3, y - 2, x + tw + 16, y + 9, 0x90101014);
+			var im = ctx.getMatrices();
+			im.pushMatrix();
+			im.translate(x, y - 1);
+			im.scale(0.55f, 0.55f);
+			Item it = Registries.ITEM.get(Identifier.of(dev.luca.deflink.team.Status.icon(ms.status)));
+			ctx.drawItem(new ItemStack(it), 0, 0);
+			im.popMatrix();
+			ctx.drawText(tr, ms.status, x + 13, y, dev.luca.deflink.team.Status.color(ms.status), false);
+			y -= 12;
+		}
 		if (!cfg.showAwards) return;
 		var t = dev.luca.deflink.team.Awards.of(ms.uuid);
 		if (t == null) return;
@@ -853,7 +869,9 @@ public final class TeamHud {
 		}
 		if (cfg.frameName) {
 			String n = TeamStore.get().tagPrefix() + mem.name;
-			ctx.drawText(tr, tr.trimToWidth(n, rx - tx - (right.isEmpty() ? 0 : tr.getWidth(right) + 15)), tx, y + 4, off ? 0xFF888A92 : 0xFFFFFFFF, true);
+			int room = rx - tx - (right.isEmpty() ? 0 : tr.getWidth(right) + 15), nw = tr.getWidth(n);
+			ctx.drawText(tr, tr.trimToWidth(n, room), tx, y + 4, off ? 0xFF888A92 : 0xFFFFFFFF, true);
+			if (!off && !ms.status.isEmpty() && room - nw > 22) ctx.drawText(tr, tr.trimToWidth(ms.status, room - nw - 5), tx + nw + 5, y + 4, dev.luca.deflink.team.Status.color(ms.status), true);
 		}
 		if (off) {
 			// in Deflink but not sending game info (main menu, loading, or between servers) is not "offline"
@@ -907,6 +925,7 @@ public final class TeamHud {
 				}
 			}
 		}
+		if (cfg.showPings && cfg.frameHead && ms.ping >= 0) Pings.small(ctx, ms.ping, x + 23, y + 19);
 		if (cfg.frameHidden && !ms.hidden.isEmpty()) ctx.fill(x + W - 3, y + 1, x + W - 1, y + 4, 0xFFFFAA00);
 	}
 

@@ -29,6 +29,14 @@ public final class PauseCard extends ClickableWidget {
 
 	public static void register() {
 		ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
+			// right after a fight you lost: the recap is one click away
+			if (screen instanceof net.minecraft.client.gui.screen.DeathScreen && dev.luca.deflink.config.Config.get().fightRecaps && !dev.luca.deflink.config.Config.get().panicHidden) {
+				var b = DButton.make(Text.literal("Fight recap"), q -> FightsView.openLast()).dimensions(w / 2 - 100, h / 4 + 120, 200, 20).build();
+				b.visible = false;
+				Screens.getButtons(screen).add(b);
+				ScreenEvents.afterTick(screen).register(s -> b.visible = System.currentTimeMillis() - dev.luca.deflink.pvp.Fights.lastEnded < 60_000);
+				return;
+			}
 			if (!(screen instanceof GameMenuScreen gm) || !gm.shouldShowMenu()) return;
 			if (Config.get().panicHidden) return;
 			int cw = Math.min(150, Math.max(110, w / 2 - 118));

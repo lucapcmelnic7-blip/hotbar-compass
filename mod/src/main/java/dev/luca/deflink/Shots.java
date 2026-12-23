@@ -138,6 +138,8 @@ public final class Shots {
 			s.add("inv", inv);
 			JsonArray pos = new JsonArray(); if (MinecraftClient.getInstance().world != null) { pos.add(m[0].equals(A) ? 2.5 : -3.5); pos.add(201); pos.add(m[0].equals(A) ? 6.5 : 8.5); } else { pos.add(120.5); pos.add(64); pos.add(-340.5); }
 			s.add("pos", pos);
+			s.addProperty("ms", m[0].equals(A) ? 45 : 190);
+			s.addProperty("st", m[0].equals(A) ? "Building" : "Don't disturb");
 			s.addProperty("dim", "minecraft:overworld");
 			s.addProperty("srv", dev.luca.deflink.team.StateSender.currentServer(MinecraftClient.getInstance()));
 			ts.handle(s);
@@ -214,6 +216,14 @@ public final class Shots {
 			s.add(new Shot("theme_" + th, () -> { Games.reset(); dev.luca.deflink.config.Config.get().theme = th; MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.HOME)); }));
 		s.add(new Shot("scale_theme", () -> dev.luca.deflink.config.Config.get().theme = "auto"));
 		s.add(new Shot("soundboard", () -> MinecraftClient.getInstance().setScreen(new dev.luca.deflink.ui.SoundboardScreen(null))));
+		s.add(new Shot("status", () -> MinecraftClient.getInstance().setScreen(new dev.luca.deflink.ui.StatusScreen(null))));
+		s.add(new Shot("stats", () -> {
+			TeamStore ts = TeamStore.get();
+			ts.stats.put(A, json("{\"kills\":31,\"deaths\":14,\"pops\":6,\"c_lava\":11,\"c_mob\":2}"));
+			ts.stats.put(B, json("{\"kills\":9,\"deaths\":27,\"pops\":2,\"c_boom\":5,\"c_fall\":4}"));
+			ts.stats.put(ts.myUuid(), json("{\"kills\":11,\"deaths\":2,\"pops\":4,\"c_void\":2}"));
+			MinecraftClient.getInstance().setScreen(new dev.luca.deflink.ui.StatsScreen(null));
+		}));
 		s.add(new Shot("team_style", () -> MinecraftClient.getInstance().setScreen(new dev.luca.deflink.ui.TeamStyleScreen(null))));
 		// the smallest screen Minecraft makes on "Auto" (427x240): where buttons and text collide first
 		s.add(new Shot("scale_small", () -> {

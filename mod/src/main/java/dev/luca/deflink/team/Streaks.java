@@ -116,6 +116,7 @@ public final class Streaks {
 		streak = 0;
 		multi = 0;
 		lastKill = 0;
+		dev.luca.deflink.pvp.Fights.died();
 	}
 
 	public static int current() { return streak; }

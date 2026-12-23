@@ -19,6 +19,7 @@ public class EmoteWheelScreen extends Screen {
 	private static int page;
 	private static String last = "";
 	private static final int N = 8;
+	private final net.minecraft.entity.player.PlayerEntity friend = dev.luca.deflink.cosmetics.JoinIn.who();
 	private final long openedAt = System.currentTimeMillis();
 
 	public EmoteWheelScreen() {
@@ -60,7 +61,7 @@ public class EmoteWheelScreen extends Screen {
 		ctx.drawCenteredTextWithShadow(textRenderer, he == null ? "Cancel" : he.name().toUpperCase(java.util.Locale.ROOT), cx, cy - 4, he == null ? 0xFF8A8C92 : 0xFF43B581);
 		// which page this is
 		for (int i = 0; i < 2; i++) ctx.fill(cx - 7 + i * 9, cy + 9, cx - 2 + i * 9, cy + 11, i == page ? 0xFF43B581 : 0xFF55575E);
-		ctx.drawCenteredTextWithShadow(textRenderer, "Let go to emote  ·  scroll for the other page" + (last.isEmpty() ? "" : "  ·  quick tap: " + name(last) + " again"), cx, cy + r2 + 8, 0xFFB4B6BC);
+		ctx.drawCenteredTextWithShadow(textRenderer, "Let go to emote  ·  scroll for the other page" + (friend != null ? "  ·  quick tap: join " + friend.getName().getString() : last.isEmpty() ? "" : "  ·  quick tap: " + name(last) + " again"), cx, cy + r2 + 8, 0xFFB4B6BC);
 		ctx.drawCenteredTextWithShadow(textRenderer, "Choose what's on the wheel in the Deflink menu, Emotes", cx, cy + r2 + 19, 0xFF85878E);
 	}
 
@@ -94,6 +95,8 @@ public class EmoteWheelScreen extends Screen {
 		int h = hover;
 		String id = h >= 0 ? page().get(h) : System.currentTimeMillis() - openedAt < 220 ? last : "";
 		close();
+		// a tap next to someone who dances: dance with them
+		if (h < 0 && System.currentTimeMillis() - openedAt < 220 && friend != null && Cosmetics.emoteOf(friend.getUuid()) != null) { Cosmetics.join(friend); return; }
 		if (id.isEmpty()) return;
 		last = id;
 		var duo = dev.luca.deflink.team.DuoEmotes.find(id);

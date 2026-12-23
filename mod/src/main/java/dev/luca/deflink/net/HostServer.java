@@ -1258,6 +1258,9 @@ public final class HostServer {
 				docs.count(c.uuid, what, 1);
 				JsonObject s = data.stats.has(c.uuid) ? data.stats.getAsJsonObject(c.uuid) : new JsonObject();
 				s.addProperty(what, Wire.num(s, what, 0) + 1);
+				String cause = Wire.str(m, "cause", "");
+				if (what.equals("deaths") && cause.matches("lava|fire|fall|void|drown|boom|mob|player|starve|magic|plant|cold|wall|squash"))
+					s.addProperty("c_" + cause, Wire.num(s, "c_" + cause, 0) + 1);
 				data.stats.add(c.uuid, s);
 				m.add("stats", s.deepCopy());
 				dirty = true;
@@ -1320,6 +1323,10 @@ public final class HostServer {
 			case "ping", "death", "pop", "onway", "kill", "back", "layer" -> {}
 			case "wscreen" -> { // a teammate's pinned browser screen (where it is and which page)
 				if (Wire.str(m, "url", "").length() > 600 || Wire.str(m, "dim", "").length() > 100 || Wire.str(m, "srv", "").length() > 100) return false;
+			}
+			case "gphoto" -> { if (Wire.str(m, "dim", "").length() > 100 || Wire.str(m, "srv", "").length() > 100 || m.toString().length() > 600) return false; }
+			case "ruler" -> {
+				if (Wire.str(m, "dim", "").length() > 100 || Wire.str(m, "srv", "").length() > 100 || m.toString().length() > 600) return false;
 			}
 			case "duo", "duo_go" -> {
 				if (!Wire.str(m, "id", "").matches("duo_[a-z]{2,12}")) return false;

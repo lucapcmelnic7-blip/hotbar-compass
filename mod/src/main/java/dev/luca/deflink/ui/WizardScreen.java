@@ -155,7 +155,7 @@ public class WizardScreen extends PanelScreen {
 						{"G", "ping where you look  ·  hold for the ping wheel"},
 						{"B", "hold to talk to your team"},
 						{dev.luca.deflink.DeflinkClient.noteKey.getBoundKeyLocalizedText().getString(), "hold: leave a voice note here  ·  tap: listen to one"},
-						{dev.luca.deflink.DeflinkClient.photoKey.getBoundKeyLocalizedText().getString(), "photo for the team album"}};
+						{dev.luca.deflink.DeflinkClient.photoKey.getBoundKeyLocalizedText().getString(), "photo (hold: group photo)"}};
 				int ky = y + 14;
 				for (String[] k : keys) {
 					ctx.fill(x, ky - 2, x + 16, ky + 10, 0xFF0E0E10);
