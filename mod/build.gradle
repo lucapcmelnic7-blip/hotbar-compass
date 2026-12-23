@@ -66,8 +66,6 @@ loom {
 			client()
 			name "Screenshot test"
 			vmArg "-Ddeflink.shots=true"
-			// the training arenas can hold the server up for longer than the test framework likes
-			vmArg "-Dfabric.client.gametest.disableNetworkSynchronizer=true"
 			programArgs "--width", "1920", "--height", "1080"
 			runDir "runc"
 		}
@@ -98,3 +96,6 @@ tasks.register('publicJar', Zip) {
 	}
 }
 tasks.build.dependsOn 'publicJar'
+
+// the training arenas can hold a slow test machine up for longer than the ten seconds the test framework allows
+afterEvaluate { loom.runs.matching { it.name.toLowerCase().contains("clientgametest") }.configureEach { vmArg "-Dfabric.client.gametest.disableNetworkSynchronizer=true" } }
