@@ -1,0 +1,1283 @@
+
+> Configure project :
+Fabric Loom: 1.19.7
+
+> Task :compileJava UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :compileGametestJava
+> Task :deleteGameTestRunDir
+> Task :acceptGameTestEula
+> Task :generateLog4jConfig UP-TO-DATE
+> Task :generateRemapClasspath UP-TO-DATE
+> Task :generateDLIConfig UP-TO-DATE
+> Task :configureLaunch
+> Task :downloadAssets UP-TO-DATE
+> Task :configureClientLaunch
+> Task :processGametestResources
+> Task :gametestClasses
+
+> Task :runClientGameTest
+[15:48:20] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 1.21.11 with Fabric Loader 0.20.1
+[15:48:20] [main/INFO] (FabricLoader) Loading 52 mods:
+	- deflink 3.0.0
+	- deflink-test 1.0.0
+	- fabric-api 0.141.7+1.21.11
+	- fabric-api-base 1.0.5+4ebb5c083e
+	- fabric-api-lookup-api-v1 1.6.114+20dc27073e
+	- fabric-biome-api-v1 17.1.1+4fc5413f3e
+	- fabric-block-api-v1 1.1.10+4ebb5c083e
+	- fabric-block-view-api-v2 1.0.39+4ebb5c083e
+	- fabric-client-gametest-api-v1 4.3.5+bfe9fcf43e
+	- fabric-command-api-v2 2.4.7+6b42a6003e
+	- fabric-content-registries-v0 10.2.15+4fc5413f3e
+	- fabric-convention-tags-v1 2.1.55+7f945d5b3e
+	- fabric-convention-tags-v2 2.17.3+8ef948ba3e
+	- fabric-crash-report-info-v1 0.3.23+4ebb5c083e
+	- fabric-data-attachment-api-v1 1.8.49+eed0806f3e
+	- fabric-data-generation-api-v1 23.5.1+88d7da613e
+	- fabric-dimensions-v1 4.0.28+4fc5413f3e
+	- fabric-entity-events-v1 3.1.1+1d0ab4303e
+	- fabric-events-interaction-v0 4.1.1+3b89ecf63e
+	- fabric-game-rule-api-v1 2.0.3+4fc5413f3e
+	- fabric-gametest-api-v1 3.1.28+4fc5413f3e
+	- fabric-item-api-v1 11.6.1+67f17bb43e
+	- fabric-item-group-api-v1 4.2.37+4fc5413f3e
+	- fabric-key-binding-api-v1 1.1.7+4fc5413f3e
+	- fabric-lifecycle-events-v1 2.6.15+4ebb5c083e
+	- fabric-loot-api-v2 3.0.74+3f89f5a53e
+	- fabric-loot-api-v3 2.0.21+78c8b4663e
+	- fabric-message-api-v1 6.1.12+4ebb5c083e
+	- fabric-model-loading-api-v1 6.0.15+4fc5413f3e
+	- fabric-networking-api-v1 5.1.6+6b6d71a53e
+	- fabric-object-builder-api-v1 21.1.41+4fc5413f3e
+	- fabric-particles-v1 4.2.12+4fc5413f3e
+	- fabric-recipe-api-v1 8.2.4+4ebb5c083e
+	- fabric-registry-sync-v0 6.2.6+1718722b3e
+	- fabric-renderer-api-v1 8.0.3+f4ffd2e53e
+	- fabric-renderer-indigo 5.0.3+f4ffd2e53e
+	- fabric-rendering-fluids-v1 3.1.43+4ebb5c083e
+	- fabric-rendering-v1 16.2.10+0290ad933e
+	- fabric-resource-conditions-api-v1 5.0.35+4fc5413f3e
+	- fabric-resource-loader-v0 3.3.5+4fc5413f3e
+	- fabric-resource-loader-v1 1.0.11+41ac47f03e
+	- fabric-screen-api-v1 3.1.7+4ebb5c083e
+	- fabric-screen-handler-api-v1 1.3.162+4fc5413f3e
+	- fabric-serialization-api-v1 1.0.5+4ebb5c083e
+	- fabric-sound-api-v1 1.0.51+4fc5413f3e
+	- fabric-tag-api-v1 1.3.1+88d7da613e
+	- fabric-transfer-api-v1 6.0.25+4fc5413f3e
+	- fabric-transitive-access-wideners-v1 7.1.0+014c8cec3e
+	- fabricloader 0.20.1
+	- java 25
+	- minecraft 1.21.11
+	- mixinextras 0.5.5
+[15:48:20] [main/INFO] (FabricLoader/Mixin) SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/cef8519a91129d0c21fa03bb9378f0e8ca810e5/sponge-mixin-0.17.5+mixin.0.8.7.jar Service=Knot/Fabric Env=CLIENT
+[15:48:20] [main/INFO] (FabricLoader/Mixin) Loaded Fabric development mappings for mixin remapper!
+[15:48:21] [main/INFO] (FabricLoader/MixinExtras|Service) Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by com.sun.jna.Native in an unnamed module (file:/home/runner/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna/5.17.0/33d12735bef894440780fce64f9758d420c7bae2/jna-5.17.0.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+[15:48:22] [Datafixer Bootstrap/INFO] (Minecraft) 287 Datafixer optimizations took 459 milliseconds
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.joml.MemUtil$MemUtilUnsafe (file:/home/runner/.gradle/caches/modules-2/files-2.1/org.joml/joml/1.10.8/fc0a71dad90a2cf41d82a76156a0e700af8e4f8d/joml-1.10.8.jar)
+WARNING: Please consider reporting this to the maintainers of class org.joml.MemUtil$MemUtilUnsafe
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+[15:48:27] [Render thread/INFO] (Minecraft) Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, profilesHost=https://api.mojang.com, name=PROD]
+[15:48:27] [Render thread/INFO] (Minecraft) Setting user: Player0
+[15:48:27] [Render thread/INFO] (Indigo) [Indigo] Registering Indigo renderer!
+[15:48:28] [Render thread/ERROR] (Minecraft) Illegal option value 0 for Anisotropic Filtering
+[15:48:28] [Render thread/INFO] (Minecraft) Backend library: LWJGL version 3.3.3-snapshot
+[15:48:28] [Render thread/INFO] (Minecraft) [STDERR]: [LWJGL] [ThreadLocalUtil] Unsupported JNI version detected, this may result in a crash. Please inform LWJGL developers.
+[15:48:28] [Render thread/INFO] (Minecraft) Using optional rendering extensions: GL_ARB_buffer_storage, GL_KHR_debug, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+[15:48:29] [Render thread/ERROR] (Minecraft) Error while loading the narrator
+
+com.mojang.text2speech.Narrator$InitializeException: Failed to load library flite
+	at knot//com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:81)
+	at knot//com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18)
+	at knot//com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41)
+	at knot//net.minecraft.client.util.NarratorManager.<init>(NarratorManager.java:20)
+	at knot//net.minecraft.client.MinecraftClient.<init>(MinecraftClient.java:702)
+	at knot//net.minecraft.client.main.Main.main(Main.java:234)
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:517)
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72)
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+	at net.fabricmc.devlaunchinjector.Main.main(Main.java:86)
+Caused by: java.lang.UnsatisfiedLinkError: Unable to load library 'flite':
+libflite.so: cannot open shared object file: No such file or directory
+libflite.so: cannot open shared object file: No such file or directory
+Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/hotbar-compass/hotbar-compass/mod/build/classes/java/gametest:/home/runner/work/hotbar-compass/hotbar-compass/mod/build/resources/gametest:/home/runner/.gradle/caches/fabric-loom/1.21.11/net.fabricmc.yarn.1_21_11.1.21.11+build.1-v2/mappings.jar:/home/runner/.gradle/caches/modules-2/files-2.1/javazoom/jlayer/1.0.1/2bfef7a5a4c9af2184ff74b460b6d7d24349b98a/jlayer-1.0.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm/9.10.1/ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236/asm-9.10.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-analysis/9.10.1/8d49f14d51f632cb1d87c88d1ceaf50db0d8af1b/asm-analysis-9.10.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-commons/9.10.1/4229e4c55fd8e01c23f9fe9884075cc628aacc50/asm-commons-9.10.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-tree/9.10.1/e244332a17564c1d1572449399a842de35881be2/asm-tree-9.10.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-util/9.10.1/7bb9d450e8d4cbf9f9e04096c44bbfe7fba80b15/asm-util-9.10.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/cef8519a91129d0c21fa03bb9378f0e8ca810e5/sponge-mixin-0.17.5+mixin.0.8.7.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.github.llamalad7/mixinextras-fabric/0.5.5/d1055b99c0ab08a8403fe2da3d79ca28e6340a76/mixinextras-fabric-0.5.5.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/dev-launch-injector/0.2.1+build.8/da8bef7e6e2f952da707f282bdb46882a0fce5e3/dev-launch-injector-0.2.1+build.8.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-log4j-util/1.0.2/ef0b3fb613356feb75a67d54f2fad6f03a006648/fabric-log4j-util-1.0.2.jar:/home/runner/.gradle/caches/modules-2/files-2.1/at.yawk.lz4/lz4-java/1.8.1/1f30a180ee04ccd53339a716aec13cae60a013b5/lz4-java-1.8.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.azure/azure-json/1.4.0/fcc1d354dbc3e0300e5276b1bf124d0247799cd8/azure-json-1.4.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.github.oshi/oshi-core/6.9.0/3224870731860cfcd7744581a05b559e94291e7/oshi-core-6.9.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson/2.13.2/48b8230771e573b54ce6e867a9001e75977fe78e/gson-2.13.2.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.google.guava/failureaccess/1.0.3/aeaffd00d57023a2c947393ed251f0354f0985fc/failureaccess-1.0.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.google.guava/guava/33.5.0-jre/8699de25f2f979108d6c1b804a7ba38cda1116bc/guava-33.5.0-jre.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.ibm.icu/icu4j/77.1/38693cf0b1d7362a8b726af74dc06026a7c23809/icu4j-77.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.microsoft.azure/msal4j/1.23.1/6c722b514873b24a4e1ce9c22dca36ea3c22bdbe/msal4j-1.23.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/authlib/7.0.61/efee1e6b54e863108576eb3b3ae71144626aaefc/authlib-7.0.61.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/blocklist/1.0.10/5c685c5ffa94c4cd39496c7184c1d122e515ecef/blocklist-1.0.10.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/brigadier/1.3.10/d15b53a14cf20fdcaa98f731af5dda654452c010/brigadier-1.3.10.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/datafixerupper/9.0.19/4e91f9712fa1e83231d1501625381b0210a977da/datafixerupper-9.0.19.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/jtracy/1.0.37/a3fb649b2e2b2288d2978f0b0bc3d83f62809d1e/jtracy-1.0.37.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/jtracy/1.0.37/e1b4395227af41195da9e2ead13c48ee0b7d31cd/jtracy-1.0.37-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/logging/1.6.11/fd147240733010c158249d986323f9ef98977fe/logging-1.6.11.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/patchy/2.2.10/da05971b07cbb379d002cf7eaec6a2048211fefc/patchy-2.2.10.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/text2speech/1.18.11/e853a12cdd6ba4f4836e8f4bf3b37844a13482b6/text2speech-1.18.11.jar:/home/runner/.gradle/caches/modules-2/files-2.1/commons-codec/commons-codec/1.19.0/8c0dbe3ae883fceda9b50a6c76e745e548073388/commons-codec-1.19.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/commons-io/commons-io/2.20.0/36f3474daec2849c149e877614e7f979b2082cd2/commons-io-2.20.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-buffer/4.2.7.Final/5555ff561643bf2f8430fb57c24403c0efe15994/netty-buffer-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-codec-base/4.2.7.Final/915e381ebabcf115f1c7ff7032d55c48afb50210/netty-codec-base-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-codec-compression/4.2.7.Final/572341bc1ca90fd9d6e47f1d2694aab5258566e9/netty-codec-compression-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-codec-http/4.2.7.Final/b734c108854099c421fd94d92d9f865e4d4da853/netty-codec-http-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-common/4.2.7.Final/11aa30df26af4fca3239ac1917f303a280f301e1/netty-common-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-handler/4.2.7.Final/7ad8a1f851e2e6fe93cdd091871fda2b81c03b5b/netty-handler-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-resolver/4.2.7.Final/5f3e5ef8de03992cd4fb46960dc0085ec1a12a12/netty-resolver-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-classes-epoll/4.2.7.Final/1075c09f48a78eef9d819fbfd9096b903fdd362a/netty-transport-classes-epoll-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-classes-kqueue/4.2.7.Final/bdec7c23c75caabd848426d073c09568e8d5f94e/netty-transport-classes-kqueue-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-native-epoll/4.2.7.Final/98d02251c98c8f07a23ac5ea27657d9e0ef57614/netty-transport-native-epoll-4.2.7.Final-linux-aarch_64.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-native-epoll/4.2.7.Final/e83998bfc10b5289d9bcbe807c4079ef0eed8e6f/netty-transport-native-epoll-4.2.7.Final-linux-x86_64.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-native-unix-common/4.2.7.Final/89953f04259ea7502cffb313630dd51e00e60669/netty-transport-native-unix-common-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport/4.2.7.Final/83ea548981d0d8c4a98027cc1a6f9624f902e142/netty-transport-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/it.unimi.dsi/fastutil/8.5.18/a6cff377eecc19c2037bf31568a6d7106b50ba1f/fastutil-8.5.18.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna-platform/5.17.0/a4934c44d25a9d8c2ddf4203affd20330cb3426f/jna-platform-5.17.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna/5.17.0/33d12735bef894440780fce64f9758d420c7bae2/jna-5.17.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.sf.jopt-simple/jopt-simple/5.0.4/4fdac2fbe92dfad86aa6e9301736f6b4342a3f5c/jopt-simple-5.0.4.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.commons/commons-compress/1.28.0/e482f2c7a88dac3c497e96aa420b6a769f59c8d7/commons-compress-1.28.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.commons/commons-lang3/3.19.0/d6524b169a6574cd253760c472d419b47bfd37e6/commons-lang3-3.19.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.logging.log4j/log4j-api/2.25.2/292c1a2b1702f1e1e3adb13e1c57e5bff60335ff/log4j-api-2.25.2.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.logging.log4j/log4j-core/2.25.2/d4d0ad2e51e03e531f784891fbfff1bae1e13a12/log4j-core-2.25.2.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.logging.log4j/log4j-slf4j2-impl/2.25.2/5eec0c392661dee8a366baec17e8896900dd978f/log4j-slf4j2-impl-2.25.2.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.jcraft/jorbis/0.0.17/8872d22b293e8f5d7d56ff92be966e6dc28ebdc6/jorbis-0.0.17.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.joml/joml/1.10.8/fc0a71dad90a2cf41d82a76156a0e700af8e4f8d/joml-1.10.8.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.jspecify/jspecify/1.0.0/7425a601c1c7ec76645a78d22b8c6a627edee507/jspecify-1.0.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-freetype/3.3.3/a0db6c84a8becc8ca05f9dbfa985edc348a824c7/lwjgl-freetype-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-freetype/3.3.3/149070a5480900347071b7074779531f25a6e3dc/lwjgl-freetype-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-glfw/3.3.3/efa1eb78c5ccd840e9f329717109b5e892d72f8e/lwjgl-glfw-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-glfw/3.3.3/a03684c5e4b1b1dbbe0d29dbbdc27b985b6840f2/lwjgl-glfw-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-jemalloc/3.3.3/b543467b7ff3c6920539a88ee602d34098628be5/lwjgl-jemalloc-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-jemalloc/3.3.3/4f86728bf449b1dd61251c4e0ac01df1389cb51e/lwjgl-jemalloc-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-openal/3.3.3/daada81ceb5fc0c291fbfdd4433cb8d9423577f2/lwjgl-openal-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-openal/3.3.3/3037360cc4595079bea240af250b6d1a527e0905/lwjgl-openal-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-opengl/3.3.3/2f6b0147078396a58979125a4c947664e98293a/lwjgl-opengl-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-opengl/3.3.3/62c70a4b00ca5391882b0f4b787c1588d24f1c86/lwjgl-opengl-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-stb/3.3.3/25dd6161988d7e65f71d5065c99902402ee32746/lwjgl-stb-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-stb/3.3.3/fd1271ccd9d85eff2fa31f3fd543e02ccfaf5041/lwjgl-stb-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-tinyfd/3.3.3/82d755ca94b102e9ca77283b9e2dc46d1b15fbe5/lwjgl-tinyfd-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-tinyfd/3.3.3/d8d58daa0c3e5fd906fee96f5fddbcbc07cc308b/lwjgl-tinyfd-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl/3.3.3/29589b5f87ed335a6c7e7ee6a5775f81f97ecb84/lwjgl-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl/3.3.3/1713758e3660ba66e1e954396fd18126038b33c0/lwjgl-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.slf4j/slf4j-api/2.0.17/d9e58ac9c7779ba3bf8142aff6c830617a7fe60f/slf4j-api-2.0.17.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-merged-630a80a23b/1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.1-v2/minecraft-merged-630a80a23b-1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.1-v2.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-native-kqueue/4.2.7.Final/40868fd4e43bce2798245f790624b58803dc26b6/netty-transport-native-kqueue-4.2.7.Final-osx-x86_64.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-native-kqueue/4.2.7.Final/e5a0feef41410c8a5ae00c6cb4e0c99bd0aded6a/netty-transport-native-kqueue-4.2.7.Final-osx-aarch_64.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1/7c7f9831e9f27b303d5d08decb5f4258a9f03296/fabric-loader-0.20.1.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-api-76f15208/0.141.7+1.21.11/fabric-api-76f15208-0.141.7+1.21.11.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-transfer-api-v1-76f15208/6.0.25+4fc5413f3e/fabric-transfer-api-v1-76f15208-6.0.25+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-api-lookup-api-v1-76f15208/1.6.114+20dc27073e/fabric-api-lookup-api-v1-76f15208-1.6.114+20dc27073e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-command-api-v2-76f15208/2.4.7+6b42a6003e/fabric-command-api-v2-76f15208-2.4.7+6b42a6003e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-content-registries-v0-76f15208/10.2.15+4fc5413f3e/fabric-content-registries-v0-76f15208-10.2.15+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-data-generation-api-v1-76f15208/23.5.1+88d7da613e/fabric-data-generation-api-v1-76f15208-23.5.1+88d7da613e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-convention-tags-v1-76f15208/2.1.55+7f945d5b3e/fabric-convention-tags-v1-76f15208-2.1.55+7f945d5b3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-convention-tags-v2-76f15208/2.17.3+8ef948ba3e/fabric-convention-tags-v2-76f15208-2.17.3+8ef948ba3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-data-attachment-api-v1-76f15208/1.8.49+eed0806f3e/fabric-data-attachment-api-v1-76f15208-1.8.49+eed0806f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-entity-events-v1-76f15208/3.1.1+1d0ab4303e/fabric-entity-events-v1-76f15208-3.1.1+1d0ab4303e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-events-interaction-v0-76f15208/4.1.1+3b89ecf63e/fabric-events-interaction-v0-76f15208-4.1.1+3b89ecf63e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-game-rule-api-v1-76f15208/2.0.3+4fc5413f3e/fabric-game-rule-api-v1-76f15208-2.0.3+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-gametest-api-v1-76f15208/3.1.28+4fc5413f3e/fabric-gametest-api-v1-76f15208-3.1.28+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-item-api-v1-76f15208/11.6.1+67f17bb43e/fabric-item-api-v1-76f15208-11.6.1+67f17bb43e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-item-group-api-v1-76f15208/4.2.37+4fc5413f3e/fabric-item-group-api-v1-76f15208-4.2.37+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-recipe-api-v1-76f15208/8.2.4+4ebb5c083e/fabric-recipe-api-v1-76f15208-8.2.4+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-model-loading-api-v1-76f15208/6.0.15+4fc5413f3e/fabric-model-loading-api-v1-76f15208-6.0.15+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-renderer-indigo-76f15208/5.0.3+f4ffd2e53e/fabric-renderer-indigo-76f15208-5.0.3+f4ffd2e53e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-renderer-api-v1-76f15208/8.0.3+f4ffd2e53e/fabric-renderer-api-v1-76f15208-8.0.3+f4ffd2e53e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-rendering-v1-76f15208/16.2.10+0290ad933e/fabric-rendering-v1-76f15208-16.2.10+0290ad933e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-lifecycle-events-v1-76f15208/2.6.15+4ebb5c083e/fabric-lifecycle-events-v1-76f15208-2.6.15+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-loot-api-v2-76f15208/3.0.74+3f89f5a53e/fabric-loot-api-v2-76f15208-3.0.74+3f89f5a53e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-loot-api-v3-76f15208/2.0.21+78c8b4663e/fabric-loot-api-v3-76f15208-2.0.21+78c8b4663e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-message-api-v1-76f15208/6.1.12+4ebb5c083e/fabric-message-api-v1-76f15208-6.1.12+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-particles-v1-76f15208/4.2.12+4fc5413f3e/fabric-particles-v1-76f15208-4.2.12+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-object-builder-api-v1-76f15208/21.1.41+4fc5413f3e/fabric-object-builder-api-v1-76f15208-21.1.41+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-screen-handler-api-v1-76f15208/1.3.162+4fc5413f3e/fabric-screen-handler-api-v1-76f15208-1.3.162+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-registry-sync-v0-76f15208/6.2.6+1718722b3e/fabric-registry-sync-v0-76f15208-6.2.6+1718722b3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-networking-api-v1-76f15208/5.1.6+6b6d71a53e/fabric-networking-api-v1-76f15208-5.1.6+6b6d71a53e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-rendering-fluids-v1-76f15208/3.1.43+4ebb5c083e/fabric-rendering-fluids-v1-76f15208-3.1.43+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-tag-api-v1-76f15208/1.3.1+88d7da613e/fabric-tag-api-v1-76f15208-1.3.1+88d7da613e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-resource-loader-v0-76f15208/3.3.5+4fc5413f3e/fabric-resource-loader-v0-76f15208-3.3.5+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-resource-loader-v1-76f15208/1.0.11+41ac47f03e/fabric-resource-loader-v1-76f15208-1.0.11+41ac47f03e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-screen-api-v1-76f15208/3.1.7+4ebb5c083e/fabric-screen-api-v1-76f15208-3.1.7+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-api-base-76f15208/1.0.5+4ebb5c083e/fabric-api-base-76f15208-1.0.5+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-biome-api-v1-76f15208/17.1.1+4fc5413f3e/fabric-biome-api-v1-76f15208-17.1.1+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-block-api-v1-76f15208/1.1.10+4ebb5c083e/fabric-block-api-v1-76f15208-1.1.10+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-block-view-api-v2-76f15208/1.0.39+4ebb5c083e/fabric-block-view-api-v2-76f15208-1.0.39+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-client-gametest-api-v1-76f15208/4.3.5+bfe9fcf43e/fabric-client-gametest-api-v1-76f15208-4.3.5+bfe9fcf43e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-crash-report-info-v1-76f15208/0.3.23+4ebb5c083e/fabric-crash-report-info-v1-76f15208-0.3.23+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-dimensions-v1-76f15208/4.0.28+4fc5413f3e/fabric-dimensions-v1-76f15208-4.0.28+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-key-binding-api-v1-76f15208/1.1.7+4fc5413f3e/fabric-key-binding-api-v1-76f15208-1.1.7+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-resource-conditions-api-v1-76f15208/5.0.35+4fc5413f3e/fabric-resource-conditions-api-v1-76f15208-5.0.35+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-serialization-api-v1-76f15208/1.0.5+4ebb5c083e/fabric-serialization-api-v1-76f15208-1.0.5+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-sound-api-v1-76f15208/1.0.51+4fc5413f3e/fabric-sound-api-v1-76f15208-1.0.51+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-transitive-access-wideners-v1-76f15208/7.1.0+014c8cec3e/fabric-transitive-access-wideners-v1-76f15208-7.1.0+014c8cec3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/build/classes/java/main:/home/runner/work/hotbar-compass/hotbar-compass/mod/build/resources/main)
+	at knot//com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:325)
+	at knot//com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481)
+	at knot//com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423)
+	at knot//com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:79)
+	... 9 more
+	Suppressed: java.lang.UnsatisfiedLinkError: libflite.so: cannot open shared object file: No such file or directory
+		at knot//com.sun.jna.Native.open(Native Method)
+		at knot//com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:213)
+		... 12 more
+	Suppressed: java.lang.UnsatisfiedLinkError: libflite.so: cannot open shared object file: No such file or directory
+		at knot//com.sun.jna.Native.open(Native Method)
+		at knot//com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:226)
+		... 12 more
+	Suppressed: java.io.IOException: Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/hotbar-compass/hotbar-compass/mod/build/classes/java/gametest:/home/runner/work/hotbar-compass/hotbar-compass/mod/build/resources/gametest:/home/runner/.gradle/caches/fabric-loom/1.21.11/net.fabricmc.yarn.1_21_11.1.21.11+build.1-v2/mappings.jar:/home/runner/.gradle/caches/modules-2/files-2.1/javazoom/jlayer/1.0.1/2bfef7a5a4c9af2184ff74b460b6d7d24349b98a/jlayer-1.0.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm/9.10.1/ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236/asm-9.10.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-analysis/9.10.1/8d49f14d51f632cb1d87c88d1ceaf50db0d8af1b/asm-analysis-9.10.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-commons/9.10.1/4229e4c55fd8e01c23f9fe9884075cc628aacc50/asm-commons-9.10.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-tree/9.10.1/e244332a17564c1d1572449399a842de35881be2/asm-tree-9.10.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-util/9.10.1/7bb9d450e8d4cbf9f9e04096c44bbfe7fba80b15/asm-util-9.10.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/cef8519a91129d0c21fa03bb9378f0e8ca810e5/sponge-mixin-0.17.5+mixin.0.8.7.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.github.llamalad7/mixinextras-fabric/0.5.5/d1055b99c0ab08a8403fe2da3d79ca28e6340a76/mixinextras-fabric-0.5.5.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/dev-launch-injector/0.2.1+build.8/da8bef7e6e2f952da707f282bdb46882a0fce5e3/dev-launch-injector-0.2.1+build.8.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-log4j-util/1.0.2/ef0b3fb613356feb75a67d54f2fad6f03a006648/fabric-log4j-util-1.0.2.jar:/home/runner/.gradle/caches/modules-2/files-2.1/at.yawk.lz4/lz4-java/1.8.1/1f30a180ee04ccd53339a716aec13cae60a013b5/lz4-java-1.8.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.azure/azure-json/1.4.0/fcc1d354dbc3e0300e5276b1bf124d0247799cd8/azure-json-1.4.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.github.oshi/oshi-core/6.9.0/3224870731860cfcd7744581a05b559e94291e7/oshi-core-6.9.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson/2.13.2/48b8230771e573b54ce6e867a9001e75977fe78e/gson-2.13.2.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.google.guava/failureaccess/1.0.3/aeaffd00d57023a2c947393ed251f0354f0985fc/failureaccess-1.0.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.google.guava/guava/33.5.0-jre/8699de25f2f979108d6c1b804a7ba38cda1116bc/guava-33.5.0-jre.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.ibm.icu/icu4j/77.1/38693cf0b1d7362a8b726af74dc06026a7c23809/icu4j-77.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.microsoft.azure/msal4j/1.23.1/6c722b514873b24a4e1ce9c22dca36ea3c22bdbe/msal4j-1.23.1.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/authlib/7.0.61/efee1e6b54e863108576eb3b3ae71144626aaefc/authlib-7.0.61.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/blocklist/1.0.10/5c685c5ffa94c4cd39496c7184c1d122e515ecef/blocklist-1.0.10.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/brigadier/1.3.10/d15b53a14cf20fdcaa98f731af5dda654452c010/brigadier-1.3.10.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/datafixerupper/9.0.19/4e91f9712fa1e83231d1501625381b0210a977da/datafixerupper-9.0.19.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/jtracy/1.0.37/a3fb649b2e2b2288d2978f0b0bc3d83f62809d1e/jtracy-1.0.37.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/jtracy/1.0.37/e1b4395227af41195da9e2ead13c48ee0b7d31cd/jtracy-1.0.37-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/logging/1.6.11/fd147240733010c158249d986323f9ef98977fe/logging-1.6.11.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/patchy/2.2.10/da05971b07cbb379d002cf7eaec6a2048211fefc/patchy-2.2.10.jar:/home/runner/.gradle/caches/modules-2/files-2.1/com.mojang/text2speech/1.18.11/e853a12cdd6ba4f4836e8f4bf3b37844a13482b6/text2speech-1.18.11.jar:/home/runner/.gradle/caches/modules-2/files-2.1/commons-codec/commons-codec/1.19.0/8c0dbe3ae883fceda9b50a6c76e745e548073388/commons-codec-1.19.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/commons-io/commons-io/2.20.0/36f3474daec2849c149e877614e7f979b2082cd2/commons-io-2.20.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-buffer/4.2.7.Final/5555ff561643bf2f8430fb57c24403c0efe15994/netty-buffer-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-codec-base/4.2.7.Final/915e381ebabcf115f1c7ff7032d55c48afb50210/netty-codec-base-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-codec-compression/4.2.7.Final/572341bc1ca90fd9d6e47f1d2694aab5258566e9/netty-codec-compression-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-codec-http/4.2.7.Final/b734c108854099c421fd94d92d9f865e4d4da853/netty-codec-http-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-common/4.2.7.Final/11aa30df26af4fca3239ac1917f303a280f301e1/netty-common-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-handler/4.2.7.Final/7ad8a1f851e2e6fe93cdd091871fda2b81c03b5b/netty-handler-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-resolver/4.2.7.Final/5f3e5ef8de03992cd4fb46960dc0085ec1a12a12/netty-resolver-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-classes-epoll/4.2.7.Final/1075c09f48a78eef9d819fbfd9096b903fdd362a/netty-transport-classes-epoll-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-classes-kqueue/4.2.7.Final/bdec7c23c75caabd848426d073c09568e8d5f94e/netty-transport-classes-kqueue-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-native-epoll/4.2.7.Final/98d02251c98c8f07a23ac5ea27657d9e0ef57614/netty-transport-native-epoll-4.2.7.Final-linux-aarch_64.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-native-epoll/4.2.7.Final/e83998bfc10b5289d9bcbe807c4079ef0eed8e6f/netty-transport-native-epoll-4.2.7.Final-linux-x86_64.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-native-unix-common/4.2.7.Final/89953f04259ea7502cffb313630dd51e00e60669/netty-transport-native-unix-common-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport/4.2.7.Final/83ea548981d0d8c4a98027cc1a6f9624f902e142/netty-transport-4.2.7.Final.jar:/home/runner/.gradle/caches/modules-2/files-2.1/it.unimi.dsi/fastutil/8.5.18/a6cff377eecc19c2037bf31568a6d7106b50ba1f/fastutil-8.5.18.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna-platform/5.17.0/a4934c44d25a9d8c2ddf4203affd20330cb3426f/jna-platform-5.17.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna/5.17.0/33d12735bef894440780fce64f9758d420c7bae2/jna-5.17.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.sf.jopt-simple/jopt-simple/5.0.4/4fdac2fbe92dfad86aa6e9301736f6b4342a3f5c/jopt-simple-5.0.4.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.commons/commons-compress/1.28.0/e482f2c7a88dac3c497e96aa420b6a769f59c8d7/commons-compress-1.28.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.commons/commons-lang3/3.19.0/d6524b169a6574cd253760c472d419b47bfd37e6/commons-lang3-3.19.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.logging.log4j/log4j-api/2.25.2/292c1a2b1702f1e1e3adb13e1c57e5bff60335ff/log4j-api-2.25.2.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.logging.log4j/log4j-core/2.25.2/d4d0ad2e51e03e531f784891fbfff1bae1e13a12/log4j-core-2.25.2.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.apache.logging.log4j/log4j-slf4j2-impl/2.25.2/5eec0c392661dee8a366baec17e8896900dd978f/log4j-slf4j2-impl-2.25.2.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.jcraft/jorbis/0.0.17/8872d22b293e8f5d7d56ff92be966e6dc28ebdc6/jorbis-0.0.17.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.joml/joml/1.10.8/fc0a71dad90a2cf41d82a76156a0e700af8e4f8d/joml-1.10.8.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.jspecify/jspecify/1.0.0/7425a601c1c7ec76645a78d22b8c6a627edee507/jspecify-1.0.0.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-freetype/3.3.3/a0db6c84a8becc8ca05f9dbfa985edc348a824c7/lwjgl-freetype-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-freetype/3.3.3/149070a5480900347071b7074779531f25a6e3dc/lwjgl-freetype-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-glfw/3.3.3/efa1eb78c5ccd840e9f329717109b5e892d72f8e/lwjgl-glfw-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-glfw/3.3.3/a03684c5e4b1b1dbbe0d29dbbdc27b985b6840f2/lwjgl-glfw-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-jemalloc/3.3.3/b543467b7ff3c6920539a88ee602d34098628be5/lwjgl-jemalloc-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-jemalloc/3.3.3/4f86728bf449b1dd61251c4e0ac01df1389cb51e/lwjgl-jemalloc-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-openal/3.3.3/daada81ceb5fc0c291fbfdd4433cb8d9423577f2/lwjgl-openal-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-openal/3.3.3/3037360cc4595079bea240af250b6d1a527e0905/lwjgl-openal-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-opengl/3.3.3/2f6b0147078396a58979125a4c947664e98293a/lwjgl-opengl-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-opengl/3.3.3/62c70a4b00ca5391882b0f4b787c1588d24f1c86/lwjgl-opengl-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-stb/3.3.3/25dd6161988d7e65f71d5065c99902402ee32746/lwjgl-stb-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-stb/3.3.3/fd1271ccd9d85eff2fa31f3fd543e02ccfaf5041/lwjgl-stb-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-tinyfd/3.3.3/82d755ca94b102e9ca77283b9e2dc46d1b15fbe5/lwjgl-tinyfd-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl-tinyfd/3.3.3/d8d58daa0c3e5fd906fee96f5fddbcbc07cc308b/lwjgl-tinyfd-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl/3.3.3/29589b5f87ed335a6c7e7ee6a5775f81f97ecb84/lwjgl-3.3.3.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl/3.3.3/1713758e3660ba66e1e954396fd18126038b33c0/lwjgl-3.3.3-natives-linux.jar:/home/runner/.gradle/caches/modules-2/files-2.1/org.slf4j/slf4j-api/2.0.17/d9e58ac9c7779ba3bf8142aff6c830617a7fe60f/slf4j-api-2.0.17.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-merged-630a80a23b/1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.1-v2/minecraft-merged-630a80a23b-1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.1-v2.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-native-kqueue/4.2.7.Final/40868fd4e43bce2798245f790624b58803dc26b6/netty-transport-native-kqueue-4.2.7.Final-osx-x86_64.jar:/home/runner/.gradle/caches/modules-2/files-2.1/io.netty/netty-transport-native-kqueue/4.2.7.Final/e5a0feef41410c8a5ae00c6cb4e0c99bd0aded6a/netty-transport-native-kqueue-4.2.7.Final-osx-aarch_64.jar:/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1/7c7f9831e9f27b303d5d08decb5f4258a9f03296/fabric-loader-0.20.1.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-api-76f15208/0.141.7+1.21.11/fabric-api-76f15208-0.141.7+1.21.11.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-transfer-api-v1-76f15208/6.0.25+4fc5413f3e/fabric-transfer-api-v1-76f15208-6.0.25+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-api-lookup-api-v1-76f15208/1.6.114+20dc27073e/fabric-api-lookup-api-v1-76f15208-1.6.114+20dc27073e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-command-api-v2-76f15208/2.4.7+6b42a6003e/fabric-command-api-v2-76f15208-2.4.7+6b42a6003e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-content-registries-v0-76f15208/10.2.15+4fc5413f3e/fabric-content-registries-v0-76f15208-10.2.15+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-data-generation-api-v1-76f15208/23.5.1+88d7da613e/fabric-data-generation-api-v1-76f15208-23.5.1+88d7da613e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-convention-tags-v1-76f15208/2.1.55+7f945d5b3e/fabric-convention-tags-v1-76f15208-2.1.55+7f945d5b3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-convention-tags-v2-76f15208/2.17.3+8ef948ba3e/fabric-convention-tags-v2-76f15208-2.17.3+8ef948ba3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-data-attachment-api-v1-76f15208/1.8.49+eed0806f3e/fabric-data-attachment-api-v1-76f15208-1.8.49+eed0806f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-entity-events-v1-76f15208/3.1.1+1d0ab4303e/fabric-entity-events-v1-76f15208-3.1.1+1d0ab4303e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-events-interaction-v0-76f15208/4.1.1+3b89ecf63e/fabric-events-interaction-v0-76f15208-4.1.1+3b89ecf63e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-game-rule-api-v1-76f15208/2.0.3+4fc5413f3e/fabric-game-rule-api-v1-76f15208-2.0.3+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-gametest-api-v1-76f15208/3.1.28+4fc5413f3e/fabric-gametest-api-v1-76f15208-3.1.28+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-item-api-v1-76f15208/11.6.1+67f17bb43e/fabric-item-api-v1-76f15208-11.6.1+67f17bb43e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-item-group-api-v1-76f15208/4.2.37+4fc5413f3e/fabric-item-group-api-v1-76f15208-4.2.37+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-recipe-api-v1-76f15208/8.2.4+4ebb5c083e/fabric-recipe-api-v1-76f15208-8.2.4+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-model-loading-api-v1-76f15208/6.0.15+4fc5413f3e/fabric-model-loading-api-v1-76f15208-6.0.15+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-renderer-indigo-76f15208/5.0.3+f4ffd2e53e/fabric-renderer-indigo-76f15208-5.0.3+f4ffd2e53e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-renderer-api-v1-76f15208/8.0.3+f4ffd2e53e/fabric-renderer-api-v1-76f15208-8.0.3+f4ffd2e53e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-rendering-v1-76f15208/16.2.10+0290ad933e/fabric-rendering-v1-76f15208-16.2.10+0290ad933e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-lifecycle-events-v1-76f15208/2.6.15+4ebb5c083e/fabric-lifecycle-events-v1-76f15208-2.6.15+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-loot-api-v2-76f15208/3.0.74+3f89f5a53e/fabric-loot-api-v2-76f15208-3.0.74+3f89f5a53e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-loot-api-v3-76f15208/2.0.21+78c8b4663e/fabric-loot-api-v3-76f15208-2.0.21+78c8b4663e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-message-api-v1-76f15208/6.1.12+4ebb5c083e/fabric-message-api-v1-76f15208-6.1.12+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-particles-v1-76f15208/4.2.12+4fc5413f3e/fabric-particles-v1-76f15208-4.2.12+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-object-builder-api-v1-76f15208/21.1.41+4fc5413f3e/fabric-object-builder-api-v1-76f15208-21.1.41+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-screen-handler-api-v1-76f15208/1.3.162+4fc5413f3e/fabric-screen-handler-api-v1-76f15208-1.3.162+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-registry-sync-v0-76f15208/6.2.6+1718722b3e/fabric-registry-sync-v0-76f15208-6.2.6+1718722b3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-networking-api-v1-76f15208/5.1.6+6b6d71a53e/fabric-networking-api-v1-76f15208-5.1.6+6b6d71a53e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-rendering-fluids-v1-76f15208/3.1.43+4ebb5c083e/fabric-rendering-fluids-v1-76f15208-3.1.43+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-tag-api-v1-76f15208/1.3.1+88d7da613e/fabric-tag-api-v1-76f15208-1.3.1+88d7da613e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-resource-loader-v0-76f15208/3.3.5+4fc5413f3e/fabric-resource-loader-v0-76f15208-3.3.5+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-resource-loader-v1-76f15208/1.0.11+41ac47f03e/fabric-resource-loader-v1-76f15208-1.0.11+41ac47f03e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-screen-api-v1-76f15208/3.1.7+4ebb5c083e/fabric-screen-api-v1-76f15208-3.1.7+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-api-base-76f15208/1.0.5+4ebb5c083e/fabric-api-base-76f15208-1.0.5+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-biome-api-v1-76f15208/17.1.1+4fc5413f3e/fabric-biome-api-v1-76f15208-17.1.1+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-block-api-v1-76f15208/1.1.10+4ebb5c083e/fabric-block-api-v1-76f15208-1.1.10+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-block-view-api-v2-76f15208/1.0.39+4ebb5c083e/fabric-block-view-api-v2-76f15208-1.0.39+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-client-gametest-api-v1-76f15208/4.3.5+bfe9fcf43e/fabric-client-gametest-api-v1-76f15208-4.3.5+bfe9fcf43e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-crash-report-info-v1-76f15208/0.3.23+4ebb5c083e/fabric-crash-report-info-v1-76f15208-0.3.23+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-dimensions-v1-76f15208/4.0.28+4fc5413f3e/fabric-dimensions-v1-76f15208-4.0.28+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-key-binding-api-v1-76f15208/1.1.7+4fc5413f3e/fabric-key-binding-api-v1-76f15208-1.1.7+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-resource-conditions-api-v1-76f15208/5.0.35+4fc5413f3e/fabric-resource-conditions-api-v1-76f15208-5.0.35+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-serialization-api-v1-76f15208/1.0.5+4ebb5c083e/fabric-serialization-api-v1-76f15208-1.0.5+4ebb5c083e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-sound-api-v1-76f15208/1.0.51+4fc5413f3e/fabric-sound-api-v1-76f15208-1.0.51+4fc5413f3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-transitive-access-wideners-v1-76f15208/7.1.0+014c8cec3e/fabric-transitive-access-wideners-v1-76f15208-7.1.0+014c8cec3e.jar:/home/runner/work/hotbar-compass/hotbar-compass/mod/build/classes/java/main:/home/runner/work/hotbar-compass/hotbar-compass/mod/build/resources/main)
+		at knot//com.sun.jna.Native.extractFromResourcePath(Native.java:1141)
+		at knot//com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:297)
+		... 12 more
+[15:48:29] [Render thread/INFO] (Minecraft) Reloading ResourceManager: vanilla, deflink, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabric-block-view-api-v2, fabric-client-gametest-api-v1, fabric-command-api-v2, fabric-content-registries-v0, fabric-convention-tags-v1, fabric-convention-tags-v2, fabric-crash-report-info-v1, fabric-data-attachment-api-v1, fabric-data-generation-api-v1, fabric-dimensions-v1, fabric-entity-events-v1, fabric-events-interaction-v0, fabric-game-rule-api-v1, fabric-gametest-api-v1, fabric-item-api-v1, fabric-item-group-api-v1, fabric-key-binding-api-v1, fabric-lifecycle-events-v1, fabric-loot-api-v2, fabric-loot-api-v3, fabric-message-api-v1, fabric-model-loading-api-v1, fabric-networking-api-v1, fabric-object-builder-api-v1, fabric-particles-v1, fabric-recipe-api-v1, fabric-registry-sync-v0, fabric-renderer-api-v1, fabric-renderer-indigo, fabric-rendering-fluids-v1, fabric-rendering-v1, fabric-resource-conditions-api-v1, fabric-resource-loader-v0, fabric-resource-loader-v1, fabric-screen-api-v1, fabric-screen-handler-api-v1, fabric-serialization-api-v1, fabric-sound-api-v1, fabric-tag-api-v1, fabric-transfer-api-v1, fabric-transitive-access-wideners-v1, fabricloader
+[15:48:29] [Download-2/INFO] (Minecraft) Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC
+[15:48:29] [Worker-Main-1/INFO] (Minecraft) Found unifont_all_no_pua-17.0.01.hex, loading
+[15:48:29] [Worker-Main-2/INFO] (Minecraft) Found unifont_pua-17.0.01.hex, loading
+[15:48:29] [Worker-Main-1/INFO] (Minecraft) Found unifont_jp_patch-17.0.01.hex, loading
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5731:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2721:(snd_pcm_open_noupdate) Unknown PCM default
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5731:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2721:(snd_pcm_open_noupdate) Unknown PCM default
+[15:48:30] [Render thread/ERROR] (Minecraft) Error starting SoundSystem. Turning off sounds & music
+
+java.lang.IllegalStateException: Failed to open OpenAL device
+	at knot//net.minecraft.client.sound.SoundEngine.openDeviceOrFallback(SoundEngine.java:292)
+	at knot//net.minecraft.client.sound.SoundEngine.init(SoundEngine.java:150)
+	at knot//net.minecraft.client.sound.SoundSystem.start(SoundSystem.java:119)
+	at knot//net.minecraft.client.sound.SoundSystem.reloadSounds(SoundSystem.java:109)
+	at knot//net.minecraft.client.sound.SoundManager.apply(SoundManager.java:122)
+	at knot//net.minecraft.client.sound.SoundManager.apply(SoundManager.java:41)
+	at knot//net.minecraft.resource.SinglePreparationResourceReloader.method_18790(SinglePreparationResourceReloader.java:15)
+	at java.base/java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:739)
+	at java.base/java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:503)
+	at knot//net.minecraft.resource.SimpleResourceReload.method_67574(SimpleResourceReload.java:59)
+	at knot//net.minecraft.util.thread.ThreadExecutor.executeTask(ThreadExecutor.java:169)
+	at knot//net.minecraft.util.thread.ReentrantThreadExecutor.executeTask(ReentrantThreadExecutor.java:23)
+	at knot//net.minecraft.util.thread.ThreadExecutor.runTask(ThreadExecutor.java:143)
+	at knot//net.minecraft.util.thread.ThreadExecutor.runTasks(ThreadExecutor.java:124)
+	at knot//net.minecraft.client.MinecraftClient.render(MinecraftClient.java:1339)
+	at knot//net.minecraft.client.MinecraftClient.run$mixinextras$wrapped$283(MinecraftClient.java:966)
+	at knot//net.minecraft.client.MinecraftClient.mixinextras$bridge$run$mixinextras$wrapped$283$284(MinecraftClient.java)
+	at knot//net.minecraft.client.MinecraftClient.wrapMethod$zip000$fabric-client-gametest-api-v1$onRun(MinecraftClient.java:6164)
+	at knot//net.minecraft.client.MinecraftClient.run(MinecraftClient.java)
+	at knot//net.minecraft.client.main.Main.main(Main.java:250)
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:517)
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72)
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+	at net.fabricmc.devlaunchinjector.Main.main(Main.java:86)
+[15:48:30] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[15:48:30] [Render thread/INFO] (Minecraft) Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
+[15:48:30] [Render thread/INFO] (Minecraft) Created: 2048x1024x0 minecraft:textures/atlas/armor_trims.png-atlas
+[15:48:30] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[15:48:30] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
+[15:48:30] [Render thread/INFO] (Minecraft) Created: 2048x2048x4 minecraft:textures/atlas/blocks.png-atlas
+[15:48:31] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
+[15:48:31] [Render thread/INFO] (Minecraft) Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
+[15:48:31] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
+[15:48:31] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/beds.png-atlas
+[15:48:31] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
+[15:48:31] [Render thread/INFO] (Minecraft) Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
+[15:48:31] [Render thread/INFO] (Minecraft) Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[15:48:31] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/signs.png-atlas
+[15:48:31] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[15:48:31] [IO-Worker-1/INFO] (Minecraft) Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC
+[15:48:34] [Render thread/INFO] (Minecraft) Loaded 1470 recipes
+[15:48:34] [Render thread/INFO] (Minecraft) Loaded 1584 advancements
+[15:48:34] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.MessageScreen@2a20a1da
+[15:48:35] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 65 new biomes in 1.106 ms
+[15:48:35] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11
+[15:48:35] [Server thread/INFO] (Minecraft) Generating keypair
+[15:48:35] [Server thread/INFO] (Minecraft) Selecting global world spawn...
+[15:48:35] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[15:48:35] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[15:48:35] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:35] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:35] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:35] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:35] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:35] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:35] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:36] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:36] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:36] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:36] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:36] [Server thread/INFO] (Minecraft) Loading 47 chunks for player spawn...
+[15:48:36] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[15:48:36] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:36] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:36] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:36] [Server thread/INFO] (Minecraft) Preparing spawn area: 20%
+[15:48:36] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:36] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:36] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:36] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:36] [Server thread/INFO] (Minecraft) Time elapsed: 1237 ms
+[15:48:36] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:36] [Server thread/INFO] (Minecraft) Player0[local:E:92b3430a] logged in with entity id 1 at (-9.5, -60.0, 4.5)
+[15:48:36] [Server thread/INFO] (Minecraft) Player0 joined the game
+[15:48:36] [Server thread/INFO] (Minecraft) Changing view distance to 3, from 10
+[15:48:36] [Server thread/INFO] (Minecraft) Changing simulation distance to 5, from 0
+[15:48:36] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:36] [Render thread/INFO] (Minecraft) Loaded 2 advancements
+[15:48:36] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:37] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 2 reached during a single frame. New capacity will be 4.
+[15:48:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:37] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
+[15:48:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:37] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 2 reached during a single frame. New capacity will be 4.
+[15:48:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:37] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
+[15:48:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:37] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 8 reached during a single frame. New capacity will be 16.
+[15:48:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:37] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 16 reached during a single frame. New capacity will be 32.
+[15:48:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:37] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:38] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6c0a0ff
+[15:48:38] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: null
+[15:48:39] [Render thread/WARN] (Deflink) Deflink is slow in: team 7.9 ms/s (worst 75 ms)
+[15:48:39] [Deflink background/INFO] (Deflink) Team host started on port 25590 (backup=false, team code=true)
+[15:48:39] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 8 reached during a single frame. New capacity will be 16.
+[15:48:40] [Test thread/INFO] (Deflink) CHATTEST passed typed message is sent
+[15:48:40] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 32 reached during a single frame. New capacity will be 64.
+[15:48:40] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 16 reached during a single frame. New capacity will be 32.
+[15:48:40] [Test thread/INFO] (Deflink) CHATTEST passed right-click opens the menu
+[15:48:40] [Test thread/INFO] (Deflink) CHATTEST passed click on the heart reacts
+[15:48:41] [Test thread/INFO] (Deflink) CHATTEST passed arrow up edits my last message
+[15:48:42] [Test thread/INFO] (Deflink) CHATTEST passed answer quotes it
+[15:48:42] [Test thread/INFO] (Deflink) CHATTEST passed pinned
+[15:48:43] [Test thread/INFO] (Deflink) CHATTEST passed deleted, and no longer pinned
+[15:48:43] [Render thread/INFO] (Deflink) CHATTEST passed background is cut, the thing stays
+[15:48:43] [Render thread/INFO] (Deflink) CHATTEST passed outside the picture is see-through
+[15:48:43] [Test thread/INFO] (Deflink) CHATTEST passed sticker reaches the team
+[15:48:43] [Test thread/INFO] (Deflink) CHATTEST passed click sends it
+[15:48:43] [Test thread/INFO] (Deflink) CHATTEST passed its picture loads
+[15:48:44] [Test thread/INFO] (Deflink) CHATTEST passed voice message
+[15:48:45] [Render thread/INFO] (Deflink) CHATTEST passed a line was drawn with the mouse
+[15:48:45] [Render thread/INFO] (Deflink) CHATTEST passed somebody's pen shows while it moves
+[15:48:45] [Test thread/INFO] (Deflink) CHATTEST passed undo
+[15:48:45] [Test thread/INFO] (Deflink) CHATTEST passed poll card is in the chat and knows its poll
+[15:48:45] [Test thread/INFO] (Deflink) CHATTEST passed vote counts
+[15:48:46] [Render thread/INFO] (Deflink) CHATTEST passed plans open in the chat
+[15:48:46] [Test thread/INFO] (Deflink) CHATTEST passed deleting the card deletes the poll
+[15:48:46] [Render thread/INFO] (Deflink) CHATTEST passed calculator
+[15:48:46] [Test thread/INFO] (Deflink) CHATTEST passed a sum is sent with its answer
+[15:48:47] [Test thread/INFO] (Deflink) CHATTEST passed two clicks make a heart
+[15:48:47] [Test thread/INFO] (Deflink) CHATTEST passed the host rolls the die
+[15:48:47] [Render thread/INFO] (Deflink) CHATTEST passed nickname is shown, the real name stays
+[15:48:47] [Render thread/INFO] (Deflink) CHATTEST passed an unfinished message is kept
+[15:48:47] [Render thread/INFO] (Deflink) CHATTEST passed quiet hours: no toast, but it counts as new
+[15:48:47] [Render thread/INFO] (Deflink) CHATTEST passed afterwards one line about it
+[15:48:47] [Render thread/INFO] (Deflink) CHATTEST passed awake again: toast
+[15:48:47] [Test thread/INFO] (Deflink) CHATTEST passed reading it clears the number
+[15:48:47] [Test thread/INFO] (Deflink) CHATTEST passed 300 messages
+[15:48:48] [Render thread/INFO] (Deflink) CHATTEST passed frame rate 40
+[15:48:51] [Render thread/INFO] (Deflink) CHATTEST passed closed
+[15:48:51] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[15:48:51] [Server thread/INFO] (Minecraft) Player0 left the game
+[15:48:51] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[15:48:51] [Server thread/INFO] (Minecraft) Stopping server
+[15:48:51] [Server thread/INFO] (Minecraft) Saving players
+[15:48:51] [Server thread/INFO] (Minecraft) Saving worlds
+[15:48:51] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[15:48:51] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[15:48:51] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[15:48:51] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (New World): All chunks are saved
+[15:48:51] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[15:48:51] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[15:48:51] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage: All dimensions are saved
+[15:48:52] [Render thread/INFO] (Minecraft) Loaded 1470 recipes
+[15:48:52] [Render thread/INFO] (Minecraft) Loaded 1584 advancements
+[15:48:52] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.MessageScreen@27bf3944
+[15:48:52] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 65 new biomes in 224.0 μs
+[15:48:52] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11
+[15:48:52] [Server thread/INFO] (Minecraft) Generating keypair
+[15:48:52] [Server thread/INFO] (Minecraft) Selecting global world spawn...
+[15:48:52] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[15:48:52] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[15:48:52] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:52] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:52] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:52] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:52] [Server thread/INFO] (Minecraft) Loading 48 chunks for player spawn...
+[15:48:52] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:52] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:52] [Server thread/INFO] (Minecraft) Time elapsed: 425 ms
+[15:48:52] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Server thread/INFO] (Minecraft) Player0[local:E:4b2c7470] logged in with entity id 3 at (0.5, -60.0, 6.5)
+[15:48:53] [Server thread/INFO] (Minecraft) Player0 joined the game
+[15:48:53] [Server thread/INFO] (Minecraft) Changing view distance to 3, from 10
+[15:48:53] [Server thread/INFO] (Minecraft) Changing simulation distance to 5, from 0
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Render thread/INFO] (Minecraft) Loaded 2 advancements
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@67026814
+[15:48:53] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: null
+[15:48:54] [Deflink background/INFO] (Deflink) Team host started on port 25590 (backup=false, team code=true)
+[15:48:54] [Server thread/INFO] (Minecraft) Set Player0's game mode to Creative Mode
+[15:48:54] [Server thread/INFO] (Minecraft) Set the time to 6000
+[15:48:54] [Server thread/INFO] (Minecraft) Incorrect argument for command
+[15:48:54] [Server thread/INFO] (Minecraft) gamerule doMobSpawning false<--[HERE]
+[15:48:54] [Server thread/INFO] (Minecraft) Incorrect argument for command
+[15:48:54] [Server thread/INFO] (Minecraft) gamerule doDaylightCycle false<--[HERE]
+[15:48:54] [Server thread/INFO] (Minecraft) Gamerule advance_time is now set to: false
+[15:48:54] [Server thread/INFO] (Minecraft) Gamerule spawn_mobs is now set to: false
+[15:48:54] [Server thread/INFO] (Minecraft) Set the weather to clear
+[15:48:54] [Render thread/INFO] (Minecraft) [System] [CHAT] Your game mode has been updated to Creative Mode
+[15:48:55] [Server thread/INFO] (Minecraft) No blocks were filled
+[15:48:55] [Server thread/INFO] (Minecraft) Successfully filled 54 block(s)
+[15:48:55] [Server thread/INFO] (Minecraft) Successfully filled 72 block(s)
+[15:48:55] [Server thread/INFO] (Minecraft) Successfully filled 144 block(s)
+[15:48:55] [Server thread/INFO] (Minecraft) Placed "minecraft:oak" at -7, -60, 26
+[15:48:55] [Server thread/INFO] (Minecraft) Placed "minecraft:cherry" at 10, -60, 38
+[15:48:55] [Server thread/INFO] (Minecraft) Placed "minecraft:birch" at -12, -60, 34
+[15:48:55] [Server thread/INFO] (Minecraft) Successfully filled 210 block(s)
+[15:48:55] [Server thread/INFO] (Minecraft) Successfully filled 99 block(s)
+[15:48:55] [Server thread/INFO] (Minecraft) Successfully filled 2 block(s)
+[15:48:55] [Server thread/INFO] (Minecraft) Changed the block at -2, -60, 20
+[15:48:55] [Server thread/INFO] (Minecraft) Changed the block at -3, -60, 20
+[15:48:55] [Server thread/INFO] (Minecraft) Changed the block at 3, -60, 19
+[15:48:55] [Server thread/INFO] (Minecraft) Changed the block at 2, -60, 23
+[15:48:55] [Server thread/INFO] (Minecraft) Changed the block at -2, -60, 28
+[15:48:55] [Server thread/INFO] (Minecraft) Summoned new Sheep
+[15:48:55] [Server thread/INFO] (Minecraft) Summoned new Cow
+[15:48:55] [Server thread/INFO] (Minecraft) Summoned new Villager
+[15:48:55] [Server thread/INFO] (Minecraft) Successfully filled 810 block(s)
+[15:48:55] [Server thread/INFO] (Minecraft) Changed the block at 0, -56, 0
+[15:48:55] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, -60.000000, 3.500000
+[15:48:55] [Test thread/INFO] (Deflink) WINDOWTEST passed the first one is known
+[15:48:55] [Test thread/INFO] (Deflink) WINDOWTEST passed they find each other
+[15:48:56] [Test thread/INFO] (Deflink) WINDOWTEST passed picture is there
+[15:48:56] [Test thread/INFO] (Deflink) WINDOWTEST passed animals and a villager in it
+[15:48:56] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, -60.000000, -1.000000
+[15:48:57] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, -60.000000, -6.200000
+[15:48:58] [Server thread/INFO] (Minecraft) Teleported Player0 to -3.500000, -60.000000, -4.500000
+[15:48:59] [Server thread/INFO] (Minecraft) Teleported Player0 to 4.500000, -60.000000, -4.500000
+[15:48:59] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, -60.000000, -5.000000
+[15:49:00] [Server thread/INFO] (Minecraft) Changed the block at 0, -60, 19
+[15:49:01] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, -60.000000, -4.000000
+[15:49:02] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, -60.000000, 16.000000
+[15:49:03] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, -60.000000, 18.000000
+[15:49:04] [Render thread/INFO] (Deflink) WINDOWTEST passed frame rate 34
+[15:49:04] [Server thread/INFO] (Minecraft) Set the time to 18000
+[15:49:04] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, -60.000000, -4.000000
+[15:49:05] [Server thread/INFO] (Minecraft) Set the time to 6000
+[15:49:05] [Test thread/INFO] (Deflink) WINDOWTEST passed the place is saved
+[15:49:05] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, -60.000000, 22.500000
+[15:49:06] [Test thread/INFO] (Deflink) WINDOWTEST passed a viewer gets the difference to the saved picture
+[15:49:06] [Test thread/INFO] (Deflink) WINDOWTEST passed and who is there, me too
+[15:49:06] [Server thread/INFO] (Minecraft) Changed the block at 3, -60, 22
+[15:49:07] [Test thread/INFO] (Deflink) WINDOWTEST passed and every new block
+[15:49:07] [Render thread/INFO] (Deflink) WINDOWTEST size of one update 220 bytes
+[15:49:07] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, -60.000000, 22.500000
+[15:49:07] [Test thread/INFO] (Deflink) WINDOWTEST passed spirit: their world arrives
+[15:49:07] [Test thread/INFO] (Deflink) WINDOWTEST passed spirit: with everybody in it
+[15:49:09] [Server thread/INFO] (Minecraft) Changed the block at 0, -60, 24
+[15:49:10] [Test thread/INFO] (Deflink) WINDOWTEST passed spirit: pointing makes a mark
+[15:49:10] [Server thread/INFO] (Minecraft) Teleported Player0 to 30.500000, -60.000000, 22.500000
+[15:49:13] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, -60.000000, 18.500000
+[15:49:16] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, -60.000000, 18.500000
+[15:49:17] [Render thread/INFO] (Deflink) WINDOWTEST passed right click stops placing
+[15:49:20] [Test thread/INFO] (Deflink) WINDOWTEST passed doodle: on to drawing
+[15:49:25] [Test thread/INFO] (Deflink) WINDOWTEST passed doodle: on to guessing
+[15:49:32] [Test thread/INFO] (Deflink) WINDOWTEST passed doodle: drawing again
+[15:49:39] [Render thread/WARN] (Deflink) Deflink is slow in: windows 287.3 ms/s (worst 26 ms)
+[15:49:39] [Test thread/INFO] (Deflink) WINDOWTEST passed doodle: results
+[15:49:43] [Server thread/INFO] (Minecraft) Unmarked all force loaded chunks in minecraft:overworld
+[15:49:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 1000.500000, -60.000000, 5.500000
+[15:49:45] [Server thread/INFO] (Minecraft) Successfully filled 77 block(s)
+[15:49:45] [Server thread/INFO] (Minecraft) No blocks were filled
+[15:49:46] [Test thread/INFO] (Deflink) WINDOWTEST passed a third one
+[15:49:46] [Test thread/INFO] (Deflink) WINDOWTEST passed saved picture from far away
+[15:49:46] [Render thread/INFO] (Deflink) WINDOWTEST passed and it isn't live
+[15:49:46] [Render thread/INFO] (Deflink) WINDOWTEST passed the gold block from the picture
+[15:49:46] [Render thread/INFO] (Deflink) WINDOWTEST passed a changed block arrives
+[15:49:46] [Render thread/INFO] (Deflink) WINDOWTEST passed a friend stands there
+[15:49:46] [Render thread/INFO] (Deflink) WINDOWTEST passed and it's live
+[15:49:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 1001.500000, -60.000000, 5.000000
+[15:49:47] [Test thread/INFO] (Deflink) WINDOWTEST passed removing one side removes both
+[15:49:49] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[15:49:49] [Server thread/INFO] (Minecraft) Player0 left the game
+[15:49:49] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[15:49:49] [Server thread/INFO] (Minecraft) Stopping server
+[15:49:49] [Server thread/INFO] (Minecraft) Saving players
+[15:49:49] [Server thread/INFO] (Minecraft) Saving worlds
+[15:49:49] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[15:49:49] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[15:49:49] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[15:49:49] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (New World (1)): All chunks are saved
+[15:49:49] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[15:49:49] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[15:49:49] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage: All dimensions are saved
+[15:49:50] [Render thread/INFO] (Minecraft) Loaded 1470 recipes
+[15:49:50] [Render thread/INFO] (Minecraft) Loaded 1584 advancements
+[15:49:50] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.MessageScreen@27ba7dbf
+[15:49:50] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 65 new biomes in 222.9 μs
+[15:49:50] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11
+[15:49:50] [Server thread/INFO] (Minecraft) Generating keypair
+[15:49:50] [Server thread/INFO] (Minecraft) Selecting global world spawn...
+[15:49:50] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[15:49:50] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[15:49:50] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:50] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:50] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:50] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:50] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:50] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:50] [Server thread/INFO] (Minecraft) Loading 47 chunks for player spawn...
+[15:49:50] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:50] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:50] [Server thread/INFO] (Minecraft) Time elapsed: 497 ms
+[15:49:50] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:50] [Server thread/INFO] (Minecraft) Player0[local:E:2014a761] logged in with entity id 27 at (-0.5, -60.0, 0.5)
+[15:49:50] [Server thread/INFO] (Minecraft) Player0 joined the game
+[15:49:50] [Server thread/INFO] (Minecraft) Changing view distance to 3, from 10
+[15:49:50] [Server thread/INFO] (Minecraft) Changing simulation distance to 5, from 0
+[15:49:50] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:50] [Render thread/INFO] (Minecraft) Loaded 2 advancements
+[15:49:50] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:50] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:50] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@566f3fb9
+[15:49:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: null
+[15:49:51] [Server thread/INFO] (Minecraft) Set the time to 6000
+[15:49:51] [Server thread/INFO] (Minecraft) Gamerule immediate_respawn is now set to: true
+[15:49:51] [Server thread/INFO] (Minecraft) Successfully filled 1881 block(s)
+[15:49:51] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:49:53] [Deflink background/INFO] (Deflink) Team host started on port 25590 (backup=false, team code=true)
+[15:49:53] [Render thread/INFO] (Deflink) TOGETHER passed team is up
+[15:49:55] [Render thread/INFO] (Deflink) TOGETHER passed I can join Mira
+[15:49:55] [Render thread/INFO] (Deflink) TOGETHER passed same emote in step
+[15:49:55] [Render thread/INFO] (Deflink) TOGETHER passed nobody left to join
+[15:50:02] [Render thread/INFO] (Deflink) TOGETHER passed group photo is in the album
+[15:50:02] [Render thread/INFO] (Deflink) TOGETHER passed HUD and view are back
+[15:50:03] [Server thread/INFO] (Minecraft) Player0 tried to swim in lava
+[15:50:03] [Server thread/INFO] (Minecraft) Applied 1000.0 damage to Player0
+[15:50:03] [Render thread/INFO] (Minecraft) [System] [CHAT] Player0 tried to swim in lava
+[15:50:08] [Render thread/INFO] (Deflink) TOGETHER passed death 1 counted once
+[15:50:08] [Server thread/INFO] (Minecraft) Player0 tried to swim in lava
+[15:50:08] [Server thread/INFO] (Minecraft) Applied 1000.0 damage to Player0
+[15:50:08] [Render thread/INFO] (Minecraft) [System] [CHAT] Player0 tried to swim in lava
+[15:50:14] [Render thread/INFO] (Deflink) TOGETHER passed death 2 counted once
+[15:50:14] [Server thread/INFO] (Minecraft) Player0 tried to swim in lava
+[15:50:14] [Server thread/INFO] (Minecraft) Applied 1000.0 damage to Player0
+[15:50:14] [Render thread/INFO] (Minecraft) [System] [CHAT] Player0 tried to swim in lava
+[15:50:19] [Render thread/INFO] (Deflink) TOGETHER passed death 3 counted once
+[15:50:19] [Render thread/INFO] (Deflink) TOGETHER passed title Lava Expert, mostly in lava (3)
+[15:50:19] [Render thread/INFO] (Deflink) TOGETHER passed status is one short line: Buildingc a  castle, a r
+[15:50:19] [Render thread/INFO] (Deflink) TOGETHER passed do not disturb
+[15:50:22] [Render thread/INFO] (Deflink) TOGETHER passed closed
+[15:50:22] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[15:50:22] [Server thread/INFO] (Minecraft) Player0 left the game
+[15:50:22] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[15:50:22] [Server thread/INFO] (Minecraft) Stopping server
+[15:50:22] [Server thread/INFO] (Minecraft) Saving players
+[15:50:22] [Server thread/INFO] (Minecraft) Saving worlds
+[15:50:22] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[15:50:22] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[15:50:22] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[15:50:22] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (New World (2)): All chunks are saved
+[15:50:22] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[15:50:22] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[15:50:22] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage: All dimensions are saved
+[15:50:23] [Render thread/INFO] (Minecraft) Loaded 1470 recipes
+[15:50:23] [Render thread/INFO] (Minecraft) Loaded 1584 advancements
+[15:50:23] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.MessageScreen@6f7fd241
+[15:50:23] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 65 new biomes in 239.3 μs
+[15:50:23] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11
+[15:50:23] [Server thread/INFO] (Minecraft) Generating keypair
+[15:50:23] [Server thread/INFO] (Minecraft) Selecting global world spawn...
+[15:50:23] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[15:50:23] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[15:50:23] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:23] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:23] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:23] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:23] [Server thread/INFO] (Minecraft) Loading 47 chunks for player spawn...
+[15:50:23] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:23] [Server thread/INFO] (Minecraft) Time elapsed: 369 ms
+[15:50:23] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:23] [Server thread/INFO] (Minecraft) Player0[local:E:6182d097] logged in with entity id 37 at (9.5, -60.0, -0.5)
+[15:50:23] [Server thread/INFO] (Minecraft) Player0 joined the game
+[15:50:23] [Server thread/INFO] (Minecraft) Changing view distance to 3, from 10
+[15:50:23] [Server thread/INFO] (Minecraft) Changing simulation distance to 5, from 0
+[15:50:23] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:23] [Render thread/INFO] (Minecraft) Loaded 2 advancements
+[15:50:23] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:23] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:23] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:23] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:23] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:23] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:24] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:24] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:24] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:24] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:24] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:24] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:24] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:24] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@632e4889
+[15:50:24] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: null
+[15:50:24] [Server thread/INFO] (Minecraft) Set the time to 6000
+[15:50:24] [Server thread/INFO] (Minecraft) Gamerule immediate_respawn is now set to: true
+[15:50:24] [Server thread/INFO] (Minecraft) Gamerule natural_health_regeneration is now set to: false
+[15:50:24] [Server thread/INFO] (Minecraft) Successfully filled 3721 block(s)
+[15:50:24] [Server thread/INFO] (Minecraft) Successfully filled 81 block(s)
+[15:50:24] [Server thread/INFO] (Minecraft) Successfully filled 196 block(s)
+[15:50:24] [Server thread/INFO] (Minecraft) Successfully filled 244 block(s)
+[15:50:24] [Server thread/INFO] (Minecraft) Successfully filled 80 block(s)
+[15:50:24] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:50:24] [Server thread/INFO] (Minecraft) Replaced a slot on Player0 with [Diamond Sword]
+[15:50:24] [Server thread/INFO] (Minecraft) Player0 has made the advancement [Cover Me with Diamonds]
+[15:50:24] [Server thread/INFO] (Minecraft) Replaced a slot on Player0 with [Diamond Chestplate]
+[15:50:24] [Server thread/INFO] (Minecraft) Replaced a slot on Player0 with [Netherite Helmet]
+[15:50:24] [Server thread/INFO] (Minecraft) Replaced a slot on Player0 with [Diamond Leggings]
+[15:50:24] [Server thread/INFO] (Minecraft) Replaced a slot on Player0 with [Netherite Boots]
+[15:50:24] [Server thread/INFO] (Minecraft) Gave 1 [Totem of Undying] to Player0
+[15:50:24] [Server thread/INFO] (Minecraft) Gave 7 [Golden Apple] to Player0
+[15:50:24] [Server thread/INFO] (Minecraft) Gave 9 [Ender Pearl] to Player0
+[15:50:24] [Render thread/INFO] (Minecraft) [System] [CHAT] Player0 has made the advancement [Cover Me with Diamonds]
+[15:50:24] [Render thread/INFO] (Minecraft) Loaded 9 advancements
+[15:50:39] [Render thread/INFO] (Deflink) FIGHT passed it's being recorded
+[15:50:39] [Server thread/INFO] (Minecraft) Changed the block at 1, 201, 3
+[15:50:39] [Server thread/INFO] (Minecraft) Summoned new End Crystal
+[15:50:40] [Server thread/INFO] (Minecraft) Changed the block at 2, 201, 3
+[15:50:40] [Server thread/INFO] (Minecraft) Player0 was killed
+[15:50:40] [Server thread/INFO] (Minecraft) Killed Player0
+[15:50:40] [Render thread/INFO] (Minecraft) [System] [CHAT] Player0 was killed
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT passed the fight is kept
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT Lost to Rival and Kyro 0:14 [60.0, 52.0] causes [minecraft:netherite_sword=21.0, other=16.0, minecraft:arrow=15.0, boom=0.0] combo 2 1 pops 2 3 crits 7 self {misses=0, charge=85, totems=1, gapples=7, pearls=9, noTotem=9100, noTotemHp=10, lowNoHeal=2005}
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT passed lost to Rival and Kyro
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT passed 21 hits landed: 21
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT passed damage adds up: 60.0
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT passed totems
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT passed crits seen: 7
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT passed weapon known
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT passed arrows known
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT passed timing known
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT passed ground drawn
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT insight Insight[icon=minecraft:totem_of_undying, text=You died with 1 totem still in your inventory, not in your hand., good=-1, weight=100]
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT insight Insight[icon=minecraft:clock, text=Rival was left with 1 heart. That was close!, good=0, weight=90]
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT insight Insight[icon=minecraft:golden_apple, text=7 golden apples left uneaten when you died., good=-1, weight=80]
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT insight Insight[icon=minecraft:redstone, text=You lost 12.3 hearts in the last 3.5 s., good=0, weight=65]
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT insight Insight[icon=minecraft:ender_pearl, text=You had 9 pearls and never used one to get away., good=-1, weight=55]
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT insight Insight[icon=minecraft:iron_sword, text=It was 1 against 2., good=0, weight=48]
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT insight Insight[icon=minecraft:totem_of_undying, text=Totems: they popped 3, you popped 2., good=1, weight=46]
+[15:50:41] [Render thread/INFO] (Deflink) FIGHT passed saved and read again (3294 bytes)
+[15:50:54] [Server thread/WARN] (Minecraft) Can't keep up! Is the server overloaded? Running 2032ms or 40 ticks behind
+[15:51:00] [Render thread/INFO] (Deflink) FIGHT passed 3D scene kept
+[15:51:02] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:51:02] [Server thread/INFO] (Minecraft) Changed the block at 0, 201, 2
+[15:51:02] [Server thread/INFO] (Minecraft) Changed the block at 4, 201, 6
+[15:51:02] [Server thread/INFO] (Minecraft) Replaced a slot at 0, 201, 2 with [Diamond]
+[15:51:02] [Server thread/INFO] (Minecraft) Replaced a slot at 0, 201, 2 with [Oak Log]
+[15:51:02] [Server thread/INFO] (Minecraft) Replaced a slot at 4, 201, 6 with [Diamond]
+[15:51:03] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:51:04] [Server thread/INFO] (Minecraft) Teleported Player0 to 4.500000, 201.000000, 4.500000
+[15:51:06] [Server thread/INFO] (Minecraft) Teleported Player0 to 1.500000, 201.000000, -4.500000
+[15:51:06] [Render thread/INFO] (Deflink) FIGHT passed 52 diamonds in 2 chests, without a team
+[15:51:08] [Server thread/INFO] (Minecraft) Teleported Player0 to 1.500000, 206.000000, -7.500000
+[15:51:08] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[15:51:08] [Server thread/INFO] (Minecraft) Player0 left the game
+[15:51:08] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[15:51:08] [Server thread/INFO] (Minecraft) Stopping server
+[15:51:08] [Server thread/INFO] (Minecraft) Saving players
+[15:51:08] [Server thread/INFO] (Minecraft) Saving worlds
+[15:51:08] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[15:51:09] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[15:51:09] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[15:51:09] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (New World (3)): All chunks are saved
+[15:51:09] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[15:51:09] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[15:51:09] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage: All dimensions are saved
+[15:51:09] [Render thread/INFO] (Minecraft) Found new data pack fabric-convention-tags-v2, loading it automatically
+[15:51:09] [Render thread/INFO] (Minecraft) Found new data pack fabric-gametest-api-v1, loading it automatically
+[15:51:09] [Render thread/INFO] (Minecraft) Loaded 1470 recipes
+[15:51:09] [Render thread/INFO] (Minecraft) Loaded 1584 advancements
+[15:51:09] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 65 new biomes in 196.2 μs
+[15:51:09] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11
+[15:51:09] [Server thread/INFO] (Minecraft) Generating keypair
+[15:51:09] [Server thread/INFO] (Minecraft) Selecting global world spawn...
+[15:51:09] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[15:51:09] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[15:51:10] [Server thread/INFO] (Minecraft) Loading 47 chunks for player spawn...
+[15:51:10] [Server thread/INFO] (Minecraft) Preparing spawn area: 57%
+[15:51:10] [Server thread/INFO] (Minecraft) Time elapsed: 592 ms
+[15:51:10] [Server thread/INFO] (Minecraft) Player0[local:E:d0b99767] logged in with entity id 79 at (-0.5, -60.0, -3.5)
+[15:51:10] [Server thread/INFO] (Minecraft) Player0 joined the game
+[15:51:10] [Server thread/INFO] (Minecraft) Changing view distance to 3, from 10
+[15:51:10] [Server thread/INFO] (Minecraft) Changing simulation distance to 5, from 0
+[15:51:10] [Render thread/INFO] (Minecraft) Loaded 2 advancements
+[15:51:11] [Server thread/INFO] (Deflink) Arena SWORD stands after 903 ms
+[15:51:11] [Render thread/INFO] (Minecraft) Loaded 9 advancements
+[15:51:12] [Render thread/INFO] (Deflink) TRAINING passed the training world opens
+[15:51:17] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 64 reached during a single frame. New capacity will be 128.
+[15:51:42] [Render thread/INFO] (Deflink) TRAINING SWORD : Lost to Mirage 0:25 [0.0, 26.457455] [minecraft:diamond_sword=26.457455]
+[15:51:42] [Render thread/INFO] (Deflink) TRAINING passed SWORD: the bot beats someone who stands still
+[15:51:42] [Render thread/INFO] (Deflink) TRAINING SWORD file 14230 bytes, 0 changes, 0 things
+[15:51:43] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 32 reached during a single frame. New capacity will be 64.
+[15:51:45] [Server thread/INFO] (Deflink) Arena AXE stands after 1359 ms
+[15:51:45] [Render thread/INFO] (Minecraft) Loaded 11 advancements
+[15:51:49] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 128 reached during a single frame. New capacity will be 256.
+[15:52:29] [Render thread/INFO] (Deflink) TRAINING AXE : Lost to Wren 0:39 [0.0, 27.776667] [minecraft:diamond_axe=25.166666, minecraft:arrow=2.6100006]
+[15:52:29] [Render thread/INFO] (Deflink) TRAINING passed AXE: the bot beats someone who stands still
+[15:52:29] [Render thread/INFO] (Deflink) TRAINING AXE file 22569 bytes, 0 changes, 1 things
+[15:52:31] [Server thread/INFO] (Deflink) Arena MACE stands after 991 ms
+[15:52:31] [Render thread/INFO] (Minecraft) Loaded 19 advancements
+[15:52:46] [Render thread/INFO] (Deflink) TRAINING MACE : Lost to Moss 0:10 [0.0, 23.429781] [minecraft:mace=23.429781]
+[15:52:46] [Render thread/INFO] (Deflink) TRAINING passed MACE: the bot beats someone who stands still
+[15:52:46] [Render thread/INFO] (Deflink) TRAINING MACE file 5580 bytes, 0 changes, 3 things
+[15:52:48] [Server thread/WARN] (Minecraft) Can't keep up! Is the server overloaded? Running 2010ms or 40 ticks behind
+[15:52:49] [Server thread/INFO] (Deflink) Arena CRYSTALS stands after 1828 ms
+[15:52:49] [Render thread/INFO] (Minecraft) Loaded 27 advancements
+[15:53:57] [Render thread/INFO] (Deflink) TRAINING CRYSTALS : Lost to Basalt 1:03 [0.0, 28.333332] [fire=20.201618, minecraft:respawn_anchor=8.090114, minecraft:end_crystal=0.04159999]
+[15:53:57] [Render thread/INFO] (Deflink) TRAINING passed CRYSTALS: the bot beats someone who stands still
+[15:53:57] [Render thread/INFO] (Deflink) TRAINING CRYSTALS file 27310 bytes, 611 changes, 5 things
+[15:54:00] [Server thread/INFO] (Deflink) Arena CARTS stands after 1717 ms
+[15:54:00] [Render thread/INFO] (Minecraft) Loaded 30 advancements
+[15:54:17] [Render thread/INFO] (Deflink) TRAINING CARTS : Lost to Moss 0:13 [0.0, 26.166666] [minecraft:tnt_minecart=26.166666]
+[15:54:17] [Render thread/INFO] (Deflink) TRAINING passed CARTS: the bot beats someone who stands still
+[15:54:17] [Render thread/INFO] (Deflink) TRAINING CARTS file 10474 bytes, 915 changes, 8 things
+[15:54:18] [Render thread/ERROR] (Deflink) 3D replay
+
+net.minecraft.util.crash.CrashException: Rendering entity in world
+	at knot//net.minecraft.client.render.entity.EntityRenderManager.render(EntityRenderManager.java:180)
+	at knot//dev.luca.deflink.pvp.Stage3D.thing(Stage3D.java:411)
+	at knot//dev.luca.deflink.pvp.Stage3D.draw(Stage3D.java:378)
+	at knot//dev.luca.deflink.pvp.Stage3D$Renderer.render(Stage3D.java:74)
+	at knot//dev.luca.deflink.pvp.Stage3D$Renderer.render(Stage3D.java:66)
+	at knot//net.minecraft.client.gui.render.SpecialGuiElementRenderer.render(SpecialGuiElementRenderer.java:57)
+	at knot//net.minecraft.client.gui.render.GuiRenderer.prepareSpecialElement(GuiRenderer.java:412)
+	at knot//net.minecraft.client.gui.render.GuiRenderer.method_71056(GuiRenderer.java:405)
+	at knot//net.minecraft.client.gui.render.state.GuiRenderState.method_71065(GuiRenderState.java:209)
+	at knot//net.minecraft.client.gui.render.state.GuiRenderState.traverseLayers(GuiRenderState.java:244)
+	at knot//net.minecraft.client.gui.render.state.GuiRenderState.traverseLayers(GuiRenderState.java:246)
+	at knot//net.minecraft.client.gui.render.state.GuiRenderState.forEachLayer(GuiRenderState.java:239)
+	at knot//net.minecraft.client.gui.render.state.GuiRenderState.forEachSpecialElement(GuiRenderState.java:205)
+	at knot//net.minecraft.client.gui.render.GuiRenderer.prepareSpecialElements(GuiRenderer.java:404)
+	at knot//net.minecraft.client.gui.render.GuiRenderer.prepare(GuiRenderer.java:203)
+	at knot//net.minecraft.client.gui.render.GuiRenderer.render(GuiRenderer.java:168)
+	at knot//net.minecraft.client.render.GameRenderer.render(GameRenderer.java:585)
+	at knot//net.minecraft.client.MinecraftClient.render(MinecraftClient.java:1393)
+	at knot//net.minecraft.client.MinecraftClient.run$mixinextras$wrapped$283(MinecraftClient.java:966)
+	at knot//net.minecraft.client.MinecraftClient.mixinextras$bridge$run$mixinextras$wrapped$283$284(MinecraftClient.java)
+	at knot//net.minecraft.client.MinecraftClient.wrapMethod$zip000$fabric-client-gametest-api-v1$onRun(MinecraftClient.java:6164)
+	at knot//net.minecraft.client.MinecraftClient.run(MinecraftClient.java)
+	at knot//net.minecraft.client.main.Main.main(Main.java:250)
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:517)
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72)
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+	at net.fabricmc.devlaunchinjector.Main.main(Main.java:86)
+Caused by: java.lang.ClassCastException: class net.minecraft.client.render.entity.state.MinecartEntityRenderState cannot be cast to class net.minecraft.client.render.entity.state.TntMinecartEntityRenderState (net.minecraft.client.render.entity.state.MinecartEntityRenderState and net.minecraft.client.render.entity.state.TntMinecartEntityRenderState are in unnamed module of loader 'knot' @3c0ecd4b)
+	at knot//net.minecraft.client.render.entity.TntMinecartEntityRenderer.renderBlock(TntMinecartEntityRenderer.java:12)
+	at knot//net.minecraft.client.render.entity.AbstractMinecartEntityRenderer.render(AbstractMinecartEntityRenderer.java:67)
+	at knot//net.minecraft.client.render.entity.AbstractMinecartEntityRenderer.render(AbstractMinecartEntityRenderer.java:23)
+	at knot//net.minecraft.client.render.entity.EntityRenderManager.render(EntityRenderManager.java:154)
+	... 26 more
+[15:54:19] [Server thread/WARN] (Minecraft) Can't keep up! Is the server overloaded? Running 2234ms or 44 ticks behind
+[15:54:24] [Server thread/INFO] (Deflink) Arena SWORD stands after 222 ms
+[15:54:39] [Render thread/INFO] (Deflink) TRAINING passed half speed
+[15:54:39] [Render thread/INFO] (Deflink) TRAINING passed the dummy doesn't hurt anybody
+[15:54:39] [Render thread/INFO] (Minecraft) Loaded 69 advancements
+[15:54:39] [Server thread/WARN] (Minecraft) Can't keep up! Is the server overloaded? Running 4065ms or 81 ticks behind
+[15:54:42] [Render thread/INFO] (Deflink) TRAINING won: Won against Quill 0:12 [0.0, 0.0] dev.luca.deflink.ui.RoundScreen@251d7417
+[15:54:42] [Render thread/INFO] (Deflink) TRAINING passed a round won, with its result
+[15:54:42] [Render thread/INFO] (Deflink) TRAINING passed normal speed again
+[15:54:45] [Render thread/INFO] (Deflink) TRAINING passed the next round starts
+[15:54:46] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[15:54:46] [Server thread/INFO] (Minecraft) Player0 left the game
+[15:54:46] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[15:54:47] [Server thread/INFO] (Minecraft) Stopping server
+[15:54:47] [Server thread/INFO] (Minecraft) Saving players
+[15:54:47] [Server thread/INFO] (Minecraft) Saving worlds
+[15:54:47] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[Deflink Training]'/minecraft:overworld
+[15:54:47] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[Deflink Training]'/minecraft:the_nether
+[15:54:47] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[Deflink Training]'/minecraft:the_end
+[15:54:47] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (Deflink Training): All chunks are saved
+[15:54:47] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[15:54:47] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[15:54:47] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage: All dimensions are saved
+[15:54:47] [Render thread/INFO] (Minecraft) Found new data pack fabric-convention-tags-v2, loading it automatically
+[15:54:47] [Render thread/INFO] (Minecraft) Found new data pack fabric-gametest-api-v1, loading it automatically
+[15:54:47] [Render thread/INFO] (Minecraft) Loaded 1470 recipes
+[15:54:47] [Render thread/INFO] (Minecraft) Loaded 1584 advancements
+[15:54:47] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 65 new biomes in 370.7 μs
+[15:54:47] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11
+[15:54:47] [Server thread/INFO] (Minecraft) Generating keypair
+[15:54:48] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[15:54:48] [Server thread/INFO] (Minecraft) Loading 49 chunks for player spawn...
+[15:54:48] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[15:54:48] [Server thread/INFO] (Minecraft) Time elapsed: 322 ms
+[15:54:48] [Server thread/INFO] (Minecraft) Player0[local:E:c1cfd0d5] logged in with entity id 192 at (1024.5, -56.0, -8.5)
+[15:54:48] [Server thread/INFO] (Minecraft) Player0 joined the game
+[15:54:48] [Server thread/INFO] (Minecraft) Changing view distance to 3, from 10
+[15:54:48] [Server thread/INFO] (Minecraft) Changing simulation distance to 5, from 0
+[15:54:48] [Render thread/INFO] (Minecraft) Loaded 69 advancements
+[15:54:48] [Server thread/INFO] (Deflink) Arena MACE stands after 385 ms
+[15:54:49] [Render thread/INFO] (Deflink) TRAINING passed back in from another world
+[15:54:49] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[15:54:49] [Server thread/INFO] (Minecraft) Player0 left the game
+[15:54:49] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[15:54:49] [Server thread/INFO] (Minecraft) Stopping server
+[15:54:49] [Server thread/INFO] (Minecraft) Saving players
+[15:54:49] [Server thread/INFO] (Minecraft) Saving worlds
+[15:54:49] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[Deflink Training]'/minecraft:overworld
+[15:54:49] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[Deflink Training]'/minecraft:the_nether
+[15:54:49] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[Deflink Training]'/minecraft:the_end
+[15:54:49] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (Deflink Training): All chunks are saved
+[15:54:49] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[15:54:49] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[15:54:49] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage: All dimensions are saved
+[15:54:50] [Render thread/WARN] (Deflink) Deflink is slow in: training room 103.5 ms/s (worst 1036 ms)
+[15:54:50] [Render thread/INFO] (Deflink) TRAINING left, now on net.minecraft.client.gui.screen.MessageScreen@167be383
+[15:54:50] [Render thread/INFO] (Deflink) TRAINING passed the world is closed
+[15:54:50] [Render thread/ERROR] (Minecraft) ########## GL ERROR ##########
+[15:54:50] [Render thread/ERROR] (Minecraft) @ Render
+[15:54:50] [Render thread/ERROR] (Minecraft) 65547: X11: Standard cursor shape unavailable
+[15:54:50] [Render thread/INFO] (Minecraft) Loaded 1470 recipes
+[15:54:50] [Render thread/INFO] (Minecraft) Loaded 1584 advancements
+[15:54:50] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.MessageScreen@1e747efe
+[15:54:50] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 65 new biomes in 152.5 μs
+[15:54:50] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11
+[15:54:50] [Server thread/INFO] (Minecraft) Generating keypair
+[15:54:50] [Server thread/INFO] (Minecraft) Selecting global world spawn...
+[15:54:51] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[15:54:51] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Server thread/INFO] (Minecraft) Loading 47 chunks for player spawn...
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Server thread/INFO] (Minecraft) Time elapsed: 493 ms
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Server thread/INFO] (Minecraft) Player0[local:E:c98619c5] logged in with entity id 195 at (4.5, -60.0, -8.5)
+[15:54:51] [Server thread/INFO] (Minecraft) Player0 joined the game
+[15:54:51] [Server thread/INFO] (Minecraft) Changing view distance to 3, from 10
+[15:54:51] [Server thread/INFO] (Minecraft) Changing simulation distance to 5, from 0
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Render thread/INFO] (Minecraft) Loaded 2 advancements
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:51] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:52] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:52] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:52] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:52] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@b08ffac
+[15:54:52] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: null
+[15:54:53] [Deflink background/INFO] (Deflink) Team host started on port 25590 (backup=false, team code=true)
+[15:54:53] [Test thread/INFO] (Deflink) TEAMFLOW passed first team is up and I'm in it (ONLINE, Connected)
+[15:54:53] [Render thread/INFO] (Deflink) TEAMFLOW passed project text understood: [Goal[item=minecraft:iron_block, want=164], Goal[item=minecraft:beacon, want=3], Goal[item=minecraft:oak_planks, want=128]]
+[15:54:55] [Render thread/INFO] (Deflink) TEAMFLOW passed chat arrives
+[15:54:55] [Render thread/INFO] (Deflink) TEAMFLOW passed project arrives
+[15:54:56] [Deflink background/INFO] (Deflink) Team host started on port 25590 (backup=false, team code=true)
+[15:54:57] [Render thread/INFO] (Deflink) TEAMFLOW passed second team is a new one
+[15:54:57] [Render thread/INFO] (Deflink) TEAMFLOW passed nothing of the old one is left
+[15:55:02] [Render thread/INFO] (Deflink) TEAMFLOW passed closed for good
+[15:55:02] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[15:55:02] [Server thread/INFO] (Minecraft) Player0 left the game
+[15:55:02] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[15:55:02] [Server thread/INFO] (Minecraft) Stopping server
+[15:55:02] [Server thread/INFO] (Minecraft) Saving players
+[15:55:02] [Server thread/INFO] (Minecraft) Saving worlds
+[15:55:02] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[15:55:03] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[15:55:03] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[15:55:03] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (New World (4)): All chunks are saved
+[15:55:03] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[15:55:03] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[15:55:03] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage: All dimensions are saved
+[15:55:03] [Render thread/INFO] (Minecraft) Loaded 1470 recipes
+[15:55:03] [Render thread/INFO] (Minecraft) Loaded 1584 advancements
+[15:55:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.MessageScreen@7bf10c4a
+[15:55:03] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 65 new biomes in 185.0 μs
+[15:55:03] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11
+[15:55:03] [Server thread/INFO] (Minecraft) Generating keypair
+[15:55:03] [Server thread/INFO] (Minecraft) Selecting global world spawn...
+[15:55:03] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[15:55:03] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[15:55:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:03] [Server thread/INFO] (Minecraft) Loading 47 chunks for player spawn...
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Server thread/INFO] (Minecraft) Time elapsed: 482 ms
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Server thread/INFO] (Minecraft) Player0[local:E:94ca2506] logged in with entity id 197 at (-8.5, -60.0, -1.5)
+[15:55:04] [Server thread/INFO] (Minecraft) Player0 joined the game
+[15:55:04] [Server thread/INFO] (Minecraft) Changing view distance to 3, from 10
+[15:55:04] [Server thread/INFO] (Minecraft) Changing simulation distance to 5, from 0
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Render thread/INFO] (Minecraft) Loaded 2 advancements
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@7f1458d8
+[15:55:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: null
+[15:55:04] [Server thread/INFO] (Minecraft) Incorrect argument for command
+[15:55:04] [Server thread/INFO] (Minecraft) gamerule doDaylightCycle false<--[HERE]
+[15:55:04] [Server thread/INFO] (Minecraft) Set the time to 6000
+[15:55:04] [Server thread/INFO] (Minecraft) Successfully filled 2091 block(s)
+[15:55:04] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, -1.500000
+[15:55:04] [Server thread/INFO] (Minecraft) Gave 1 [Totem of Undying] to Player0
+[15:55:10] [Render thread/INFO] (Deflink) SHARECHECK passed: 3 frames 852x480, 23 KB each, PSNR 27.1
+[15:55:10] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[15:55:10] [Server thread/INFO] (Minecraft) Player0 left the game
+[15:55:10] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[15:55:10] [Server thread/INFO] (Minecraft) Stopping server
+[15:55:10] [Server thread/INFO] (Minecraft) Saving players
+[15:55:10] [Server thread/INFO] (Minecraft) Saving worlds
+[15:55:10] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[15:55:10] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[15:55:10] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[15:55:10] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (New World (5)): All chunks are saved
+[15:55:10] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[15:55:10] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[15:55:10] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage: All dimensions are saved
+[15:55:10] [Render thread/INFO] (Minecraft) Loaded 1470 recipes
+[15:55:10] [Render thread/INFO] (Minecraft) Loaded 1584 advancements
+[15:55:10] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.MessageScreen@266b67c0
+[15:55:11] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 65 new biomes in 192.3 μs
+[15:55:11] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11
+[15:55:11] [Server thread/INFO] (Minecraft) Generating keypair
+[15:55:11] [Server thread/INFO] (Minecraft) Selecting global world spawn...
+[15:55:11] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[15:55:11] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:11] [Server thread/INFO] (Minecraft) Loading 47 chunks for player spawn...
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:11] [Server thread/INFO] (Minecraft) Preparing spawn area: 100%
+[15:55:11] [Server thread/INFO] (Minecraft) Time elapsed: 532 ms
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:11] [Server thread/INFO] (Minecraft) Player0[local:E:a305be4f] logged in with entity id 201 at (-5.5, -60.0, -8.5)
+[15:55:11] [Server thread/INFO] (Minecraft) Player0 joined the game
+[15:55:11] [Server thread/INFO] (Minecraft) Changing view distance to 3, from 10
+[15:55:11] [Server thread/INFO] (Minecraft) Changing simulation distance to 5, from 0
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:11] [Render thread/INFO] (Minecraft) Loaded 2 advancements
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:11] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:12] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:12] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:12] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:12] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:12] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:12] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:12] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@536d1c66
+[15:55:12] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: null
+[15:55:12] [Server thread/INFO] (Minecraft) Incorrect argument for command
+[15:55:12] [Server thread/INFO] (Minecraft) gamerule doDaylightCycle false<--[HERE]
+[15:55:12] [Server thread/INFO] (Minecraft) Set the time to 6000
+[15:55:12] [Server thread/INFO] (Minecraft) Set the weather to clear
+[15:55:12] [Server thread/INFO] (Minecraft) Successfully filled 1881 block(s)
+[15:55:12] [Server thread/INFO] (Minecraft) Too many blocks in the specified area (maximum 32768, but specified 56430)
+[15:55:12] [Server thread/INFO] (Minecraft) Set Player0's game mode to Creative Mode
+[15:55:12] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:12] [Render thread/INFO] (Minecraft) [System] [CHAT] Your game mode has been updated to Creative Mode
+[15:55:14] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:15] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:16] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:17] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:18] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:18] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:19] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:20] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:21] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:22] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:23] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:24] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:25] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:26] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:27] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:27] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:28] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:29] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:30] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:31] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:32] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:33] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:34] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:35] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:36] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:38] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 203.000000, 0.500000
+[15:55:38] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:38] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.720000
+[15:55:38] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.940000
+[15:55:38] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 1.160000
+[15:55:38] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 1.380000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 1.600000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 1.820000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.040000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.260000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.480000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.700000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.920000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 3.140000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 3.360000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 3.580000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 3.800000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.020000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.240000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.460000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.680000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.900000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 5.120000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 5.340000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 5.560000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 5.780000
+[15:55:39] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.000000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.220000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.440000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.660000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.880000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.100000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.320000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.540000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.760000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.980000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 8.200000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 8.420000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 8.640000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 8.860000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 9.080000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.720000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.940000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 1.160000
+[15:55:40] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 1.380000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 1.600000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 1.820000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.040000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.260000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.480000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.700000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.920000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 3.140000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 3.360000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 3.580000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 3.800000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.020000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.240000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.460000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.680000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.900000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 5.120000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 5.340000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 5.560000
+[15:55:41] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 5.780000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.000000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.220000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.440000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.660000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.880000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.100000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.320000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.540000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.760000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.980000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 8.200000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 8.420000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 8.640000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 8.860000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 9.080000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.720000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.940000
+[15:55:42] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 1.160000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 1.380000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 1.600000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 1.820000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.040000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.260000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.480000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.700000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.920000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 3.140000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 3.360000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 3.580000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 3.800000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.020000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.240000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.460000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.680000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.900000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 5.120000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 5.340000
+[15:55:43] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 5.560000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 5.780000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.000000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.220000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.440000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.660000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.880000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.100000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.320000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.540000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.760000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.980000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 8.200000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 8.420000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 8.640000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 8.860000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 9.080000
+[15:55:44] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.500000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.720000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 0.940000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 1.160000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 1.380000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 1.600000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 1.820000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.040000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.260000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.480000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.700000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 2.920000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 3.140000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 3.360000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 3.580000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 3.800000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.020000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.240000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.460000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.680000
+[15:55:45] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 4.900000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 5.120000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 5.340000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 5.560000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 5.780000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.000000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.220000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.440000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.660000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 6.880000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.100000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.320000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.540000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.760000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 7.980000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 8.200000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 8.420000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 8.640000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 8.860000
+[15:55:46] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, 9.080000
+[15:55:47] [Server thread/INFO] (Minecraft) Saving and pausing game...
+[15:55:47] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[15:55:47] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[15:55:47] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[15:55:48] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, -1.500000
+[15:56:02] [Render thread/INFO] (Deflink) PERF particles=0 fps=30
+[15:56:02] [Render thread/INFO] (Deflink) PERF cosmetic fx: 13.41 ms/s, worst 5.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF fx: particles+ribbons: 12.00 ms/s, worst 4.8 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF fx: kill effects: 0.74 ms/s, worst 0.2 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF stash: 0.34 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF cosmetics: 0.22 ms/s, worst 0.1 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF windows: 0.16 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF team: 0.15 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF pets: 0.10 ms/s, worst 0.1 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF keys: 0.07 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF fx: body: 0.06 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF fx: ribbons: 0.06 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF kill fx: 0.05 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF voice: 0.05 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF emote fx: 0.04 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF ruler: 0.04 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF stand-in: 0.03 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF browser: 0.03 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF voice notes: 0.03 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF browser share: 0.03 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF fight sounds: 0.03 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF player notes: 0.03 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF team list: 0.02 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF world effects: 0.02 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF screen share: 0.02 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF awards: 0.02 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF sharing: 0.02 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF team messages: 0.02 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF training room: 0.02 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF duo emotes: 0.02 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF death markers: 0.02 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF chest search: 0.02 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF remote control: 0.02 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF photos: 0.02 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF status: 0.02 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF death counter: 0.01 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF litematica: 0.01 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF fight recap: 0.01 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF screenshots: 0.01 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF group photo: 0.01 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF sounds: 0.01 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF browser screen: 0.01 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF browser crosshair: 0.01 ms/s, worst 0.0 ms
+[15:56:02] [Render thread/INFO] (Deflink) PERF marks: 0.00 ms/s, worst 0.0 ms
+[15:56:02] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[15:56:02] [Server thread/INFO] (Minecraft) Player0 left the game
+[15:56:02] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[15:56:02] [Server thread/INFO] (Minecraft) Stopping server
+[15:56:02] [Server thread/INFO] (Minecraft) Saving players
+[15:56:02] [Server thread/INFO] (Minecraft) Saving worlds
+[15:56:02] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[15:56:03] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[15:56:03] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[15:56:03] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (New World (6)): All chunks are saved
+[15:56:03] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[15:56:03] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[15:56:03] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage: All dimensions are saved
+[15:56:03] [Render thread/INFO] (Minecraft) Loaded 1470 recipes
+[15:56:03] [Render thread/INFO] (Minecraft) Loaded 1584 advancements
+[15:56:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.MessageScreen@ec3b7a1
+[15:56:03] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 65 new biomes in 203.5 μs
+[15:56:03] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11
+[15:56:03] [Server thread/INFO] (Minecraft) Generating keypair
+[15:56:03] [Server thread/INFO] (Minecraft) Selecting global world spawn...
+[15:56:03] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[15:56:03] [Server thread/INFO] (Minecraft) Preparing spawn area: 16%
+[15:56:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:03] [Server thread/INFO] (Minecraft) Loading 47 chunks for player spawn...
+[15:56:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:03] [Server thread/INFO] (Minecraft) Time elapsed: 489 ms
+[15:56:03] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: null screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:03] [Server thread/INFO] (Minecraft) Player0[local:E:0f04f32f] logged in with entity id 203 at (6.5, -60.0, -2.5)
+[15:56:03] [Server thread/INFO] (Minecraft) Player0 joined the game
+[15:56:03] [Server thread/INFO] (Minecraft) Changing view distance to 3, from 10
+[15:56:03] [Server thread/INFO] (Minecraft) Changing simulation distance to 5, from 0
+[15:56:03] [Render thread/INFO] (Minecraft) Loaded 2 advancements
+[15:56:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: net.minecraft.client.gui.screen.world.LevelLoadingScreen@6ff16fa1
+[15:56:04] [Render thread/INFO] (fabric-client-gametest-api-v1) World loading finished: ClientLevel screen: null
+[15:56:04] [Server thread/INFO] (Minecraft) Incorrect argument for command
+[15:56:04] [Server thread/INFO] (Minecraft) gamerule doDaylightCycle false<--[HERE]
+[15:56:04] [Server thread/INFO] (Minecraft) Set the time to 6000
+[15:56:04] [Server thread/INFO] (Minecraft) Set the weather to clear
+[15:56:04] [Server thread/INFO] (Minecraft) Successfully filled 625 block(s)
+[15:56:04] [Server thread/INFO] (Minecraft) No blocks were filled
+[15:56:04] [Server thread/INFO] (Minecraft) Teleported Player0 to 0.500000, 201.000000, -1.500000
+[15:56:04] [Server thread/INFO] (Minecraft) Set Player0's game mode to Creative Mode
+[15:56:04] [Render thread/INFO] (Minecraft) [System] [CHAT] Your game mode has been updated to Creative Mode
+[15:56:06] [Server thread/INFO] (Minecraft) No entity was found
+[15:56:08] [Server thread/INFO] (Minecraft) Summoned new Zombie
+[15:56:08] [Server thread/INFO] (Minecraft) Killed Zombie
+[15:56:14] [Server thread/INFO] (Minecraft) Killed Rotten Flesh
+[15:56:15] [Server thread/INFO] (Minecraft) Summoned new Zombie
+[15:56:16] [Server thread/INFO] (Minecraft) Killed Zombie
+[15:56:22] [Server thread/INFO] (Minecraft) Killed Rotten Flesh
+[15:56:23] [Server thread/INFO] (Minecraft) Summoned new Zombie
+[15:56:24] [Server thread/INFO] (Minecraft) Killed Zombie
+[15:56:30] [Server thread/INFO] (Minecraft) Killed Rotten Flesh
+[15:56:31] [Server thread/INFO] (Minecraft) Summoned new Zombie
+[15:56:32] [Server thread/INFO] (Minecraft) Killed Zombie
+[15:56:38] [Server thread/INFO] (Minecraft) Killed Rotten Flesh
+[15:56:40] [Server thread/INFO] (Minecraft) Summoned new Zombie
+[15:56:40] [Server thread/INFO] (Minecraft) Killed Zombie
+[15:56:46] [Server thread/INFO] (Minecraft) Killed Rotten Flesh
+[15:56:47] [Server thread/INFO] (Minecraft) Summoned new Zombie
+[15:56:48] [Server thread/INFO] (Minecraft) Killed Zombie
+[15:56:52] [Server thread/INFO] (Minecraft) Killed Rotten Flesh
+[15:56:54] [Server thread/INFO] (Minecraft) Summoned new Zombie
+[15:56:54] [Server thread/INFO] (Minecraft) Killed Zombie
+[15:56:59] [Server thread/INFO] (Minecraft) Player0 lost connection: Disconnected
+[15:56:59] [Server thread/INFO] (Minecraft) Player0 left the game
+[15:56:59] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[15:56:59] [Server thread/INFO] (Minecraft) Stopping server
+[15:56:59] [Server thread/INFO] (Minecraft) Saving players
+[15:56:59] [Server thread/INFO] (Minecraft) Saving worlds
+[15:57:00] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[15:57:00] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[15:57:00] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[15:57:00] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (New World (7)): All chunks are saved
+[15:57:00] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[15:57:00] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[15:57:00] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage: All dimensions are saved
+[15:57:00] [Render thread/INFO] (Minecraft) Stopping!
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798127298477.json
+
+BUILD SUCCESSFUL in 8m 42s
+11 actionable tasks: 5 executed, 6 up-to-date
