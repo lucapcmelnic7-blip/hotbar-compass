@@ -52,7 +52,7 @@ final class WindowsView extends View {
 			Theme.card(ctx, x, yy, x + w, yy + 26, hover("wf" + m.uuid, over(x, yy, w, 26)) * 0.4f);
 			head(ctx, m.uuid, x + 7, yy + 6, 14);
 			boolean guest = Spirit.guests().contains(m.uuid);
-			text(ctx, m.name, x + 27, yy + 5, w - 240, TXT);
+			text(ctx, ts.nameOf(m.uuid), x + 27, yy + 5, w - 240, TXT);
 			text(ctx, guest ? "on your shoulder" : m.online ? "online" : "offline", x + 27, yy + 15, w - 240, guest ? Theme.ACC : DIM);
 			if (guest) btn(ctx, x + w - 200, yy + 4, 98, 18, "Send home", null, 0, () -> Spirit.sendAway(m.uuid));
 			else btn(ctx, x + w - 200, yy + 4, 98, 18, "Go along", "minecraft:soul_lantern", 0, m.online ? () -> {

@@ -90,6 +90,9 @@ public final class HostServer {
 		public JsonObject docs = new JsonObject();
 		/** This week's counters: {"since": ms, "who": {uuid: {key: n}}}. */
 		public JsonObject week = new JsonObject();
+		/** Days in a row with at least two of us here at the same time: the last such day, how many, the most ever. */
+		public long togetherDay;
+		public int together, togetherBest;
 		/** How far everybody has read (see {@link ChatOps}). */
 		public JsonObject seen = new JsonObject();
 	}
@@ -99,7 +102,7 @@ public final class HostServer {
 	static final int MAX_CHAT_CHARS = 2000;
 	private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
 	private static final Pattern UUID32 = Pattern.compile("[0-9a-fA-F]{32}");
-	private static final Set<String> CHAT_KINDS = Set.of("text", "image", "request", "wheel", "chunk", "invite", "poll", "project", "award", "game", "voice", "sticker", "board");
+	private static final Set<String> CHAT_KINDS = Set.of("text", "image", "request", "wheel", "chunk", "invite", "poll", "project", "award", "game", "voice", "sticker", "board", "luck");
 	private static volatile HostServer running;
 
 	private final Path dir;
@@ -266,6 +269,7 @@ public final class HostServer {
 				for (Conn c : online.values()) if (!c.uuid.equals(data.owner)) c.sendFrame(f, Outbox.BULK);
 			}
 			if (!backupMode) docs.weekly(now);
+			together(java.time.LocalDate.now().toEpochDay());
 			ops.tick();
 		} catch (Exception e) {
 			DeflinkClient.LOGGER.warn("Team upkeep", e);
@@ -796,6 +800,25 @@ public final class HostServer {
 
 	public static void preApprove(String uuid) { PRE_APPROVED.put(uuid, System.currentTimeMillis()); }
 
+	/** Counts days on which we were here together. */
+	void together(long day) {
+		if (online.size() < 2 || data.togetherDay == day) return;
+		data.together = data.togetherDay == day - 1 ? data.together + 1 : 1;
+		data.togetherDay = day;
+		data.togetherBest = Math.max(data.togetherBest, data.together);
+		dirty = true;
+		JsonObject m = Wire.msg("streak");
+		m.addProperty("n", data.together);
+		m.addProperty("best", data.togetherBest);
+		tellAll(m);
+	}
+
+	/** A missed day ends it. */
+	private int streak() { return data.togetherDay >= java.time.LocalDate.now().toEpochDay() - 1 ? data.together : 0; }
+
+	String nameOf(String uuid) { Member m = data.members.get(uuid); return m == null ? "?" : m.name; }
+	List<String> here() { return new ArrayList<>(online.keySet()); }
+
 	private void onClosed(Conn c) {
 		if (c.uuid == null) return;
 		if (online.get(c.uuid) == c) {
@@ -1023,6 +1046,8 @@ public final class HostServer {
 		styleInto(w);
 		w.addProperty("role", mem.role.name());
 		w.addProperty("backup", backupMode);
+		w.addProperty("streak", streak());
+		w.addProperty("streakBest", data.togetherBest);
 		w.addProperty("code", data.code);
 		w.addProperty("id", data.id);
 		w.addProperty("ver", Version.value);

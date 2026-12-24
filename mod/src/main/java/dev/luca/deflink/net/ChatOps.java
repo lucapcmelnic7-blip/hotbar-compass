@@ -59,6 +59,18 @@ final class ChatOps {
 				double s = Wire.dbl(m, "s", 0);
 				if (!(s > 0 && s <= 600)) return false;
 			}
+			// the host throws, so nobody can cheat
+			case "luck" -> {
+				String w = Wire.str(m, "what", "");
+				if (!w.matches("coin|dice|who")) return false;
+				var r = java.util.concurrent.ThreadLocalRandom.current();
+				List<String> here = host.here();
+				m.addProperty("text", switch (w) {
+					case "coin" -> "flipped a coin: " + (r.nextBoolean() ? "heads" : "tails");
+					case "dice" -> "rolled a " + (r.nextInt(6) + 1);
+					default -> "picked somebody: " + (here.isEmpty() ? "nobody is here" : host.nameOf(here.get(r.nextInt(here.size()))));
+				});
+			}
 			case "sticker" -> { if (!TeamDocs.validId(Wire.str(m, "st", ""))) return false; }
 			case "board" -> { if (!TeamDocs.validId(Wire.str(m, "board", ""))) return false; }
 			case "poll" -> { if (m.has("poll") && !TeamDocs.validId(Wire.str(m, "poll", ""))) return false; }

@@ -12,6 +12,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /** Two windows in one world, near and far: live picture, right perspective, people and animals, and the saved picture. */
@@ -35,6 +38,8 @@ public class WindowTest implements FabricClientGameTest {
 	private String put(BlockPos wall, Direction n, int w, int h, String to) {
 		return c.computeOnClient(mc -> Windows.put(new Windows.Win("", "", "", TeamStore.get().myUuid(), to, StateSender.currentServer(mc), mc.world.getRegistryKey().getValue().toString(), wall, n, w, h, "")));
 	}
+
+	private static String doodle() { var v = dev.luca.deflink.team.games.Games.view; return v == null ? "" : dev.luca.deflink.net.Wire.str(v.v, "ph", ""); }
 
 	/** A small place with a bit of everything. */
 	private void garden(int x, int z) {
@@ -91,6 +96,18 @@ public class WindowTest implements FabricClientGameTest {
 			look("night", 0.5, -60, -4, 180, 0);
 			cmd("time set noon");
 			check("the place is saved", 400, () -> !Windows.all().get(b).snap().isEmpty() && !Windows.all().get(a).snap().isEmpty());
+			// somebody on another server looks through the other side: what do they get?
+			cmd("tp @p 0.5 -60 22 0 0");
+			List<JsonObject> got = new java.util.concurrent.CopyOnWriteArrayList<>();
+			context.waitTicks(20);
+			context.runOnClient(mc -> { Windows.echo = got::add; Windows.receive(JsonParser.parseString("{\"op\":\"look\",\"id\":\"" + b + "\",\"from\":\"" + MIRA + "\",\"new\":true}").getAsJsonObject()); });
+			check("a viewer gets the difference to the saved picture", 200, () -> got.stream().anyMatch(m -> m.has("all") && m.get("op").getAsString().equals("d") && m.get("to").getAsString().equals(MIRA) && m.get("b").getAsString().equals(Windows.all().get(b).snap())));
+			check("and who is there, me too", 100, () -> got.stream().anyMatch(m -> m.get("op").getAsString().equals("e") && m.has("p") && m.getAsJsonObject("p").size() == 1 && m.getAsJsonArray("l").size() >= 4));
+			context.runOnClient(mc -> got.clear());
+			cmd("setblock 3 -60 22 emerald_block");
+			check("and every new block", 200, () -> got.stream().anyMatch(m -> m.get("op").getAsString().equals("d") && !m.has("all") && m.get("n").toString().contains("emerald_block")));
+			context.runOnClient(mc -> { int size = got.stream().filter(m -> m.get("op").getAsString().equals("e")).mapToInt(m -> m.toString().length()).max().orElse(0); DeflinkClient.LOGGER.info("WINDOWTEST size of one update {} bytes", size); Windows.echo = null; });
+
 			// along as a spirit: my own world, sent and received
 			cmd("tp @p 0.5 -60 22 180 0");
 			context.runOnClient(mc -> { dev.luca.deflink.worlds.Spirit.loop(MIRA); mc.setScreen(new dev.luca.deflink.ui.SpiritScreen(null)); });
@@ -126,6 +143,30 @@ public class WindowTest implements FabricClientGameTest {
 			context.getInput().pressMouse(1);
 			context.waitTicks(3);
 			context.runOnClient(mc -> say("right click stops placing", !Windows.placing()));
+			// a round of Doodle Phone against three bots
+			context.runOnClient(mc -> { dev.luca.deflink.team.games.Games.open("doodle"); for (int i = 0; i < 3; i++) dev.luca.deflink.team.games.Games.addBot(); dev.luca.deflink.team.games.Games.start(); mc.setScreen(dev.luca.deflink.ui.DeflinkScreen.open(false, dev.luca.deflink.ui.DeflinkScreen.Tab.GAMES)); });
+			context.waitTicks(6);
+			context.getInput().typeChars("A creeper on a tree house");
+			context.waitTicks(2);
+			context.takeScreenshot("doodle_write");
+			context.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER);
+			check("doodle: on to drawing", 500, () -> doodle().equals("draw"));
+			context.waitTicks(5);
+			int[] q = context.computeOnClient(mc -> new int[]{mc.getWindow().getWidth(), mc.getWindow().getHeight()});
+			context.takeScreenshot("doodle_draw");
+			context.runOnClient(mc -> { var ja = new com.google.gson.JsonObject(); ja.add("s", com.google.gson.JsonParser.parseString("[{\"c\":5000000,\"w\":9,\"p\":[500,500,900,900,1300,500]}]")); dev.luca.deflink.team.games.Games.act(ja); });
+			check("doodle: on to guessing", 500, () -> doodle().equals("guess"));
+			context.waitTicks(5);
+			context.takeScreenshot("doodle_guess");
+			context.getInput().typeChars("no idea");
+			context.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER);
+			check("doodle: drawing again", 500, () -> doodle().equals("draw"));
+			context.runOnClient(mc -> { var ja = new com.google.gson.JsonObject(); ja.add("s", new com.google.gson.JsonArray()); dev.luca.deflink.team.games.Games.act(ja); });
+			check("doodle: results", 500, () -> doodle().equals("show"));
+			for (int i = 0; i < 3; i++) { context.waitTicks(20); context.runOnClient(mc -> { var ja = new com.google.gson.JsonObject(); ja.addProperty("next", true); dev.luca.deflink.team.games.Games.act(ja); }); }
+			context.waitTicks(20);
+			context.takeScreenshot("doodle_show");
+			context.runOnClient(mc -> { dev.luca.deflink.team.games.Games.quit(); mc.setScreen(null); });
 			// far away: only the saved picture is left
 			cmd("forceload remove all");
 			BlockPos far = new BlockPos(1000, -60, 0);
@@ -137,6 +178,18 @@ public class WindowTest implements FabricClientGameTest {
 			context.runOnClient(mc -> { var w = Windows.all().get(b); Windows.put(new Windows.Win(b, "", "", w.who(), f, w.srv(), w.dim(), w.wall(), w.n(), w.w(), w.h(), w.snap())); });
 			check("saved picture from far away", 400, () -> Windows.showing(f));
 			context.runOnClient(mc -> say("and it isn't live", !Windows.live(Windows.all().get(b))));
+			// and the way back: a friend is there and tells me what changes
+			context.runOnClient(mc -> {
+				var w = Windows.all().get(b);
+				say("the gold block from the picture", !Windows.seen(f, new BlockPos(0, -60, 19)).isEmpty());
+				// the box starts 24 to the left, 12 down, and right in front of the wall
+				int cell = ((0 + 12) * 60 + (20 - 15)) * 49 + 24;
+				Windows.receive(JsonParser.parseString("{\"op\":\"d\",\"id\":\"" + b + "\",\"from\":\"" + MIRA + "\",\"b\":\"" + w.snap() + "\",\"all\":true,\"n\":[\"minecraft:emerald_block\"],\"c\":[" + cell + ",0],\"sky\":7907327,\"fog\":12638463,\"day\":1.0}").getAsJsonObject());
+				Windows.receive(JsonParser.parseString("{\"op\":\"e\",\"id\":\"" + b + "\",\"from\":\"" + MIRA + "\",\"l\":[[7,\"\",816,384,96,0,0,0,1]],\"p\":{\"7\":{\"u\":\"" + MIRA + "\",\"n\":\"Mira\",\"g\":[\"minecraft:diamond_sword*\",\"\",\"\",\"minecraft:diamond_chestplate\",\"\",\"\"]}}}").getAsJsonObject());
+				say("a changed block arrives", Windows.seen(f, new BlockPos(0, -60, 20)).equals("minecraft:emerald_block"));
+				say("a friend stands there", Windows.ghosts(f) == 1);
+				say("and it's live", Windows.live(w));
+			});
 			look("far", 1001.5, -60, 5, 170, 0);
 			context.runOnClient(mc -> Windows.remove(Windows.all().get(f)));
 			check("removing one side removes both", 60, () -> !Windows.all().containsKey(f) && !Windows.all().containsKey(b));

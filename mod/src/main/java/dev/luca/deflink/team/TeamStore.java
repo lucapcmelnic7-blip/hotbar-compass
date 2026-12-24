@@ -378,8 +378,17 @@ public final class TeamStore {
 
 	public String nameOf(String uuid) {
 		Member m = members.get(uuid);
-		return m != null ? m.name : uuid;
+		return shown(uuid, m != null ? m.name : uuid);
 	}
+
+	/** Their own name: for anything that is compared or sent, never a nickname of mine. */
+	public String realName(String uuid) { Member m = members.get(uuid); return m != null ? m.name : uuid; }
+
+	/** The name I gave somebody, or their own. */
+	public static String shown(String uuid, String name) { return Config.get().nicks.getOrDefault(uuid, name); }
+
+	/** How many days in a row at least two of us were here at the same time, and the most ever. */
+	public int streak, streakBest;
 
 	public Collection<MateState> mates() { return mates.values(); }
 
@@ -465,6 +474,8 @@ public final class TeamStore {
 				Docs.welcome(m);
 				for (JsonElement e : m.getAsJsonArray("history")) addChat(e.getAsJsonObject(), false);
 				hostVer = Wire.str(m, "ver", "");
+				streak = Wire.num(m, "streak", 0);
+				streakBest = Wire.num(m, "streakBest", 0);
 				pins.clear();
 				if (m.has("pins")) for (JsonElement e : m.getAsJsonArray("pins")) { ChatMsg c = parse(e.getAsJsonObject()); pins.put(c.id, c); }
 				JsonObject seen = m.has("seen") && m.get("seen").isJsonObject() ? m.getAsJsonObject("seen") : null;
@@ -582,7 +593,7 @@ public final class TeamStore {
 			case "state" -> {
 				String from = Wire.str(m, "from", "");
 				MateState ms = mates.computeIfAbsent(from, MateState::new);
-				ms.name = nameOf(from);
+				ms.name = realName(from);
 				Member who = members.get(from);
 				if (who != null) who.online = true;
 				Warnings.before(ms);
@@ -610,6 +621,7 @@ public final class TeamStore {
 				if (!from.equals(myUuid())) ("team".equals(Wire.str(m, "ch", "team")) ? seenTeam : seenDm).merge(from, Wire.lng(m, "time", 0), Math::max);
 			}
 			case "board" -> Boards.receive(m);
+			case "streak" -> { streak = Wire.num(m, "n", 0); streakBest = Wire.num(m, "best", 0); }
 			case "win" -> dev.luca.deflink.worlds.Windows.receive(m);
 			case "typing" -> {
 				String from = Wire.str(m, "from", "");

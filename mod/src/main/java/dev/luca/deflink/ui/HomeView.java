@@ -84,6 +84,7 @@ final class HomeView extends View {
 		for (TeamStore.Member mm : ts.members.values()) if (mm.online) on++;
 		String sub = TeamClient.get().isOnline() || DeflinkScreen.previewTeam ? on + " of " + ts.members.size() + " online" + (Voice.callers.isEmpty() ? "" : "  ·  " + Voice.callers.size() + " in the call") : TeamClient.get().detail();
 		String my = dev.luca.deflink.team.Status.shown();
+		if (team && ts.streak > 1) sub += "  ·  " + ts.streak + " days in a row together";
 		if (team && !my.isEmpty()) sub += "  ·  you: " + my;
 		text(ctx, sub, x + 44, top + 25, w - 52, MUT);
 		// quick buttons

@@ -27,13 +27,13 @@ public final class Boards {
 
 	/** One line somebody drew. */
 	public record Stroke(String id, String by, int color, int width, int[] p) {
-		static Stroke read(JsonObject o) {
+		public static Stroke read(JsonObject o) {
 			JsonArray a = o.getAsJsonArray("p");
 			int[] p = new int[a.size()];
 			for (int i = 0; i < p.length; i++) p[i] = a.get(i).getAsInt();
 			return new Stroke(Wire.str(o, "i", ""), Wire.str(o, "u", ""), Wire.num(o, "c", 0), Math.max(1, Math.min(60, Wire.num(o, "w", 4))), p);
 		}
-		JsonObject json() {
+		public JsonObject json() {
 			JsonObject o = new JsonObject();
 			o.addProperty("i", id); o.addProperty("u", by); o.addProperty("c", color); o.addProperty("w", width);
 			JsonArray a = new JsonArray();
@@ -94,6 +94,9 @@ public final class Boards {
 		/** A copy of the finished drawing. */
 		public int[] pixels() { picture(null); return base.clone(); }
 
+		/** Show exactly these lines (a drawing that only exists here). */
+		public void show(List<Stroke> l) { strokes.clear(); strokes.addAll(l); redo(); }
+
 		public void add(Stroke s) { strokes.add(s); dirty = true; }
 	}
 
@@ -102,6 +105,19 @@ public final class Boards {
 	static void reset() {
 		for (Board b : ALL.values()) if (b.texId != null) MinecraftClient.getInstance().getTextureManager().destroyTexture(b.texId);
 		ALL.clear();
+	}
+
+	private static final Map<String, Board> PAPERS = new LinkedHashMap<>(32, 0.75f, true);
+
+	/** A drawing outside the chat (games). Nobody else knows about it. */
+	public static Board paper(String name) {
+		Board b = PAPERS.get(name);
+		if (b == null) {
+			b = new Board("paper_" + Integer.toHexString(name.hashCode()));
+			PAPERS.put(name, b);
+			if (PAPERS.size() > 12) { var it = PAPERS.values().iterator(); Board old = it.next(); it.remove(); if (old.texId != null) MinecraftClient.getInstance().getTextureManager().destroyTexture(old.texId); }
+		}
+		return b;
 	}
 
 	public static Board get(String id) {

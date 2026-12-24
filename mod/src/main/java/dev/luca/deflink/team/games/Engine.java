@@ -38,6 +38,7 @@ public abstract class Engine {
 			case "checkers" -> new Checkers();
 			case "battleship" -> new Battleship();
 			case "poker" -> new Poker();
+			case "doodle" -> new Doodle();
 			default -> null;
 		};
 	}

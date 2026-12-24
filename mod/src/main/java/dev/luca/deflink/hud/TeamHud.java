@@ -868,7 +868,7 @@ public final class TeamHud {
 			right = t;
 		}
 		if (cfg.frameName) {
-			String n = TeamStore.get().tagPrefix() + mem.name;
+			String n = TeamStore.get().tagPrefix() + TeamStore.shown(mem.uuid, mem.name);
 			int room = rx - tx - (right.isEmpty() ? 0 : tr.getWidth(right) + 15), nw = tr.getWidth(n);
 			ctx.drawText(tr, tr.trimToWidth(n, room), tx, y + 4, off ? 0xFF888A92 : 0xFFFFFFFF, true);
 			if (!off && !ms.status.isEmpty() && room - nw > 22) ctx.drawText(tr, tr.trimToWidth(ms.status, room - nw - 5), tx + nw + 5, y + 4, dev.luca.deflink.team.Status.color(ms.status), true);

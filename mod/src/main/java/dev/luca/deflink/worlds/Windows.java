@@ -391,6 +391,17 @@ public final class Windows {
 		}
 	}
 
+	/** For the tests: sees what would be sent. */
+	public static java.util.function.Consumer<JsonObject> echo;
+	private static void out(JsonObject m) { if (echo != null) echo.accept(m); TeamClient.get().send(m); }
+	/** For the tests: the block at a place, as I see it through a window. */
+	public static String seen(String id, BlockPos p) {
+		Win b = other(all().get(id));
+		Eye e = b == null ? null : EYES.get(b.id);
+		int i = e == null || e.view == null ? -1 : e.view.s.index(p.getX(), p.getY(), p.getZ());
+		return i < 0 ? "" : e.view.s.names.get(e.view.s.cells[i]);
+	}
+
 	private static JsonObject msg(String op, String id) {
 		JsonObject m = Wire.msg("win");
 		m.addProperty("op", op);
@@ -402,7 +413,7 @@ public final class Windows {
 	private static void feed(MinecraftClient mc, Live l, long now) {
 		if (now - l.sentAt < 200) return;
 		l.sentAt = now;
-		for (String u : List.copyOf(l.newcomers)) { JsonObject m = diff(l, l.diff, true); m.addProperty("to", u); TeamClient.get().send(m); }
+		for (String u : List.copyOf(l.newcomers)) { JsonObject m = diff(l, l.diff, true); m.addProperty("to", u); out(m); }
 		if (!l.fresh.isEmpty()) {
 			JsonObject m = diff(l, l.fresh, false);
 			for (String u : l.watchers.keySet()) if (!l.newcomers.contains(u)) to(m, u);
@@ -416,7 +427,7 @@ public final class Windows {
 		for (String u : l.watchers.keySet()) to(e, u);
 	}
 
-	private static void to(JsonObject m, String u) { JsonObject c = m.deepCopy(); c.addProperty("to", u); TeamClient.get().send(c); }
+	private static void to(JsonObject m, String u) { JsonObject c = m.deepCopy(); c.addProperty("to", u); out(c); }
 
 	/** Writes some cells into a message ... */
 	static void cells(JsonObject m, Slice s, Set<Integer> cells) {
@@ -509,7 +520,7 @@ public final class Windows {
 				looked = now;
 				JsonObject m = msg("look", id);
 				if (src.isEmpty()) m.addProperty("new", true); else m.addProperty("to", src);
-				TeamClient.get().send(m);
+				out(m);
 			}
 		}
 

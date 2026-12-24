@@ -15,8 +15,8 @@ import java.util.Arrays;
 
 /** Draw together: one board, everyone's pens. */
 class BoardScreen extends PanelScreen {
-	private static final int[] COLORS = {0xF2F2F2, 0x9AA0AC, 0xFF5555, 0xFF9A3C, 0xFFE14A, 0x6BDB6B, 0x4FD0E0, 0x5C8DFF, 0xB06BFF, 0xFF8AC8, 0x8A5A3A, 0x0C0D10};
-	private static final int[] SIZES = {3, 6, 12, 26};
+	static final int[] COLORS = {0xF2F2F2, 0x9AA0AC, 0xFF5555, 0xFF9A3C, 0xFFE14A, 0x6BDB6B, 0x4FD0E0, 0x5C8DFF, 0xB06BFF, 0xFF8AC8, 0x8A5A3A, 0x0C0D10};
+	static final int[] SIZES = {3, 6, 12, 26};
 	private static int color = 0, size = 1;
 	private static boolean rubber;
 

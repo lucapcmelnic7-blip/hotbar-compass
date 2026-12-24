@@ -314,7 +314,7 @@ public final class Spirit {
 				// (the box they counted from is the new one: the places are the same, only the corner differs)
 				(view != null ? view : v).ghosts.read(m, v.s);
 			}
-			case "spt" -> { if (GUESTS.containsKey(from)) Events.pingAt(new Vec3d(Wire.dbl(m, "x", 0), Wire.dbl(m, "y", 0), Wire.dbl(m, "z", 0)), ts.nameOf(from)); }
+			case "spt" -> { if (GUESTS.containsKey(from)) Events.pingAt(new Vec3d(Wire.dbl(m, "x", 0), Wire.dbl(m, "y", 0), Wire.dbl(m, "z", 0)), ts.realName(from)); }
 			case "sme" -> {
 				String of = Wire.str(m, "of", "");
 				if (of.equals(ts.myUuid())) { if (!GUESTS.containsKey(from)) return; GUESTS.put(from, now); }

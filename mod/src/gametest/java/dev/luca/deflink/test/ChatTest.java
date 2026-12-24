@@ -159,6 +159,36 @@ public class ChatTest implements FabricClientGameTest {
 			context.runOnClient(mc -> TeamStore.get().chatOp("del", last().id, null, null));
 			check("deleting the card deletes the poll", () -> last().deleted() && Docs.of("poll").isEmpty());
 
+			// 3.0: small things
+			context.runOnClient(mc -> {
+				say("calculator", "768  (12 stacks)".equals(DeflinkScreen.calc("=12*64")) && "7".equals(DeflinkScreen.calc("= 1 + 2*3")) && "0.5".equals(DeflinkScreen.calc("=1/2")) && "9".equals(DeflinkScreen.calc("=(1+2)^2"))
+						&& "130  (2 stacks + 2)".equals(DeflinkScreen.calc("=65x2")) && DeflinkScreen.calc("=)") == null && DeflinkScreen.calc("=1/0") == null && DeflinkScreen.calc("hello") == null && DeflinkScreen.calc("=5") == null);
+				mc.setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.CHATS));
+			});
+			context.waitTicks(3);
+			context.getInput().typeChars("=3*27");
+			context.waitTicks(3);
+			context.takeScreenshot("chat_calc");
+			context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+			check("a sum is sent with its answer", () -> last().text.equals("3*27 = 81  (1 stack + 17)"));
+			int[] sz = context.computeOnClient(mc -> new int[]{mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight()});
+			int fh = Math.min(sz[1] - (sz[1] < 300 ? 10 : sz[1] / 14), 460), fw = Math.min(sz[0] - Math.max(20, sz[0] / 14), 800);
+			at((sz[0] + fw) / 2.0 - 140, (sz[1] + fh) / 2.0 - 40, 0);
+			context.getInput().pressMouse(0);
+			check("two clicks make a heart", () -> last().reacts() != null && last().reacts().has("r2"));
+			context.runOnClient(mc -> { JsonObject e = new JsonObject(); e.addProperty("what", "dice"); e.addProperty("text", "rolled a 6"); TeamStore.get().sendChat("team", "luck", "rolled a 99", e); });
+			check("the host rolls the die", () -> last().kind.equals("luck") && last().text.matches("rolled a [1-6]"));
+			context.runOnClient(mc -> { Config.get().nicks.put(me, "Boss"); say("nickname is shown, the real name stays", TeamStore.get().nameOf(me).equals("Boss") && !TeamStore.get().realName(me).equals("Boss")); });
+			context.waitTicks(3);
+			context.takeScreenshot("chat_nick");
+			context.runOnClient(mc -> Config.get().nicks.clear());
+			context.getInput().typeChars("half a thou");
+			context.waitTicks(2);
+			context.runOnClient(mc -> { mc.setScreen(null); });
+			context.waitTicks(3);
+			context.runOnClient(mc -> say("an unfinished message is kept", "half a thou".equals(Config.get().drafts.get("team"))));
+			context.runOnClient(mc -> Config.get().drafts.clear());
+
 			// someone else writes: quiet hours and what was read
 			context.runOnClient(mc -> {
 				mc.setScreen(null);

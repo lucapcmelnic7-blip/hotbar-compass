@@ -289,6 +289,11 @@ public class Config {
 	/** Quiet hours (half hours since midnight), and no chat sounds in a fight. */
 	public boolean quietHours = false, quietFight = true;
 	public int quietFrom = 46, quietTo = 16;
+	/** Names I gave teammates (only I see them), and messages I haven't sent yet: conversation -> text. */
+	public java.util.Map<String, String> nicks = new java.util.HashMap<>(), drafts = new java.util.HashMap<>();
+	/** A picture from the chat pinned to my screen: file, middle (0..1) and width. */
+	public String pinImg = "";
+	public float pinX = 0.85f, pinY = 0.25f, pinW = 0.22f;
 	/** Others see how far I've read. */
 	public boolean showSeen = true;
 	/** Voice messages I've listened to (the newest few hundred). */
@@ -384,6 +389,9 @@ public class Config {
 		if (hitSounds == null) hitSounds = d.hitSounds;
 		quietFrom = Math.floorMod(quietFrom, 48);
 		quietTo = Math.floorMod(quietTo, 48);
+		if (nicks == null) nicks = new java.util.HashMap<>();
+		if (drafts == null) drafts = new java.util.HashMap<>();
+		if (pinImg == null) pinImg = "";
 		if (heardVoice == null) heardVoice = new java.util.ArrayList<>();
 		while (heardVoice.size() > 300) heardVoice.remove(0);
 		if (!calmExtras) { calmExtras = true; comboCounter = fightMusic = fightToast = false; hitSounds = d.hitSounds; }

@@ -89,6 +89,11 @@ public final class Shots {
 		JsonObject sk = new JsonObject();
 		sk.add("00000000000000f1", doc(A, "Mira", 1_000_000, "n", "owl"));
 		d.add("sticker", sk);
+		JsonObject wi = new JsonObject();
+		wi.add("00000000000000d1", doc(A, "Mira", 2_000_000, "srv", "mc.example.net", "dim", "minecraft:overworld", "for", me, "f", 3, "w", 3, "h", 2, "x", 120, "y", 71, "z", -340));
+		wi.add("00000000000000d2", doc(me, "You", 9_000_000, "srv", "play.example.org", "dim", "minecraft:overworld", "for", B, "f", 2, "w", 3, "h", 3, "x", -12, "y", 64, "z", 88));
+		wi.add("00000000000000d3", doc(B, "Kestrel", 8_000_000, "srv", "mc.example.net", "dim", "minecraft:the_nether", "for", me, "to", "00000000000000d2", "f", 5, "w", 2, "h", 2, "x", 15, "y", 90, "z", 4));
+		d.add("window", wi);
 		w.add("docs", d);
 		w.addProperty("clock", System.currentTimeMillis());
 		w.addProperty("id", "test");
@@ -267,6 +272,7 @@ public final class Shots {
 			s.add(new Shot("wardrobe_head" + sz, () -> { DeflinkScreen.previewWardrobe(dev.luca.deflink.cosmetics.Catalog.Slot.HEAD); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(true, DeflinkScreen.Tab.WARDROBE)); }));
 			s.add(new Shot("wardrobe_body" + sz, () -> { DeflinkScreen.previewWardrobe(dev.luca.deflink.cosmetics.Catalog.Slot.BODY); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(true, DeflinkScreen.Tab.WARDROBE)); }));
 			chatShots(s, sz);
+			s.add(new Shot("team_windows" + sz, () -> MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.WINDOWS))));
 			s.add(new Shot("search" + sz, () -> { DeflinkScreen.previewSearch = "wing"; MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.CHATS)); }));
 			s.add(new Shot("team_list" + sz, () -> MinecraftClient.getInstance().setScreen(new dev.luca.deflink.ui.TeamListScreen(null))));
 			s.add(new Shot("colour_picker" + sz, () -> MinecraftClient.getInstance().setScreen(new dev.luca.deflink.ui.ColorPickerScreen(null, "Main colour", 0x44AAFF, c -> {}))));

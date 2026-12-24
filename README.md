@@ -4,6 +4,10 @@
 
 Press **J**.
 
+## Windows into your friends' worlds
+- **Put a window on a wall**, your friend puts one on theirs, and you look out of one into the other: live, in 3D, with the right depth from every angle. Also when you play on two different servers. When nobody is there, you see the place as it was last
+- **Go along as a spirit**: sit on a friend's shoulder as a small ghost, look around in their world, point at things, say boo. They're always asked first
+
 ## Together
 - **Team chat and calls**: voice messages, answers, reactions, pinned messages, polls and events, and who has read what
 - **Your own stickers and emojis** from any picture, with the background cut away
@@ -17,7 +21,8 @@ Press **J**.
 - **A shared ruler**: tap **U** on two blocks and everyone sees the box, line or circle with its size
 - **Group photos** with a countdown, a death counter with silly titles, and a status over your head
 - **Waypoints, death markers, a photo album, weekly awards**
-- **Games** while you wait: chess (with bots), battleship, checkers and poker with chips that are worth nothing
+- **Doodle Phone**: write a sentence, the next one draws it, the next one guesses, and at the end you all watch what went wrong
+- **More games** while you wait: chess (with bots), battleship, checkers and poker with chips that are worth nothing
 - With **Litematica**: your schematics show up for the whole team, and so do layer changes
 
 ## After every PvP fight
@@ -51,6 +56,7 @@ The server doesn't need Deflink. Some servers don't allow mods that show teammat
 Deflink has no server of its own, so here is where things go:
 - **Team messages, calls and screen share** are encrypted between you and your team. They travel through free public message relays (HiveMQ, EMQX and Mosquitto), or straight between your PCs when that is possible. For the straight line, your teammate's PC learns your IP address, and a public STUN server (Google or Cloudflare) is asked for it.
 - **The team's history** (chat, projects, album) is stored on the host's PC, with a copy on the PCs of its admins.
+- **Windows** show your team the place in front of the window you put up (blocks, players and animals), and the host keeps a picture of it. A spirit sees the place around you until you send it home.
 - **Fight recaps** stay on your PC until you press Share. Notes on players go to your team; you can keep each one to yourself.
 - **Your cosmetics, emotes and reactions** are public: your Minecraft id, what you wear and your pet's name are kept on those same relays, so others can see them. This happens when you join a world.
 - **To prove who you are**, Deflink uses the normal Minecraft login check (the one every server does). It never sees your password.

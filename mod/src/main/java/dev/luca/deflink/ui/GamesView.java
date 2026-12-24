@@ -23,6 +23,7 @@ import java.util.List;
 final class GamesView extends View {
 	private static final String[][] GAMES = {
 			{"chess", "Chess", "minecraft:chiseled_bookshelf", "Against a teammate or a bot"},
+			{"doodle", "Doodle Phone", "minecraft:brush", "Write, draw, guess, laugh. 3-8 players"},
 			{"battleship", "Battleship", "minecraft:oak_boat", "Hide your ships, sink theirs"},
 			{"checkers", "Checkers", "minecraft:heavy_weighted_pressure_plate", "Jump over everything"},
 			{"poker", "Poker", "minecraft:emerald", "Texas Hold'em with play chips, 2-8 players"}};
@@ -38,7 +39,12 @@ final class GamesView extends View {
 	private static int raiseTo;
 	private static String raiseKey = "";
 
+	private final DoodleGame doodle = new DoodleGame(this);
+
 	@Override void opened() { scroll = scrollTo = 0; }
+	@Override void init() { Games.View v = Games.view; if (v != null && v.kind.equals("doodle")) doodle.init(v); }
+	@Override boolean key(KeyInput k) { Games.View v = Games.view; if (v != null && v.kind.equals("doodle") && doodle.key(k)) return true; return keys(k); }
+
 
 	@Override
 	void draw(DrawContext ctx) {
@@ -60,6 +66,7 @@ final class GamesView extends View {
 			case "checkers" -> checkers(ctx, v, top, ah);
 			case "battleship" -> battleship(ctx, v, top, ah);
 			case "poker" -> poker(ctx, v, top, ah);
+			case "doodle" -> doodle.draw(ctx, v, top, ah);
 			case "chess" -> chess(ctx, v, top, ah);
 			default -> {}
 		}
@@ -325,8 +332,7 @@ final class GamesView extends View {
 		return false;
 	}
 
-	@Override
-	boolean key(KeyInput k) {
+	boolean keys(KeyInput k) {
 		if (k.key() == GLFW.GLFW_KEY_R && holding >= 0) { down = !down; return true; }
 		return false;
 	}

@@ -639,7 +639,7 @@ public final class Chess {
 		m.addProperty("op", "accept");
 		m.addProperty("min", min);
 		TeamClient.get().send(m);
-		newGame(uuid, TeamStore.get().nameOf(uuid), false, min); // inviter plays white
+		newGame(uuid, TeamStore.get().realName(uuid), false, min); // inviter plays white
 	}
 
 	public static void resign() {
@@ -682,7 +682,7 @@ public final class Chess {
 			case "accept" -> {
 				Integer min = sentInvites.remove(from);
 				if (min == null) return; // we never invited them
-				newGame(from, ts.nameOf(from), true, min);
+				newGame(from, ts.realName(from), true, min);
 				ts.notice("Chess started. You are white.");
 				ts.toast(ts.nameOf(from) + " accepted", "You are white. Open Deflink > Chess", "minecraft:clock", 0xFF55FF55, null);
 			}

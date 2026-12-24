@@ -313,7 +313,7 @@ public final class Events {
 		TeamStore ts = TeamStore.get();
 		String kind = Wire.str(m, "kind", "");
 		String from = Wire.str(m, "from", "");
-		String name = Wire.str(m, "name", ts.nameOf(from));
+		String name = Wire.str(m, "name", ts.realName(from));
 		boolean mine = from.equals(ts.myUuid());
 		Config cfg = Config.get();
 		switch (kind) {

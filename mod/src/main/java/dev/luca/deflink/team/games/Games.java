@@ -27,11 +27,11 @@ import java.util.Random;
 public final class Games {
 	private Games() {}
 
-	public static final String[] KINDS = {"battleship", "checkers", "poker"};
+	public static final String[] KINDS = {"doodle", "battleship", "checkers", "poker"};
 	private static final Random RND = new Random();
 
 	public static String title(String kind) {
-		return switch (kind) { case "battleship" -> "Battleship"; case "checkers" -> "Checkers"; case "poker" -> "Poker"; case "chess" -> "Chess"; default -> kind; };
+		return switch (kind) { case "battleship" -> "Battleship"; case "checkers" -> "Checkers"; case "poker" -> "Poker"; case "doodle" -> "Doodle Phone"; case "chess" -> "Chess"; default -> kind; };
 	}
 
 	/** A table as the lobby shows it. */
@@ -189,6 +189,7 @@ public final class Games {
 	private static void over() {
 		tell();
 		int w = mine.e.winner;
+		if (mine.kind.equals("doodle")) return; // nobody wins that
 		if (mine.uuids.stream().filter(u -> !u.startsWith("bot")).count() < 2) return;
 		String t = title(mine.kind) + ": " + (w >= 0 ? mine.names.get(w) + " " + mine.e.result : mine.e.result);
 		TeamStore.get().sendChat("team", "game", t, null);
@@ -267,6 +268,16 @@ public final class Games {
 		if (now - mine.told > 5000) { tell(); emptySeats(now); if (mine == null) return; }
 		if (mine.e == null || mine.e.result != null) return;
 		if (mine.e.tick(now)) { views(); if (mine.e.result != null) { over(); return; } }
+		if (mine.kind.equals("doodle")) {
+			// everybody works at the same time: the computer players finish one after the other
+			if (now < mine.botAt) return;
+			mine.botAt = now + 900 + RND.nextInt(2200);
+			for (int s = 0; s < mine.uuids.size(); s++) {
+				JsonObject a = mine.uuids.get(s).startsWith("bot") ? mine.e.bot(s, RND) : null;
+				if (a != null && mine.e.act(s, a)) { views(); return; }
+			}
+			return;
+		}
 		// computer players think for a moment, so it feels like a person
 		for (int s = 0; s < mine.uuids.size(); s++) {
 			if (!mine.uuids.get(s).startsWith("bot")) continue;
@@ -326,7 +337,7 @@ public final class Games {
 						// a full or running table: they can watch
 						if (mine.on || mine.uuids.size() >= Engine.of(mine.kind).max()) { mine.watchers.add(from); views(); return; }
 						mine.uuids.add(from);
-						mine.names.add(ts.nameOf(from));
+						mine.names.add(ts.realName(from));
 						ts.toast(ts.nameOf(from) + " sat down", title(mine.kind), "minecraft:clock", 0xFF8FE388, null);
 						tell();
 						views();

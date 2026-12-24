@@ -10,7 +10,7 @@ echo "== chess"
 javac -cp "$GSON_JAR" -d "$OUT/chess" $(find stubs/chess -name '*.java') $SRC/team/Chess.java ChessTest.java
 java -cp "$OUT/chess:$GSON_JAR" dev.luca.deflink.team.ChessTest
 echo "== games"
-javac -cp "$GSON_JAR" -d "$OUT/games" $SRC/team/games/{Engine,Checkers,Battleship,Poker}.java GamesTest.java
+javac -cp "$GSON_JAR" -d "$OUT/games" $SRC/team/games/{Engine,Checkers,Battleship,Poker,Doodle}.java GamesTest.java
 java -cp "$OUT/games:$GSON_JAR" dev.luca.deflink.team.games.GamesTest
 echo "== fight recap"
 javac -cp "$GSON_JAR" -d "$OUT/fight" $SRC/pvp/{Fight,Highlights}.java FightCheck.java

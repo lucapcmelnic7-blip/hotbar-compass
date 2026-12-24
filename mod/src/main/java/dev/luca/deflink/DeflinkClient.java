@@ -88,6 +88,7 @@ public class DeflinkClient implements ClientModInitializer {
 				});
 		HudElementRegistry.addLast(Identifier.of(MOD_ID, "together"), (ctx, tc) -> Safe.run("together", () -> {
 			dev.luca.deflink.worlds.Windows.renderHud(ctx);
+			dev.luca.deflink.ui.PinScreen.hud(ctx);
 			dev.luca.deflink.team.Ruler.renderHud(ctx);
 			dev.luca.deflink.team.ChestFinder.renderHud(ctx);
 			dev.luca.deflink.cosmetics.JoinIn.render(ctx);
@@ -263,6 +264,7 @@ public class DeflinkClient implements ClientModInitializer {
 		while (photoKey.wasPressed()) {} // handled below: tap or hold
 		photoKey(mc);
 		while (noteKey.wasPressed()) {} // VoiceNotes watches the key itself
+		dev.luca.deflink.team.ClipShot.tick(mc);
 		while (shotKey.wasPressed()) Images.sendScreenshot("team");
 		if (wheelKey.isPressed() && mc.currentScreen == null && mc.player != null) {
 			mc.setScreen(new ChatWheelScreen());

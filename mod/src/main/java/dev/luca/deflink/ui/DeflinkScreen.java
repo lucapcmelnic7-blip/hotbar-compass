@@ -135,6 +135,9 @@ public class DeflinkScreen extends Screen {
 		};
 	}
 
+	/** Tests: what the calculator says. */
+	public static String calc(String t) { return Calc.answer(t); }
+
 	public static Screen board(Screen parent, String id) { return new BoardScreen(parent, id); }
 
 	void focusOn(TextFieldWidget f) {
@@ -513,7 +516,7 @@ public class DeflinkScreen extends Screen {
 			if (!m.online) ctx.fill(px + 13, y + 4, px + 27, y + 18, 0x99141418);
 			ctx.fill(px + 24, y + 15, px + 30, y + 21, 0xFF0E0E10);
 			ctx.fill(px + 25, y + 16, px + 29, y + 20, m.online ? 0xFF55FF55 : 0xFF5A5A60);
-			ctx.drawText(textRenderer, textRenderer.trimToWidth(m.name, 64), px + 33, y + 3, m.online ? TXT : MUT, false);
+			ctx.drawText(textRenderer, textRenderer.trimToWidth(ts().nameOf(m.uuid), 64), px + 33, y + 3, m.online ? TXT : MUT, false);
 			if (m.online && ms != null && !ms.hidden.contains("health")) {
 				var mtx = ctx.getMatrices();
 				mtx.pushMatrix();
@@ -539,7 +542,7 @@ public class DeflinkScreen extends Screen {
 		MateState ms = ts.mates.get(selectedMate);
 		int dx = px + 134;
 		TeamHud.head(ctx, selectedMate, dx, top, 24);
-		ctx.drawText(textRenderer, mem.name, dx + 30, top + 2, ACC, true);
+		ctx.drawText(textRenderer, ts().nameOf(mem.uuid).equals(mem.name) ? mem.name : ts().nameOf(mem.uuid) + "  (" + mem.name + ")", dx + 30, top + 2, ACC, true);
 		String sub = ms == null ? (mem.online ? "online" : "offline") : (ms.server.isEmpty() ? "" : ms.server) + (ms.dim.isEmpty() ? "" : "  " + prettyDim(ms.dim));
 		ctx.drawText(textRenderer, textRenderer.trimToWidth(sub, pw - 330), dx + 30, top + 13, MUT, false);
 		int iy = top + 44; // below both rows of buttons (Chess/Chat, Call + watch)

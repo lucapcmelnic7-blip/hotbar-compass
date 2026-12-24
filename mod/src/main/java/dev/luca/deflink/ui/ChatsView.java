@@ -50,7 +50,7 @@ final class ChatsView extends View {
 	private record Item(String icon, String label, int color, Runnable run) {}
 
 	private TextFieldWidget input;
-	private final Map<String, String> drafts = new HashMap<>();
+	private boolean draftsNew;
 	private DeflinkScreen screen;
 	private String ch = "";
 	/** Right side. */
@@ -88,8 +88,8 @@ final class ChatsView extends View {
 		input.setMaxLength(500);
 		if (!ch.equals(ts().openChat)) enter(ts().openChat);
 		input.setPlaceholder(Text.literal(tr.trimToWidth("Message " + (ch.equals("team") ? "# team" : ts().nameOf(ch)), cw - 125)));
-		input.setText(editing != null ? editing.text : drafts.getOrDefault(ch, ""));
-		input.setChangedListener(t -> { if (editing == null) drafts.put(ch, t); });
+		input.setText(editing != null ? editing.text : Config.get().drafts.getOrDefault(ch, ""));
+		input.setChangedListener(t -> { if (editing != null) return; if (t.isEmpty()) Config.get().drafts.remove(ch); else Config.get().drafts.put(ch, t); draftsNew = true; });
 		s.focusOn(input);
 	}
 
@@ -110,7 +110,7 @@ final class ChatsView extends View {
 	}
 
 	/** Leaving the page: a half-made recording isn't sent. */
-	void left() { if (rec != null && rec.on()) rec.cancel(); }
+	void left() { if (draftsNew) { draftsNew = false; Config.save(); } if (rec != null && rec.on()) rec.cancel(); }
 
 	private boolean wantPlans;
 	void openPlans() { ts().openChat = "team"; wantPlans = true; }
@@ -124,6 +124,8 @@ final class ChatsView extends View {
 		if (rec != null && rec.on()) { rec.finish(); return; }
 		String t = input.getText().trim();
 		if (t.isEmpty()) return;
+		String sum = Calc.answer(t);
+		if (sum != null) t = t.substring(1).trim() + " = " + sum;
 		if (editing != null) {
 			if (!t.equals(editing.text)) ts().chatOp("edit", editing.id, "text", t);
 			stopEdit();
@@ -156,7 +158,7 @@ final class ChatsView extends View {
 
 	private void stopEdit() {
 		editing = null;
-		input.setText(drafts.getOrDefault(ch, ""));
+		input.setText(Config.get().drafts.getOrDefault(ch, ""));
 	}
 
 	private void reply(ChatMsg c) {
@@ -224,9 +226,36 @@ final class ChatsView extends View {
 
 	private boolean inPop(double mx, double my) { return pop != Pop.NONE && mx >= bx && mx < bx + bw && my >= by && my < by + bh; }
 
+	private String clicked;
+	private long clickedAt;
+	/** Conversations on screen: {who, {top, bottom}}. */
+	private final List<Object[]> left = new ArrayList<>();
+
+	private void person(String u, int px, int py) {
+		boolean on = ts().members.containsKey(u) && ts().members.get(u).online;
+		List<Item> l = new ArrayList<>();
+		l.add(new Item("minecraft:name_tag", "Nickname (only you see it)", 0, () -> mc.setScreen(new NickScreen(s, u))));
+		if (on) l.add(new Item("minecraft:soul_lantern", "Go along as a spirit", 0, () -> { if (mc.world == null) { ts().notice("Enter any world first"); return; } dev.luca.deflink.worlds.Spirit.ask(u); if (dev.luca.deflink.worlds.Spirit.on() != null) mc.setScreen(new SpiritScreen(s)); }));
+		menu(px, py, null, l);
+	}
+
 	@Override
 	boolean click(double mx, double my, int button) {
+		if (button == 0 && !inPop(mx, my)) {
+			// two quick clicks: a heart
+			ChatMsg c = pop == Pop.NONE ? at(mx, my) : null;
+			long now = System.currentTimeMillis();
+			if (c != null && !c.deleted() && c.id.equals(clicked) && now - clickedAt < 320) { clicked = null; ts().chatOp("react", c.id, "e", "r2"); return true; }
+			clicked = c == null || c.kind.matches("image|board|chunk|poll|voice") ? null : c.id;
+			clickedAt = now;
+			return false;
+		}
 		if (button != 1) return false;
+		// a teammate on the left
+		if (mx < cx) {
+			for (Object[] o : left) { int[] b = (int[]) o[1]; String u = (String) o[0]; if (!u.equals("team") && my >= b[0] && my < b[1]) { person(u, (int) mx, (int) my); return true; } }
+			return false;
+		}
 		if (inPop(mx, my)) {
 			if (pop == Pop.STICKERS) for (Object[] c : cells) {
 				int[] r = (int[]) c[1];
@@ -253,6 +282,8 @@ final class ChatsView extends View {
 
 	// ------------------------------------------------------------------ drawing
 
+	private static String name(ChatMsg c) { return TeamStore.shown(c.from, c.name); }
+
 	private List<ChatMsg> msgs() { return ts().chats.getOrDefault(ch, List.of()); }
 
 	@Override
@@ -263,15 +294,20 @@ final class ChatsView extends View {
 		if (inPop(mx, my)) mx = my = -9999;
 		people(ctx);
 		header(ctx);
-		boolean bar = replyTo != null || editing != null;
+		String sum = Calc.answer(input.getText());
+		boolean bar = replyTo != null || editing != null || sum != null;
 		top = y + 21;
 		bottom = y + h - 23 - (bar ? 15 : 0);
 		messages(ctx);
-		if (bar) {
+		if (sum != null) {
+			ctx.fill(cx, bottom + 2, cx + cw, bottom + 15, 0x50000000);
+			text(ctx, "= " + sum, cx + 6, bottom + 5, cw - 90, Theme.GOOD);
+			right(ctx, "Enter: send it", cx + cw - 5, bottom + 5, DIM);
+		} else if (bar) {
 			ChatMsg c = editing != null ? editing : replyTo;
 			ctx.fill(cx, bottom + 2, cx + cw, bottom + 15, 0x50000000);
 			ctx.fill(cx, bottom + 2, cx + 2, bottom + 15, Theme.ACC);
-			String t = editing != null ? "Editing: " : "Answering " + (c.from.equals(ts().myUuid()) ? "yourself" : c.name) + ": ";
+			String t = editing != null ? "Editing: " : "Answering " + (c.from.equals(ts().myUuid()) ? "yourself" : name(c)) + ": ";
 			ctx.drawText(tr, t, cx + 6, bottom + 5, Theme.ACC, false);
 			text(ctx, TeamStore.preview(c.kind, c.text), cx + 6 + tr.getWidth(t), bottom + 5, cw - 26 - tr.getWidth(t), MUT);
 			btn(ctx, cx + cw - 14, bottom + 2, 13, 13, "×", null, 0, () -> { if (editing != null) stopEdit(); else replyTo = null; });
@@ -319,8 +355,9 @@ final class ChatsView extends View {
 		listScroll = Math.max(0, Math.min(listScroll, Math.max(0, l.size() * 23 - (y1 - y0))));
 		ctx.enableScissor(x + 1, y0, x + LEFT - 1, y1);
 		int ry = y0 - Math.round(listScroll);
+		left.clear();
 		for (String c : l) {
-			if (ry + 22 > y0 && ry < y1) conversation(ctx, c, ry, y0, y1);
+			if (ry + 22 > y0 && ry < y1) { conversation(ctx, c, ry, y0, y1); left.add(new Object[]{c, new int[]{Math.max(ry, y0), Math.min(ry + 22, y1)}}); }
 			ry += 23;
 		}
 		ctx.disableScissor();
@@ -340,7 +377,7 @@ final class ChatsView extends View {
 			ctx.fill(x + 16, ry + 13, x + 21, ry + 18, 0xFF0E0E10);
 			ctx.fill(x + 17, ry + 14, x + 20, ry + 17, m != null && m.online ? 0xFF55FF55 : 0xFF5A5A60);
 		}
-		text(ctx, c.equals("team") ? "# team" : m == null ? c : m.name, x + 25, ry + 3, tw, TXT);
+		text(ctx, c.equals("team") ? "# team" : m == null ? c : ts.nameOf(c), x + 25, ry + 3, tw, TXT);
 		List<ChatMsg> l = ts.chats.get(c);
 		if (talk) text(ctx, "talking", x + 25, ry + 12, tw, Theme.GOOD);
 		else if (l != null && !l.isEmpty()) { ChatMsg k = l.get(l.size() - 1); text(ctx, TeamStore.preview(k.kind, k.text), x + 25, ry + 12, tw, un > 0 ? TXT : DIM); }
@@ -411,6 +448,13 @@ final class ChatsView extends View {
 		btn(ctx, cx + cw - 41, iy, 41, 19, editing != null ? "Save" : "Send", null, input.getText().isBlank() ? 0 : Theme.ACC, this::send);
 	}
 
+	private void luck(String what) {
+		if (!ts().hostKnows30()) return;
+		JsonObject e = new JsonObject();
+		e.addProperty("what", what);
+		post("luck", "...", e);
+	}
+
 	private void plus() {
 		if (pop == Pop.ITEMS && popMsg == null) { pop = Pop.NONE; return; }
 		List<Item> l = new ArrayList<>();
@@ -423,6 +467,10 @@ final class ChatsView extends View {
 			l.add(new Item("minecraft:clock", "Event", 0, () -> mc.setScreen(new PollScreen(s, true))));
 			l.add(new Item("minecraft:chest", "Ask for items", 0, () -> mc.setScreen(new ItemPickerScreen(s, (item, n) -> Events.request(Registries.ITEM.getId(item).toString(), n)))));
 		}
+		l.add(new Item("minecraft:gold_nugget", "Coin, dice, who?", 0, () -> menu(cx, y + h - 21, null, List.of(
+				new Item("minecraft:gold_nugget", "Flip a coin", 0, () -> luck("coin")),
+				new Item("minecraft:bone_block", "Roll a die", 0, () -> luck("dice")),
+				new Item("minecraft:player_head", "Pick somebody online", 0, () -> luck("who"))))));
 		l.add(new Item("minecraft:grass_block", "3D view of my chunk", 0, () -> { dev.luca.deflink.chunk.ChunkShare.share(c); ts().notice("Shared a 3D view of your chunk"); }));
 		menu(cx, y + h - 21, null, l);
 	}
@@ -685,7 +733,7 @@ final class ChatsView extends View {
 		yy += joined ? 2 : 6;
 		if (c.re() != null) {
 			JsonObject re = c.re();
-			String who = Wire.str(re, "from", "").equals(ts().myUuid()) ? "You" : Wire.str(re, "name", "?"), id = Wire.str(re, "id", "");
+			String who = Wire.str(re, "from", "").equals(ts().myUuid()) ? "You" : TeamStore.shown(Wire.str(re, "from", ""), Wire.str(re, "name", "?")), id = Wire.str(re, "id", "");
 			boolean h2 = hot && my < yy + 10 && my >= yy - 1;
 			ctx.fill(mxx + 4, yy + 4, mxx + 5, yy + 10, DIM);
 			ctx.fill(mxx + 4, yy + 4, mxx + 11, yy + 5, DIM);
@@ -696,8 +744,8 @@ final class ChatsView extends View {
 		}
 		if (!joined) {
 			head(ctx, c.from, mxx, yy, 10);
-			ctx.drawText(tr, c.name, mxx + IN, yy, DeflinkScreen.nameColor(c.from), true);
-			int tx = mxx + IN + tr.getWidth(c.name) + 5;
+			ctx.drawText(tr, name(c), mxx + IN, yy, DeflinkScreen.nameColor(c.from), true);
+			int tx = mxx + IN + tr.getWidth(name(c)) + 5;
 			ctx.drawText(tr, k.hm, tx, yy, DIM, false);
 			if (c.pinned()) ctx.drawText(tr, "pinned", tx + tr.getWidth(k.hm) + 5, yy, Theme.acc(200), false);
 			yy += 11;
@@ -813,10 +861,15 @@ final class ChatsView extends View {
 				TeamStore.Request r = null;
 				for (TeamStore.Request q : ts().requests) if (q.id.equals(c.id)) r = q;
 				boolean ask = r != null && !c.from.equals(ts().myUuid()) && !r.dismissed;
-				text(ctx, c.name + " needs " + Wire.num(c.raw, "count", 1) + " " + st.getName().getString(), bx + 25, by + 3, tw - (ask ? 75 : 30), TXT);
+				text(ctx, name(c) + " needs " + Wire.num(c.raw, "count", 1) + " " + st.getName().getString(), bx + 25, by + 3, tw - (ask ? 75 : 30), TXT);
 				if (r != null && !r.onWay.isEmpty()) text(ctx, String.join(", ", r.onWay) + " on the way", bx + 25, by + 13, tw - 75, Theme.GOOD);
 				TeamStore.Request q = r;
 				if (ask) small(ctx, bx + tw - 46, by + 4, 42, 16, "I have", 0, () -> Events.onMyWay(q));
+			}
+			case "luck" -> {
+				String w = Wire.str(c.raw, "what", "");
+				item(ctx, item(w.equals("coin") ? "minecraft:gold_nugget" : w.equals("dice") ? "minecraft:bone_block" : "minecraft:player_head"), bx, by - 1, 10);
+				text(ctx, c.text, bx + 14, by, tw - 14, Theme.ACC);
 			}
 			case "wheel" -> { ctx.drawText(tr, "»", bx, by, Theme.ACC, false); text(ctx, c.text, bx + 9, by, tw - 9, Theme.ACC); }
 			case "invite" -> {
@@ -936,6 +989,10 @@ final class ChatsView extends View {
 		if (c.kind.equals("text") && mine) l.add(new Item("minecraft:writable_book", "Edit", 0, () -> startEdit(c)));
 		Path f = c.kind.equals("image") ? Images.file(Wire.str(c.raw, "img", "")) : null;
 		if (f != null) l.add(new Item("minecraft:slime_ball", "Make a sticker of it", 0, () -> mc.setScreen(new StickerScreen(s, f))));
+		if (f != null) {
+			boolean up = Config.get().pinImg.equals(Wire.str(c.raw, "img", ""));
+			l.add(new Item("minecraft:item_frame", up ? "Take it off my screen" : "Keep it on my screen", 0, () -> { Config.get().pinImg = up ? "" : Wire.str(c.raw, "img", ""); Config.save(); if (!up) mc.setScreen(new PinScreen(s)); }));
+		}
 		l.add(new Item("minecraft:lectern", c.pinned() ? "Unpin" : "Pin", 0, () -> ts().chatOp("pin", c.id, null, null)));
 		if (mine || ts().isAdmin() && ch.equals("team")) l.add(new Item("minecraft:lava_bucket", "Delete", Theme.BAD, () -> {
 			if (c.kind.equals("text") || c.kind.equals("sticker")) ts().chatOp("del", c.id, null, null);
@@ -1076,8 +1133,8 @@ final class ChatsView extends View {
 			boolean in = my >= v0 && my < v1;
 			if (over(bx + 2, yy, bw - 4, 24) && in) ctx.fill(bx + 2, yy, bx + bw - 2, yy + 24, 0x20FFFFFF);
 			head(ctx, c.from, bx + 6, yy + 3, 8);
-			ctx.drawText(tr, c.name, bx + 17, yy + 3, DeflinkScreen.nameColor(c.from), false);
-			ctx.drawText(tr, ago(Docs.mine(c.time)), bx + 22 + tr.getWidth(c.name), yy + 3, DIM, false);
+			ctx.drawText(tr, name(c), bx + 17, yy + 3, DeflinkScreen.nameColor(c.from), false);
+			ctx.drawText(tr, ago(Docs.mine(c.time)), bx + 22 + tr.getWidth(name(c)), yy + 3, DIM, false);
 			text(ctx, TeamStore.preview(c.kind, c.text), bx + 6, yy + 13, bw - 32, TXT);
 			int a = Math.max(yy, v0), b = Math.min(yy + 24, v1);
 			if (b > a) {
