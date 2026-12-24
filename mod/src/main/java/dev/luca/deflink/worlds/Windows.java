@@ -280,7 +280,7 @@ public final class Windows {
 		final Set<Integer> diff = new HashSet<>(), fresh = new HashSet<>();
 		final Map<String, Long> watchers = new HashMap<>();
 		final Set<String> newcomers = new HashSet<>();
-		long saved, wanted, sentAt, gearAt, skyAt;
+		long saved, wanted, sentAt, gearAt, gearSent, skyAt;
 
 		void look(MinecraftClient mc, int cells) {
 			scan.go(mc, cells, (i, id) -> {
@@ -413,6 +413,7 @@ public final class Windows {
 	private static void feed(MinecraftClient mc, Live l, long now) {
 		if (now - l.sentAt < 200) return;
 		l.sentAt = now;
+		boolean all = !l.newcomers.isEmpty(); // somebody new: everything at once
 		for (String u : List.copyOf(l.newcomers)) { JsonObject m = diff(l, l.diff, true); m.addProperty("to", u); out(m); }
 		if (!l.fresh.isEmpty()) {
 			JsonObject m = diff(l, l.fresh, false);
@@ -420,8 +421,8 @@ public final class Windows {
 			l.fresh.clear();
 		}
 		l.newcomers.clear();
-		boolean gear = now - l.gearAt > 2000;
-		if (gear) l.gearAt = now;
+		boolean gear = all || now - l.gearSent > 2000;
+		if (gear) l.gearSent = now;
 		JsonObject e = Ghosts.write(mc, l.s, gear);
 		e.addProperty("t", "win"); e.addProperty("op", "e"); e.addProperty("id", l.win.id);
 		for (String u : l.watchers.keySet()) to(e, u);

@@ -59,7 +59,8 @@ abstract class View {
 		scrollTo = Math.max(0, Math.min(max, scrollTo));
 		scroll += (scrollTo - scroll) * (Theme.moves() ? Math.min(1, dt * 16) : 1);
 		draw(ctx);
-		if (max > 0) {
+		max = content - h; // (the page may have become something else just now)
+		if (max > 0 && content > 0) {
 			int knob = Math.max(14, h * h / content), ky = y + Math.round((h - knob) * scroll / max);
 			ctx.fill(x + w + 2, y, x + w + 4, y + h, 0x28FFFFFF);
 			ctx.fill(x + w + 2, ky, x + w + 4, ky + knob, Theme.acc(200));

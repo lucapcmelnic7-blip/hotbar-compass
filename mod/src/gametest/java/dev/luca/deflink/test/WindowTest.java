@@ -143,6 +143,9 @@ public class WindowTest implements FabricClientGameTest {
 			context.getInput().pressMouse(1);
 			context.waitTicks(3);
 			context.runOnClient(mc -> say("right click stops placing", !Windows.placing()));
+			// the list of games is longer than the page, and a click turns it into a game
+			context.runOnClient(mc -> mc.setScreen(dev.luca.deflink.ui.DeflinkScreen.open(false, dev.luca.deflink.ui.DeflinkScreen.Tab.GAMES)));
+			context.waitTicks(4);
 			// a round of Doodle Phone against three bots
 			context.runOnClient(mc -> { dev.luca.deflink.team.games.Games.open("doodle"); for (int i = 0; i < 3; i++) dev.luca.deflink.team.games.Games.addBot(); dev.luca.deflink.team.games.Games.start(); mc.setScreen(dev.luca.deflink.ui.DeflinkScreen.open(false, dev.luca.deflink.ui.DeflinkScreen.Tab.GAMES)); });
 			context.waitTicks(6);

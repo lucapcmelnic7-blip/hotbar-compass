@@ -61,7 +61,12 @@ final class GamesView extends View {
 		text(ctx, v.seat < 0 && v.on ? "You're watching" : !v.on ? "Waiting for players" : v.result != null ? result(v) : v.turn == v.seat ? "Your turn" : v.turn >= 0 && v.turn < v.seats.size() ? v.seats.get(v.turn) + "'s turn" : "",
 				x + tr.getWidth(Games.title(v.kind)) + 10, y + 5, bx - x - tr.getWidth(Games.title(v.kind)) - 14, v.result != null ? Theme.WARN : v.turn == v.seat && v.on && v.seat >= 0 ? Theme.GOOD : MUT);
 		int top = y + 22, ah = h - 22;
-		if (!v.on) { waiting(ctx, v, top); return; }
+		if (!v.on) { // a full table is longer than a small page: it scrolls
+			ctx.enableScissor(x - 2, top, x + w + 8, y + h);
+			waiting(ctx, v, top - Math.round(scroll));
+			ctx.disableScissor();
+			return;
+		}
 		switch (v.kind) {
 			case "checkers" -> checkers(ctx, v, top, ah);
 			case "battleship" -> battleship(ctx, v, top, ah);
@@ -139,6 +144,7 @@ final class GamesView extends View {
 			btn(ctx, ix, cy, bw, 16, m.name, null, 0, () -> Games.invite(m.uuid));
 			ix += bw + 3;
 		}
+		content = cy + 20 + Math.round(scroll) - y;
 	}
 
 	private void player(DrawContext ctx, Games.View v, int seat, int px, int py, int pw, String extra, int color) {
