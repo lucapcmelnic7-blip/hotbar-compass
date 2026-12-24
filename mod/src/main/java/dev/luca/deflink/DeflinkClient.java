@@ -87,6 +87,7 @@ public class DeflinkClient implements ClientModInitializer {
 					Safe.run("team HUD", () -> TeamHud.render(ctx, tc));
 				});
 		HudElementRegistry.addLast(Identifier.of(MOD_ID, "together"), (ctx, tc) -> Safe.run("together", () -> {
+			dev.luca.deflink.worlds.Windows.renderHud(ctx);
 			dev.luca.deflink.team.Ruler.renderHud(ctx);
 			dev.luca.deflink.team.ChestFinder.renderHud(ctx);
 			dev.luca.deflink.cosmetics.JoinIn.render(ctx);
@@ -100,6 +101,7 @@ public class DeflinkClient implements ClientModInitializer {
 		dev.luca.deflink.pvp.train.Training.init();
 		net.fabricmc.fabric.api.client.rendering.v1.SpecialGuiElementRegistry.register(c -> new dev.luca.deflink.pvp.Stage3D.Renderer(c.vertexConsumers()));
 		WorldRenderEvents.BEFORE_ENTITIES.register(ctx -> Safe.run("pets", () -> dev.luca.deflink.cosmetics.Pets.render(ctx)));
+		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("windows", () -> { dev.luca.deflink.worlds.Windows.renderWorld(ctx); dev.luca.deflink.worlds.Spirit.renderWorld(ctx); }));
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("marks", () -> MarkRenderer.render(ctx)));
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("ruler", () -> { dev.luca.deflink.team.Ruler.renderWorld(ctx); dev.luca.deflink.team.ChestFinder.renderWorld(ctx); }));
 		WorldRenderEvents.AFTER_ENTITIES.register(ctx -> Safe.run("world effects", () -> WorldFx.render(ctx)));
@@ -135,6 +137,7 @@ public class DeflinkClient implements ClientModInitializer {
 			return net.minecraft.util.ActionResult.PASS;
 		});
 		net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback.EVENT.register((client, player, clicks) -> {
+			if (dev.luca.deflink.worlds.Windows.placing()) { if (clicks > 0) Safe.run("windows", dev.luca.deflink.worlds.Windows::place); return true; }
 			if (clicks > 0) Safe.run("fight recap", dev.luca.deflink.pvp.Fights::onSwing);
 			return false;
 		});
@@ -180,6 +183,7 @@ public class DeflinkClient implements ClientModInitializer {
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(DeflinkClient::tick);
+		ClientTickEvents.START_CLIENT_TICK.register(mc -> { if (dev.luca.deflink.worlds.Windows.placing()) Safe.run("windows", () -> dev.luca.deflink.worlds.Windows.keys(mc)); });
 		ClientTickEvents.START_CLIENT_TICK.register(mc -> dev.luca.deflink.util.Safe.run("browser crosshair", () -> dev.luca.deflink.browser.BrowserHud.crosshairTick(mc)));
 		if (Boolean.getBoolean("deflink.shots")) ClientTickEvents.END_CLIENT_TICK.register(Shots::tick);
 	}
@@ -218,6 +222,7 @@ public class DeflinkClient implements ClientModInitializer {
 		Safe.run("training room", () -> dev.luca.deflink.pvp.train.Training.tickClient(mc));
 		Safe.run("player notes", () -> dev.luca.deflink.pvp.Enemies.tick(mc));
 		Safe.run("ruler", () -> dev.luca.deflink.team.Ruler.tick(mc));
+		Safe.run("windows", () -> { dev.luca.deflink.worlds.Windows.tick(mc); dev.luca.deflink.worlds.Spirit.tick(mc); });
 		Safe.run("chest search", dev.luca.deflink.team.ChestFinder::tick);
 		Safe.run("duo emotes", () -> dev.luca.deflink.team.DuoEmotes.tick(mc));
 		if (mc.world != null && mc.world.getTime() % 1200 == 0) Safe.run("keys", dev.luca.deflink.net.Ident::savePins);

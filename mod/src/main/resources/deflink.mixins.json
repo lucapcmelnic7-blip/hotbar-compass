@@ -22,7 +22,8 @@
 		"FightPacketsMixin",
 		"HandledScreenMixin",
 		"WorldMixin",
-		"BotSkinMixin"
+		"BotSkinMixin",
+		"WindowsMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

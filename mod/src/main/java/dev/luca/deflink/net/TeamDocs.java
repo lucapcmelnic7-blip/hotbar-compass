@@ -29,7 +29,7 @@ import java.util.function.Consumer;
  */
 final class TeamDocs {
 	/** kind -> most docs kept (oldest go first) */
-	private static final Map<String, Integer> KINDS = Map.of("project", 60, "poll", 80, "note", 300, "photo", 600, "award", 104, "fight", 80, "enemy", 200, "sticker", 120);
+	private static final Map<String, Integer> KINDS = Map.of("project", 60, "poll", 80, "note", 300, "photo", 600, "award", 104, "fight", 80, "enemy", 200, "sticker", 120, "window", 60);
 	private static final Set<String> COUNTERS = Set.of("kills", "deaths", "pops", "lava", "msgs", "deposited", "placed", "mined", "dist", "mins");
 	private static final int MAX_DOC = 8_000, MAX_BLOB = 2_500_000;
 	private static final long MAX_BLOBS = 600L * 1024 * 1024;
@@ -125,6 +125,7 @@ final class TeamDocs {
 					d.remove(k);
 					if (cur != null && cur.has(k)) d.add(k, cur.get(k));
 				}
+				if (kind.equals("window") && cur != null && !Wire.str(cur, "snap", "").equals(Wire.str(d, "snap", ""))) drop(Wire.str(cur, "snap", ""));
 				all.add(id, d);
 				while (all.size() > KINDS.get(kind)) {
 					String oldest = null;
@@ -165,8 +166,10 @@ final class TeamDocs {
 	}
 
 	private void remove(String kind, JsonObject all, String id) {
-		if (id == null || all.remove(id) == null) return;
+		JsonElement was = id == null ? null : all.remove(id);
+		if (was == null) return;
 		dropBlob(id);
+		if (kind.equals("window")) drop(Wire.str(was.getAsJsonObject(), "snap", "")); // the picture of the place goes with it
 		tell(kind, id, null, false);
 		if (kind.equals("poll")) host.ops().pollCardGone(id);
 	}
@@ -175,6 +178,11 @@ final class TeamDocs {
 	void pollGone(String id) {
 		JsonObject all = kind("poll");
 		if (validId(id) && all.remove(id) != null) tell("poll", id, null, false);
+	}
+
+	private void drop(String blob) {
+		// a moment later: somebody may be fetching it right now, and the old one is worthless anyway
+		if (validId(blob)) try { Files.deleteIfExists(blob(dir(), blob)); } catch (Exception ignored) {}
 	}
 
 	/** Deletes a file nothing uses any more. */

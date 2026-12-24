@@ -6,7 +6,7 @@
 	"environment": "*",
 	"entrypoints": {
 		"fabric-client-gametest": ["dev.luca.deflink.test.SceneShots", "dev.luca.deflink.test.CreatureShots", "dev.luca.deflink.test.EmoteShots",
-			"dev.luca.deflink.test.PetShots", "dev.luca.deflink.test.WingShots", "dev.luca.deflink.test.ChatTest",
+			"dev.luca.deflink.test.PetShots", "dev.luca.deflink.test.WingShots", "dev.luca.deflink.test.ChatTest", "dev.luca.deflink.test.WindowTest",
 			"dev.luca.deflink.test.TogetherTest", "dev.luca.deflink.test.FightTest", "dev.luca.deflink.test.TrainingTest", "dev.luca.deflink.test.TeamFlowTest", "dev.luca.deflink.test.HudTest", "dev.luca.deflink.test.CosmeticsTest", "dev.luca.deflink.test.KillFxTest"]
 	}
 }

@@ -34,6 +34,19 @@ public final class Events {
 	// ------------------------------------------------------------------ pings
 
 	/** Ping what we're looking at: an enemy player, or a spot. kind null = automatic, or go/enemy/loot/danger/defend/help. */
+	/** Mark a place for the team, as if I had pinged it. */
+	public static void pingAt(Vec3d at, String label) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.world == null) return;
+		JsonObject d = new JsonObject();
+		d.addProperty("pk", "go");
+		d.addProperty("x", at.x); d.addProperty("y", at.y); d.addProperty("z", at.z);
+		d.addProperty("dim", mc.world.getRegistryKey().getValue().toString());
+		d.addProperty("srv", StateSender.currentServer(mc));
+		d.addProperty("target", label);
+		ts().sendEvent("ping", d);
+	}
+
 	public static void ping(String force) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		ClientPlayerEntity p = mc.player;

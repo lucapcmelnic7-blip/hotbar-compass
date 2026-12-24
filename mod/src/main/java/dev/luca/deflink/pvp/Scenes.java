@@ -16,7 +16,7 @@ import java.util.Map;
  * The blocks around a fight, as they were when it began, plus every change. Only what could be seen from where people
  * stood is kept (reached through air), so nothing hidden in the ground ends up in a file.
  */
-final class Scenes {
+public final class Scenes {
 	private Scenes() {}
 
 	private static final int[][] SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
@@ -77,7 +77,7 @@ final class Scenes {
 	}
 
 	/** Reads a palette from a file. Unknown blocks (other mods) become stone. */
-	static BlockState read(String t) {
+	public static BlockState read(String t) {
 		try {
 			BlockState b = BlockArgumentParser.block(Registries.BLOCK, t, false).blockState();
 			Block k = b.getBlock();

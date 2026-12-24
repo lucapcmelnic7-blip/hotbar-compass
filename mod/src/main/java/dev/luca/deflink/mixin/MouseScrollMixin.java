@@ -13,7 +13,7 @@ public class MouseScrollMixin {
 	@Inject(method = "onMouseScroll", at = @At("HEAD"), cancellable = true, require = 0)
 	private void deflink$scroll(long window, double horizontal, double vertical, CallbackInfo ci) {
 		try {
-			if (BrowserHud.aimScroll(vertical)) ci.cancel();
+			if (dev.luca.deflink.worlds.Windows.scroll(vertical) || BrowserHud.aimScroll(vertical)) ci.cancel();
 		} catch (Throwable ignored) {}
 	}
 }

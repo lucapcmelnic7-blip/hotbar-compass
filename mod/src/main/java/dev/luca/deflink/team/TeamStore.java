@@ -67,6 +67,12 @@ public final class TeamStore {
 		return true;
 	}
 
+	public boolean hostKnows30() {
+		if (!TeamClient.get().isOnline()) { notice("Not connected to your team"); return false; }
+		if (hostVer.isEmpty() || dev.luca.deflink.net.Version.newer("3.0.0", hostVer)) { notice("The host needs Deflink 3.0 or newer for this"); return false; }
+		return true;
+	}
+
 	/** Do something with a message: react, edit, del, pin. */
 	public void chatOp(String op, String id, String key, String value) {
 		if (!hostKnows26()) return;
@@ -604,6 +610,7 @@ public final class TeamStore {
 				if (!from.equals(myUuid())) ("team".equals(Wire.str(m, "ch", "team")) ? seenTeam : seenDm).merge(from, Wire.lng(m, "time", 0), Math::max);
 			}
 			case "board" -> Boards.receive(m);
+			case "win" -> dev.luca.deflink.worlds.Windows.receive(m);
 			case "typing" -> {
 				String from = Wire.str(m, "from", "");
 				if (!from.isEmpty() && !from.equals(myUuid())) {

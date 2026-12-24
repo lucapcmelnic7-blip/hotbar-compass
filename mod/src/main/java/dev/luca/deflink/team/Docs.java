@@ -48,6 +48,7 @@ public final class Docs {
 		clock = 0;
 		WAITING.clear();
 		Boards.reset();
+		dev.luca.deflink.worlds.Windows.reset();
 		COUNTS.clear();
 		version++;
 	}
@@ -83,6 +84,7 @@ public final class Docs {
 			case "project" -> { if (!mine) ts.toast("New project: " + Wire.str(d, "title", ""), "by " + doc.name(), "minecraft:beacon", 0xFF8FE388, null); }
 			case "fight" -> { if (!mine) ts.toast(doc.name() + " shared a fight", Wire.str(d, "title", ""), "minecraft:iron_sword", 0xFFFFD24A, null); }
 			case "award" -> Awards.arrived(doc);
+			case "window" -> dev.luca.deflink.worlds.Windows.arrived(doc);
 			default -> {}
 		}
 	}
