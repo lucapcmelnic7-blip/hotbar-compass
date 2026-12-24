@@ -286,6 +286,13 @@ public class Config {
 	public int animations = 2;
 	/** Lite mode: everything heavy off, for weaker PCs. */
 	public boolean lite = false, liteOffered = false;
+	/** Quiet hours (half hours since midnight), and no chat sounds in a fight. */
+	public boolean quietHours = false, quietFight = true;
+	public int quietFrom = 46, quietTo = 16;
+	/** Others see how far I've read. */
+	public boolean showSeen = true;
+	/** Voice messages I've listened to (the newest few hundred). */
+	public java.util.List<String> heardVoice = new java.util.ArrayList<>();
 	/** Voice notes in the world; awards above heads; pictures of F2 go into the album too. */
 	public boolean showNotes = true, showAwards = true;
 	/** The project shown on the HUD ("" = none). */
@@ -375,6 +382,10 @@ public class Config {
 		if (hideFrom == null) hideFrom = new LinkedHashMap<>();
 		if (wheel == null || wheel.size() != 8) wheel = d.wheel;
 		if (hitSounds == null) hitSounds = d.hitSounds;
+		quietFrom = Math.floorMod(quietFrom, 48);
+		quietTo = Math.floorMod(quietTo, 48);
+		if (heardVoice == null) heardVoice = new java.util.ArrayList<>();
+		while (heardVoice.size() > 300) heardVoice.remove(0);
 		if (!calmExtras) { calmExtras = true; comboCounter = fightMusic = fightToast = false; hitSounds = d.hitSounds; }
 		if (trainTech == null) trainTech = "";
 		if (trainSpeed < 50 || trainSpeed > 100) trainSpeed = 100;

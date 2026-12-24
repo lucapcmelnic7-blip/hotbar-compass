@@ -51,8 +51,27 @@ public final class Polls {
 		else for (String s : opts) if (!s.isBlank() && a.size() < 6) a.add(s.trim().length() > 40 ? s.trim().substring(0, 40) : s.trim());
 		if (a.size() < 2) { a = new JsonArray(); a.add("Yes"); a.add("No"); }
 		d.add("opts", a);
-		Docs.put("poll", Docs.newId(), d);
-		TeamStore.get().sendChat("team", "poll", (at > 0 ? "Event: " : "Poll: ") + q + (at > 0 ? "  ·  " + when(at) : ""), null);
+		String id = Docs.newId();
+		Docs.put("poll", id, d);
+		JsonObject x = new JsonObject();
+		x.addProperty("poll", id);
+		TeamStore.get().sendChat("team", "poll", (at > 0 ? "Event: " : "Poll: ") + q + (at > 0 ? "  ·  " + when(at) : ""), x);
+	}
+
+	/** The poll a chat message is about, or null if it's gone. Messages from before 2.6 only have its text. */
+	public static Docs.Doc of(TeamStore.ChatMsg c) {
+		String id = Wire.str(c.raw, "poll", "");
+		if (!id.isEmpty()) return Docs.get("poll", id);
+		for (Docs.Doc d : Docs.of("poll")) if (d.by().equals(c.from) && c.text.startsWith((at(d) > 0 ? "Event: " : "Poll: ") + Wire.str(d.d(), "q", "?"))) return d;
+		return null;
+	}
+
+	/** Still waiting for my answer. */
+	public static int open() {
+		int n = 0;
+		long now = System.currentTimeMillis();
+		for (Docs.Doc d : Docs.of("poll")) { long at = at(d); if (myVote(d) < 0 && (at > 0 ? at > now : now - Docs.mine(d.time()) < 3L * 86_400_000)) n++; }
+		return n;
 	}
 
 	/** "20:00", "8pm", "in 30 min", "tomorrow 18:30" -> the time on my clock, 0 = not understood. */
@@ -96,12 +115,13 @@ public final class Polls {
 		List<String> o = options(d);
 		String q = Wire.str(d.d(), "q", "?");
 		long at = at(d);
-		Warnings.playId("minecraft:block.note_block.chime");
+		if (Quiet.hours() || Status.quiet()) { Quiet.missed(); return; }
+		if (!Quiet.fighting()) Warnings.playId("minecraft:block.note_block.chime");
 		if (o.size() >= 2 && (at > 0 || o.size() == 2))
-			ts.ask(at > 0 ? d.name() + ": " + q : d.name() + " asks: " + q, at > 0 ? when(at) + "  (" + until(at) + ")" : "You can change your answer in Deflink > Plans.",
+			ts.ask(at > 0 ? d.name() + ": " + q : d.name() + " asks: " + q, at > 0 ? when(at) + "  (" + until(at) + ")" : "You can change your answer in the chat.",
 					at > 0 ? "minecraft:clock" : "minecraft:writable_book", o.get(0), at > 0 ? o.get(2) : o.get(1),
 					() -> Docs.vote(d.id(), 0), () -> Docs.vote(d.id(), at > 0 ? 2 : 1));
-		else ts.toast(d.name() + " asks: " + q, "Vote in Deflink > Plans", "minecraft:writable_book", dev.luca.deflink.ui.Theme.ACC, null);
+		else ts.toast(d.name() + " asks: " + q, "Vote in the chat", "minecraft:writable_book", dev.luca.deflink.ui.Theme.ACC, null);
 	}
 
 	private static final Set<String> REMINDED = new HashSet<>();
@@ -116,10 +136,10 @@ public final class Polls {
 			if (now >= at && REMINDED.add(d.id() + "0")) {
 				REMINDED.add(d.id() + "10");
 				TeamStore.get().toast(q + " starts now", votes(d).get(0).size() + " coming", "minecraft:clock", 0xFFFFD24A, null);
-				Warnings.playId("minecraft:block.bell.use");
+				if (!Quiet.now()) Warnings.playId("minecraft:block.bell.use");
 			} else if (now >= at - 600_000 && now < at && REMINDED.add(d.id() + "10")) {
 				TeamStore.get().toast(q + " " + until(at), votes(d).get(0).size() + " coming", "minecraft:clock", 0xFFFFD24A, null);
-				Warnings.playId("minecraft:block.note_block.chime");
+				if (!Quiet.now()) Warnings.playId("minecraft:block.note_block.chime");
 			}
 		}
 	}

@@ -29,7 +29,7 @@ import java.util.function.Consumer;
  */
 final class TeamDocs {
 	/** kind -> most docs kept (oldest go first) */
-	private static final Map<String, Integer> KINDS = Map.of("project", 60, "poll", 80, "note", 300, "photo", 600, "award", 104, "fight", 80, "enemy", 200);
+	private static final Map<String, Integer> KINDS = Map.of("project", 60, "poll", 80, "note", 300, "photo", 600, "award", 104, "fight", 80, "enemy", 200, "sticker", 120);
 	private static final Set<String> COUNTERS = Set.of("kills", "deaths", "pops", "lava", "msgs", "deposited", "placed", "mined", "dist", "mins");
 	private static final int MAX_DOC = 8_000, MAX_BLOB = 2_500_000;
 	private static final long MAX_BLOBS = 600L * 1024 * 1024;
@@ -166,8 +166,22 @@ final class TeamDocs {
 
 	private void remove(String kind, JsonObject all, String id) {
 		if (id == null || all.remove(id) == null) return;
-		try { Files.deleteIfExists(blob(dir(), id)); } catch (Exception ignored) {}
+		dropBlob(id);
 		tell(kind, id, null, false);
+		if (kind.equals("poll")) host.ops().pollCardGone(id);
+	}
+
+	/** The poll's card in the chat was deleted. */
+	void pollGone(String id) {
+		JsonObject all = kind("poll");
+		if (validId(id) && all.remove(id) != null) tell("poll", id, null, false);
+	}
+
+	/** Deletes a file nothing uses any more. */
+	void dropBlob(String id) {
+		if (!validId(id) || host.ops().usesBlob(id)) return;
+		for (Map.Entry<String, JsonElement> k : host.data().docs.entrySet()) if (k.getValue().isJsonObject() && k.getValue().getAsJsonObject().has(id)) return;
+		try { Files.deleteIfExists(blob(dir(), id)); } catch (Exception ignored) {}
 	}
 
 	private void tell(String kind, String id, JsonObject doc, boolean fresh) {

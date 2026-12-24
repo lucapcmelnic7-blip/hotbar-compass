@@ -282,7 +282,7 @@ public final class Events {
 			int have = dev.luca.deflink.compass.CompassHud.countItem(mc.player, Registries.ITEM.get(id));
 			if (have > 0) {
 				ts.toast(r.name + " needs " + r.count, "You have " + have, r.item, dev.luca.deflink.ui.Theme.ACC, r);
-				Warnings.play(Config.get().alertRequest);
+				if (!Quiet.now()) Warnings.play(Config.get().alertRequest);
 			}
 		}
 	}

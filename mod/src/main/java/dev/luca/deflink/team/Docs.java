@@ -47,6 +47,7 @@ public final class Docs {
 		week = new JsonObject();
 		clock = 0;
 		WAITING.clear();
+		Boards.reset();
 		COUNTS.clear();
 		version++;
 	}
@@ -71,6 +72,7 @@ public final class Docs {
 		JsonObject d = m.getAsJsonObject("doc");
 		kind(k).put(id, d);
 		if (!Wire.bool(m, "new")) return;
+		if (Quiet.now() && !k.equals("poll") && !k.equals("award")) return;
 		Doc doc = new Doc(id, d);
 		boolean mine = doc.by().equals(TeamStore.get().myUuid());
 		TeamStore ts = TeamStore.get();

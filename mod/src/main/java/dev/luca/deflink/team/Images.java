@@ -72,14 +72,81 @@ public final class Images {
 				int[] px = new int[ow * oh];
 				for (int y = 0; y < oh; y++)
 					for (int x = 0; x < ow; x++) px[y * ow + x] = img.getColorArgb(x * step, y * step);
-				WORKER.execute(() -> encodeAndSend(channel, px, ow, oh));
+				WORKER.execute(() -> encodeAndSend(channel, px, ow, oh, "sent a screenshot"));
 			} catch (Exception e) {
 				DeflinkClient.LOGGER.warn("Screenshot failed", e);
 			}
 		});
 	}
 
-	private static void encodeAndSend(String channel, int[] px, int w, int h) {
+	/** A picture from my PC. */
+	public static void sendFile(String channel, Path file) {
+		TeamStore ts = TeamStore.get();
+		if (!TeamClient.get().isOnline()) { ts.notice("Not connected to your team"); return; }
+		read(file, bi -> {
+			if (bi == null) { ts.notice("That's not a picture I can read (PNG, JPG or GIF)"); return; }
+			WORKER.execute(() -> {
+				double k = Math.min(1, Math.min(MAX_W / (double) bi.getWidth(), 1280.0 / bi.getHeight()));
+				int w = Math.max(1, (int) Math.round(bi.getWidth() * k)), h = Math.max(1, (int) Math.round(bi.getHeight() * k));
+				encodeAndSend(channel, shrink(bi, w, h, 0x1A1C22), w, h, "sent a picture");
+			});
+		});
+	}
+
+	/** Pixels of a picture I made here. */
+	public static void sendPixels(String channel, int[] px, int w, int h, String text) { WORKER.execute(() -> encodeAndSend(channel, px, w, h, text)); }
+
+	/** Reads a picture file away from the game thread; then() is called on it, with null if it can't be read. */
+	public static void read(Path file, java.util.function.Consumer<java.awt.image.BufferedImage> then) {
+		WORKER.execute(() -> {
+			java.awt.image.BufferedImage r = null;
+			try (var in = javax.imageio.ImageIO.createImageInputStream(file.toFile())) {
+				var it = in == null ? null : javax.imageio.ImageIO.getImageReaders(in);
+				if (it != null && it.hasNext()) {
+					var rd = it.next();
+					try {
+						rd.setInput(in);
+						if ((long) rd.getWidth(0) * rd.getHeight(0) <= 64_000_000L) {
+							var p = rd.getDefaultReadParam();
+							int s = Math.max(1, Math.max(rd.getWidth(0), rd.getHeight(0)) / 2600); // huge photos: read fewer pixels
+							p.setSourceSubsampling(s, s, 0, 0);
+							r = rd.read(0, p);
+						}
+					} finally { rd.dispose(); }
+				}
+			} catch (Throwable e) {
+				DeflinkClient.LOGGER.debug("Can't read picture", e);
+			}
+			java.awt.image.BufferedImage f = r;
+			MinecraftClient.getInstance().execute(() -> then.accept(f));
+		});
+	}
+
+	/** Averaged down, see-through parts filled with a colour. */
+	private static int[] shrink(java.awt.image.BufferedImage bi, int w, int h, int back) {
+		int W = bi.getWidth(), H = bi.getHeight();
+		int[] out = new int[w * h], src = bi.getRGB(0, 0, W, H, null, 0, W);
+		for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+			int x0 = (int) ((long) x * W / w), x1 = Math.max(x0 + 1, (int) ((long) (x + 1) * W / w)), y0 = (int) ((long) y * H / h), y1 = Math.max(y0 + 1, (int) ((long) (y + 1) * H / h));
+			long r = 0, g = 0, b = 0, n = 0;
+			for (int j = y0; j < y1; j++) for (int i = x0; i < x1; i++) {
+				int c = src[j * W + i], a = c >>> 24, q = 255 - a;
+				r += ((c >> 16 & 255) * a + (back >> 16 & 255) * q) / 255; g += ((c >> 8 & 255) * a + (back >> 8 & 255) * q) / 255; b += ((c & 255) * a + (back & 255) * q) / 255;
+				n++;
+			}
+			out[y * w + x] = 0xFF000000 | (int) (r / n) << 16 | (int) (g / n) << 8 | (int) (b / n);
+		}
+		return out;
+	}
+
+	/** Where a picture from the chat is on this PC, or null. */
+	public static Path file(String id) {
+		if (id == null || !id.matches("[0-9a-f-]{36}")) return null;
+		Path f = dir().resolve(id + ".png");
+		return Files.exists(f) ? f : null;
+	}
+
+	private static void encodeAndSend(String channel, int[] px, int w, int h, String text) {
 		try {
 			java.awt.image.BufferedImage bi = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
 			bi.setRGB(0, 0, w, h, px, 0, w);
@@ -106,7 +173,7 @@ public final class Images {
 				TeamClient.get().send(img2);
 				JsonObject extra = new JsonObject();
 				extra.addProperty("img", id);
-				TeamStore.get().sendChat(channel, "image", "sent a screenshot", extra);
+				TeamStore.get().sendChat(channel, "image", text, extra);
 			});
 		} catch (Exception e) {
 			DeflinkClient.LOGGER.warn("Screenshot failed", e);

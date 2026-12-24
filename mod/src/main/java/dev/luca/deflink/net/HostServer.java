@@ -90,14 +90,16 @@ public final class HostServer {
 		public JsonObject docs = new JsonObject();
 		/** This week's counters: {"since": ms, "who": {uuid: {key: n}}}. */
 		public JsonObject week = new JsonObject();
+		/** How far everybody has read (see {@link ChatOps}). */
+		public JsonObject seen = new JsonObject();
 	}
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final int HISTORY_MAX = 5000;
-	private static final int MAX_CHAT_CHARS = 2000;
+	static final int MAX_CHAT_CHARS = 2000;
 	private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
 	private static final Pattern UUID32 = Pattern.compile("[0-9a-fA-F]{32}");
-	private static final Set<String> CHAT_KINDS = Set.of("text", "image", "request", "wheel", "chunk", "invite", "poll", "project", "award", "game");
+	private static final Set<String> CHAT_KINDS = Set.of("text", "image", "request", "wheel", "chunk", "invite", "poll", "project", "award", "game", "voice", "sticker", "board");
 	private static volatile HostServer running;
 
 	private final Path dir;
@@ -226,6 +228,7 @@ public final class HostServer {
 			// save and say goodbye on the host thread, but don't wait forever
 			h.host.submit(() -> {
 				h.dirty = true;
+				h.ops.saveAll();
 				h.flush();
 				JsonObject bye = Wire.msg("closing");
 				bye.addProperty("why", why);
@@ -263,6 +266,7 @@ public final class HostServer {
 				for (Conn c : online.values()) if (!c.uuid.equals(data.owner)) c.sendFrame(f, Outbox.BULK);
 			}
 			if (!backupMode) docs.weekly(now);
+			ops.tick();
 		} catch (Exception e) {
 			DeflinkClient.LOGGER.warn("Team upkeep", e);
 		}
@@ -270,10 +274,19 @@ public final class HostServer {
 
 	private int upkeepRuns;
 	private final TeamDocs docs = new TeamDocs(this);
+	private final ChatOps ops = new ChatOps(this);
 
 	/** For {@link TeamDocs}: something changed that must be saved and copied. */
 	void touched() { dirty = true; copiesStale = true; }
 
+	/** Only the chat changed: saved, but the copies don't need the whole team data again. */
+	void chatTouched() { dirty = true; }
+	List<JsonObject> history() { return history; }
+	TeamDocs docs() { return docs; }
+	ChatOps ops() { return ops; }
+	Path dataDir() { return dir; }
+	boolean isOnline(String uuid) { return online.containsKey(uuid); }
+	void tellOne(String uuid, JsonObject m) { sendTo(uuid, m); }
 	void tellAll(JsonObject m) { broadcast(m, null); }
 
 	int rankOf(String uuid) { return rank(uuid); }
@@ -320,6 +333,7 @@ public final class HostServer {
 		if (data.stash == null) data.stash = new JsonObject();
 		if (data.docs == null) data.docs = new JsonObject();
 		if (data.week == null) data.week = new JsonObject();
+		if (data.seen == null) data.seen = new JsonObject();
 		if (data.id == null || !data.id.matches("[0-9a-f]{16}")) data.id = String.format("%016x", rnd.nextLong());
 		if (!backupMode && (data.owner == null || data.owner.isEmpty())) {
 			data.owner = ownerUuid;
@@ -455,10 +469,7 @@ public final class HostServer {
 			replicaId = id;
 			SafeFiles.writeString(replicaDir().resolve("team.json"), team.toString());
 			if (hist != null) {
-				Set<String> ids = new HashSet<>();
-				for (JsonObject o : REPLICA) ids.add(Wire.str(o, "id", ""));
-				for (JsonElement e : hist) if (e.isJsonObject() && ids.add(Wire.str(e.getAsJsonObject(), "id", ""))) REPLICA.add(e.getAsJsonObject());
-				REPLICA.sort((x, y) -> Long.compare(Wire.lng(x, "time", 0), Wire.lng(y, "time", 0)));
+				ChatOps.merge(REPLICA, hist);
 				while (REPLICA.size() > HISTORY_MAX) REPLICA.remove(0);
 				replicaDirty = true;
 			}
@@ -476,7 +487,7 @@ public final class HostServer {
 		wipe(replicaDir());
 	}
 
-	/** A new message arrived: add it to my copy (saved a few seconds later). */
+	/** A new message, or a new version of one, arrived: add it to my copy (saved a few seconds later). */
 	public static void replicaAdd(JsonObject msg) { COPIER.execute(() -> addToCopy(msg)); }
 
 	/** Called every tick: writes the copy now and then, never on the game's thread. */
@@ -497,7 +508,11 @@ public final class HostServer {
 		if (isRunning() || Wire.str(msg, "id", "").isEmpty()) return;
 		loadReplica();
 		if (replicaId.isEmpty()) return; // the first copy hasn't arrived yet and will include this
-		REPLICA.add(msg);
+		String id = Wire.str(msg, "id", "");
+		int at = -1;
+		if (msg.has("up")) for (int i = REPLICA.size() - 1; i >= 0 && at < 0; i--) if (Wire.str(REPLICA.get(i), "id", "").equals(id)) at = i;
+		if (at >= 0) REPLICA.set(at, msg);
+		else if (!msg.has("up")) REPLICA.add(msg);
 		while (REPLICA.size() > HISTORY_MAX) REPLICA.remove(0);
 		replicaDirty = true;
 	}
@@ -523,7 +538,7 @@ public final class HostServer {
 		try {
 			Path hf = replicaDir().resolve("history.json");
 			if (Files.exists(hf)) for (JsonElement e : JsonParser.parseString(Files.readString(hf)).getAsJsonArray())
-				if (e.isJsonObject() && Wire.lng(e.getAsJsonObject(), "time", 0) >= since) hist.add(e);
+				if (e.isJsonObject() && Math.max(Wire.lng(e.getAsJsonObject(), "time", 0), Wire.lng(e.getAsJsonObject(), "up", 0)) >= since) hist.add(e);
 			Path tf = replicaDir().resolve("team.json");
 			if (Files.exists(tf)) {
 				JsonObject t = JsonParser.parseString(Files.readString(tf)).getAsJsonObject();
@@ -822,8 +837,9 @@ public final class HostServer {
 				m.addProperty("name", c.name);
 				m.addProperty("id", UUID.randomUUID().toString());
 				m.addProperty("time", System.currentTimeMillis());
+				if (!ops.check(m, kind, c.uuid)) return;
 				history.add(m);
-				while (history.size() > HISTORY_MAX) history.remove(0);
+				ops.trim(HISTORY_MAX);
 				dirty = true;
 				if (ch.equals("team")) broadcast(m, null);
 				else { sendTo(ch, m); c.send(m); }
@@ -845,20 +861,12 @@ public final class HostServer {
 				// only what belongs to this team (a stand-in may still hold an older one)
 				if (!m.has("team") || !data.id.equals(Wire.str(m.getAsJsonObject("team"), "id", ""))) return;
 				if (m.has("team") && m.get("team").isJsonObject()) mergeTeam(m.getAsJsonObject("team"));
-				Set<String> ids = new HashSet<>();
-				for (JsonObject h : history) ids.add(Wire.str(h, "id", ""));
-				int added = 0;
-				for (JsonElement e : m.getAsJsonArray("history")) {
-					if (!e.isJsonObject()) continue;
-					JsonObject h = e.getAsJsonObject();
-					if (validHistory(h) && ids.add(Wire.str(h, "id", ""))) { history.add(h); added++; }
-				}
-				if (added > 0) {
-					history.sort((a, b) -> Long.compare(Wire.lng(a, "time", 0), Wire.lng(b, "time", 0)));
-					while (history.size() > HISTORY_MAX) history.remove(0);
+				if (ChatOps.merge(history, m.getAsJsonArray("history"))) {
+					ops.trim(HISTORY_MAX);
 					dirty = true;
 				}
 			}
+			case "cop", "seen", "board" -> ops.handle(c.uuid, me, m, o -> c.sendFrameJson(o, Outbox.NORMAL));
 			case "leave" -> {
 				// they left on purpose: take them off the list for everyone (the host can't leave its own team)
 				if (me.role == Role.HOST) return;
@@ -1030,6 +1038,8 @@ public final class HostServer {
 		w.add("waypoints", data.waypoints.deepCopy());
 		w.add("stash", data.stash.deepCopy());
 		w.add("history", historyTail("team", Long.MAX_VALUE, 200, mem.uuid));
+		w.add("pins", ops.pins(mem.uuid));
+		w.add("seen", ops.seenFor(mem.uuid));
 		return w;
 	}
 
@@ -1053,7 +1063,7 @@ public final class HostServer {
 		s.add("team", GSON.toJsonTree(data));
 		JsonArray h = new JsonArray();
 		for (JsonObject m : history) {
-			if (Wire.lng(m, "time", 0) <= since) continue;
+			if (Wire.lng(m, "time", 0) <= since && Wire.lng(m, "up", 0) <= since) continue;
 			String ch = Wire.str(m, "ch", "team");
 			if (ch.equals("team") || ch.equals(viewer) || Wire.str(m, "from", "").equals(viewer)) h.add(m);
 		}

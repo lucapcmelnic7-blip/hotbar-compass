@@ -192,7 +192,7 @@ final class HomeView extends View {
 				TeamStore.ChatMsg c = ch.get(ch.size() - cn + i);
 				String who = c.name + ": ";
 				ctx.drawText(tr, who, cx, cy + i * 11, DeflinkScreen.nameColor(c.from), false);
-				text(ctx, c.text, cx + tr.getWidth(who), cy + i * 11, cw - tr.getWidth(who), 0xFFC9CBD2);
+				text(ctx, TeamStore.preview(c.kind, c.text), cx + tr.getWidth(who), cy + i * 11, cw - tr.getWidth(who), 0xFFC9CBD2);
 			}
 		}));
 		// newest photo

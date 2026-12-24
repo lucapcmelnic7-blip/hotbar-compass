@@ -37,8 +37,90 @@ public final class TeamStore {
 		public JsonObject raw;
 		/** When it showed up here (0 for history), for the fade-in. */
 		public long arrived;
-		/** Mentions our name. */
+		/** Mentions our name, or answers us. */
 		public boolean mentionsMe;
+		/** What the chat page worked out about how to show it. */
+		public Object view;
+
+		public boolean deleted() { return Wire.bool(raw, "del"); }
+		public boolean edited() { return Wire.bool(raw, "edited"); }
+		public boolean pinned() { return raw.has("pin"); }
+		/** The message this one answers (id, from, name, kind, text), or null. */
+		public JsonObject re() { return raw.has("re") && raw.get("re").isJsonObject() ? raw.getAsJsonObject("re") : null; }
+		/** Reaction -> who, or null. */
+		public JsonObject reacts() { return raw.has("reacts") && raw.get("reacts").isJsonObject() ? raw.getAsJsonObject("reacts") : null; }
+	}
+
+	/** Pinned messages by id, from every conversation I'm in. */
+	public final Map<String, ChatMsg> pins = new LinkedHashMap<>();
+	/** How far everyone has read the team chat, and how far they've read what I wrote them (times on the host's clock). */
+	public final Map<String, Long> seenTeam = new LinkedHashMap<>(), seenDm = new LinkedHashMap<>();
+	/** How far I've read each conversation. */
+	public final Map<String, Long> mySeen = new LinkedHashMap<>();
+	/** The Deflink version of whoever hosts the team right now. */
+	private String hostVer = "";
+
+	/** Reactions, edits and so on need a host that knows them. Says so if it doesn't. */
+	public boolean hostKnows26() {
+		if (!TeamClient.get().isOnline()) { notice("Not connected to your team"); return false; }
+		if (hostVer.isEmpty() || dev.luca.deflink.net.Version.newer("2.6.0", hostVer)) { notice("The host needs Deflink 2.6 or newer for this"); return false; }
+		return true;
+	}
+
+	/** Do something with a message: react, edit, del, pin. */
+	public void chatOp(String op, String id, String key, String value) {
+		if (!hostKnows26()) return;
+		JsonObject m = Wire.msg("cop");
+		m.addProperty("op", op);
+		m.addProperty("id", id);
+		if (key != null) m.addProperty(key, value);
+		TeamClient.get().send(m);
+	}
+
+	/** I've read everything up to here. */
+	public void markSeen(String ch, long time) {
+		unread.remove(ch);
+		if (time <= mySeen.getOrDefault(ch, 0L) || !TeamClient.get().isOnline()) return;
+		mySeen.put(ch, time);
+		JsonObject m = Wire.msg("seen");
+		m.addProperty("ch", ch);
+		m.addProperty("time", time);
+		if (!Config.get().showSeen) m.addProperty("hidden", true);
+		TeamClient.get().send(m);
+	}
+
+	private static void times(JsonObject o, String key, Map<String, Long> into) {
+		into.clear();
+		if (o != null && o.has(key) && o.get(key).isJsonObject()) for (String u : o.getAsJsonObject(key).keySet()) into.put(u, Wire.lng(o.getAsJsonObject(key), u, 0));
+	}
+
+	private List<String> withTeam() {
+		List<String> l = new ArrayList<>(members.keySet());
+		l.remove(myUuid());
+		l.add("team");
+		return l;
+	}
+
+	/** No older messages left to ask for. */
+	public boolean allLoaded(String ch) { return historyEnd.contains(ch); }
+
+	public List<ChatMsg> pinsIn(String ch) {
+		List<ChatMsg> l = new ArrayList<>();
+		for (ChatMsg c : pins.values()) if (channelOf(c).equals(ch)) l.add(c);
+		l.sort((a, b) -> Long.compare(b.time, a.time));
+		return l;
+	}
+
+	/** A message was changed: put the new version in place of the old one. */
+	private void changed(JsonObject o) {
+		ChatMsg n = parse(o);
+		List<ChatMsg> l = chats.get(channelOf(n));
+		if (l != null) for (int i = l.size() - 1; i >= 0; i--) if (l.get(i).id.equals(n.id)) { n.arrived = l.get(i).arrived; l.set(i, n); break; }
+		if (n.pinned()) pins.put(n.id, n); else pins.remove(n.id);
+		if (n.deleted()) {
+			requests.removeIf(q -> q.id.equals(n.id));
+			toasts.removeIf(t -> t.request != null && t.request.id.equals(n.id));
+		}
 	}
 
 	/** Who is typing where: uuid -> {channel as we see it, time}. */
@@ -306,7 +388,7 @@ public final class TeamStore {
 	}
 
 	public void toast(String text, String sub, String item, int color, Request req) {
-		if (Status.quiet() && req == null) return; // don't disturb
+		if ((Status.quiet() || Quiet.hours()) && req == null) return; // don't disturb
 		Toast t = new Toast();
 		t.text = text; t.sub = sub; t.item = item; t.color = color; t.time = System.currentTimeMillis(); t.request = req;
 		toasts.add(t);
@@ -328,7 +410,7 @@ public final class TeamStore {
 		openChat = "team";
 		members.clear(); mates.clear(); chats.clear(); unread.clear(); pendingList.clear(); pings.clear();
 		waypoints.clear(); kills.clear(); stash.clear(); deaths.clear(); requests.clear(); toasts.clear(); stats.clear();
-		typing.clear(); chessInbox.clear(); historyLoading.clear(); historyEnd.clear();
+		typing.clear(); pins.clear(); seenTeam.clear(); seenDm.clear(); mySeen.clear(); hostVer = ""; chessInbox.clear(); historyLoading.clear(); historyEnd.clear();
 		ScreenShare.stopAll();
 		RemoteControl.stopAll(null);
 		LitematicaShare.clear();
@@ -376,6 +458,27 @@ public final class TeamStore {
 				stats.clear();
 				Docs.welcome(m);
 				for (JsonElement e : m.getAsJsonArray("history")) addChat(e.getAsJsonObject(), false);
+				hostVer = Wire.str(m, "ver", "");
+				pins.clear();
+				if (m.has("pins")) for (JsonElement e : m.getAsJsonArray("pins")) { ChatMsg c = parse(e.getAsJsonObject()); pins.put(c.id, c); }
+				JsonObject seen = m.has("seen") && m.get("seen").isJsonObject() ? m.getAsJsonObject("seen") : null;
+				times(seen, "team", seenTeam);
+				times(seen, "dm", seenDm);
+				times(seen, "me", mySeen);
+				// what came in while I was away
+				if (mySeen.containsKey("team")) {
+					int n = 0;
+					for (ChatMsg c : chats.getOrDefault("team", List.of())) if (c.time > mySeen.get("team") && !c.from.equals(myUuid()) && !c.deleted()) n++;
+					if (n > 0) unread.put("team", n);
+				}
+				if (seen != null && seen.has("new")) for (String u : seen.getAsJsonObject("new").keySet()) if (members.containsKey(u)) unread.put(u, Wire.num(seen.getAsJsonObject("new"), u, 1));
+				// from here on the host counts what I haven't read, also in conversations I never opened
+				if (!dev.luca.deflink.net.Version.newer("2.6.0", hostVer)) for (String u : withTeam()) if (!mySeen.containsKey(u)) {
+					mySeen.put(u, Docs.now());
+					JsonObject q = Wire.msg("seen");
+					q.addProperty("ch", u); q.addProperty("time", Docs.now()); q.addProperty("hidden", true);
+					TeamClient.get().send(q);
+				}
 				if (m.has("marks")) for (JsonElement e : m.getAsJsonArray("marks")) applyMark(e.getAsJsonObject());
 				if (m.has("stats")) for (Map.Entry<String, JsonElement> e : m.getAsJsonObject("stats").entrySet()) stats.put(e.getKey(), e.getValue().getAsJsonObject());
 				waypoints.clear();
@@ -491,6 +594,16 @@ public final class TeamStore {
 				}
 				typing.remove(Wire.str(m, "from", "")); // they sent it, so they stopped typing
 			}
+			case "chat_up" -> {
+				if (!m.has("msg") || !m.get("msg").isJsonObject()) return;
+				changed(m.getAsJsonObject("msg"));
+				HostServer.replicaAdd(m.getAsJsonObject("msg"));
+			}
+			case "seen" -> {
+				String from = Wire.str(m, "from", "");
+				if (!from.equals(myUuid())) ("team".equals(Wire.str(m, "ch", "team")) ? seenTeam : seenDm).merge(from, Wire.lng(m, "time", 0), Math::max);
+			}
+			case "board" -> Boards.receive(m);
 			case "typing" -> {
 				String from = Wire.str(m, "from", "");
 				if (!from.isEmpty() && !from.equals(myUuid())) {
@@ -556,8 +669,8 @@ public final class TeamStore {
 		c.time = Wire.lng(o, "time", System.currentTimeMillis());
 		c.raw = o;
 		String me = myName();
-		c.mentionsMe = me != null && !me.isEmpty() && !c.from.equals(myUuid()) && c.kind.equals("text")
-				&& java.util.regex.Pattern.compile("(?i)(^|[^A-Za-z0-9_])@?" + java.util.regex.Pattern.quote(me) + "($|[^A-Za-z0-9_])").matcher(c.text).find();
+		c.mentionsMe = me != null && !me.isEmpty() && !c.from.equals(myUuid()) && (c.re() != null && Wire.str(c.re(), "from", "").equals(myUuid()) || c.kind.equals("text")
+				&& java.util.regex.Pattern.compile("(?i)(^|[^A-Za-z0-9_])@?" + java.util.regex.Pattern.quote(me) + "($|[^A-Za-z0-9_])").matcher(c.text).find());
 		return c;
 	}
 
@@ -576,10 +689,13 @@ public final class TeamStore {
 		list.add(c);
 		if (c.kind.equals("request")) Events.requestFromChat(c);
 		if (live && !c.from.equals(myUuid())) {
-			if (!ch.equals(openChat) || !(MinecraftClient.getInstance().currentScreen instanceof dev.luca.deflink.ui.DeflinkScreen)) {
+			if (!dev.luca.deflink.ui.DeflinkScreen.chatShown(ch)) {
 				unread.merge(ch, 1, Integer::sum);
-				if (c.kind.equals("text")) {
-					toast(c.mentionsMe ? c.name + " mentioned you" : c.name, c.text, null, c.mentionsMe ? dev.luca.deflink.ui.Theme.ACC : 0xFFFFFFFF, null);
+				boolean said = c.kind.equals("text") || c.kind.equals("voice") || c.kind.equals("sticker") || c.kind.equals("board") || c.kind.equals("image");
+				if (Quiet.now()) { if (said) Quiet.missed(); return; }
+				if (said) {
+					boolean answer = c.mentionsMe && c.re() != null && Wire.str(c.re(), "from", "").equals(myUuid());
+					toast(answer ? c.name + " answered you" : c.mentionsMe ? c.name + " mentioned you" : c.name, preview(c.kind, c.text), null, c.mentionsMe ? dev.luca.deflink.ui.Theme.ACC : 0xFFFFFFFF, null);
 					if (c.mentionsMe) Warnings.playId("minecraft:block.note_block.bell");
 					else Warnings.play(Config.get().alertMessage);
 				} else if (c.kind.equals("wheel")) {
@@ -588,6 +704,19 @@ public final class TeamStore {
 				}
 			}
 		}
+	}
+
+	/** One line about a message, for lists, quotes and toasts. */
+	public static String preview(String kind, String text) {
+		return switch (kind) {
+			case "voice" -> "Voice message";
+			case "sticker" -> text.isEmpty() ? "Sticker" : "Sticker: " + text;
+			case "image" -> "Picture";
+			case "chunk" -> "3D view";
+			case "board" -> text.isEmpty() ? "Drawing board" : "Drawing board: " + text;
+			case "invite" -> "Invite to a server";
+			default -> text.isEmpty() ? "Message deleted" : text;
+		};
 	}
 
 	public void applyMark(JsonObject mk) {
@@ -665,6 +794,8 @@ public final class TeamStore {
 		Docs.tick();
 		Projects.tick();
 		Polls.tick();
+		Quiet.tick();
+		dev.luca.deflink.ui.DeflinkScreen.tickChat();
 		dev.luca.deflink.team.games.Games.tick();
 		if (reconnectAt > 0 && now > reconnectAt) {
 			reconnectAt = 0;

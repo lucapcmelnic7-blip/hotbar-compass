@@ -5,7 +5,10 @@
 Press **J**.
 
 ## Together
-- **Team chat and calls** with voice notes, pictures, polls and events
+- **Team chat and calls**: voice messages, answers, reactions, pinned messages, polls and events, and who has read what
+- **Your own stickers and emojis** from any picture, with the background cut away
+- **Draw together** on a board everyone sees live
+- **Quiet hours**: nothing rings while you sleep, and the chat keeps still while you fight
 - **Screen share** inside the game, up to 1080p. You can ask to take control; the other one decides, and Esc always takes it back
 - **Live team frames**: health, armour, totems, distance. Everybody chooses what they share
 - **Pings**: tap **G** on anything, double tap for danger, hold for the wheel

@@ -60,7 +60,7 @@ public class DeflinkScreen extends Screen {
 	public enum Tab { HOME, CHATS, TEAM, PROJECTS, PLANS, GAMES, ALBUM, NOTES, AWARDS, BROWSER, WARDROBE, EMOTES, ALERTS, SETTINGS, HOST, CHESS, LOOKS, PVP }
 
 	/** What's on the rail on the left, in groups. */
-	private static final Tab[][] RAIL = {{Tab.HOME, Tab.CHATS, Tab.TEAM}, {Tab.PROJECTS, Tab.PLANS, Tab.GAMES, Tab.ALBUM, Tab.NOTES, Tab.AWARDS, Tab.PVP}, {Tab.BROWSER, Tab.WARDROBE, Tab.EMOTES}, {Tab.ALERTS, Tab.SETTINGS, Tab.HOST}};
+	private static final Tab[][] RAIL = {{Tab.HOME, Tab.CHATS, Tab.TEAM}, {Tab.PROJECTS, Tab.GAMES, Tab.ALBUM, Tab.NOTES, Tab.AWARDS, Tab.PVP}, {Tab.BROWSER, Tab.WARDROBE, Tab.EMOTES}, {Tab.ALERTS, Tab.SETTINGS, Tab.HOST}};
 
 	/** Open the menu on a given tab (e.g. the emotes key). */
 	public static DeflinkScreen open(boolean falseSection, Tab t) {
@@ -74,8 +74,8 @@ public class DeflinkScreen extends Screen {
 	private static View view(Tab t) {
 		return switch (t) {
 			case HOME -> VIEWS.computeIfAbsent(t, k -> new HomeView());
+			case CHATS -> VIEWS.computeIfAbsent(t, k -> new ChatsView());
 			case PROJECTS -> VIEWS.computeIfAbsent(t, k -> new ProjectsView());
-			case PLANS -> VIEWS.computeIfAbsent(t, k -> new PlansView());
 			case ALBUM -> VIEWS.computeIfAbsent(t, k -> new AlbumView());
 			case GAMES -> VIEWS.computeIfAbsent(t, k -> new GamesView());
 			case NOTES -> VIEWS.computeIfAbsent(t, k -> new NotesView());
@@ -98,12 +98,47 @@ public class DeflinkScreen extends Screen {
 		TeamStore ts = ts();
 		return switch (t) {
 			case CHATS -> { int n = 0; for (int v : ts.unread.values()) n += v; yield n; }
-			case PLANS -> { int n = 0; long now = System.currentTimeMillis(); for (var d : dev.luca.deflink.team.Docs.of("poll")) { long at = dev.luca.deflink.team.Polls.at(d); if (dev.luca.deflink.team.Polls.myVote(d) < 0 && (at > 0 ? at > now : now - d.time() < 3L * 86_400_000)) n++; } yield n; }
 			case NOTES -> { int n = 0; for (var d : dev.luca.deflink.team.Docs.of("note")) if (!dev.luca.deflink.team.VoiceNotes.heard(d)) n++; yield n; }
 			case GAMES -> { var v = dev.luca.deflink.team.games.Games.view; yield v != null && v.on && v.seat >= 0 && v.turn == v.seat ? 1 : Chess.invites.size(); }
 			case HOST -> ts.pendingList.size();
 			default -> 0;
 		};
+	}
+
+	private static ChatsView chats() { return (ChatsView) view(Tab.CHATS); }
+
+	/** I'm looking at this conversation right now. */
+	public static boolean chatShown(String ch) {
+		return net.minecraft.client.MinecraftClient.getInstance().currentScreen instanceof DeflinkScreen && tab == Tab.CHATS && TeamStore.get().openChat.equals(ch);
+	}
+
+	/** Every tick: a voice message isn't recorded on when the chat is closed. */
+	public static void tickChat() {
+		if (!(net.minecraft.client.MinecraftClient.getInstance().currentScreen instanceof DeflinkScreen) || tab != Tab.CHATS) chats().left();
+	}
+
+	/** Screenshot test: open something in the chat. */
+	public static void previewChat(String what) { chats().preview(what); }
+
+	/** Tests: where the open menu of the chat is, or null. */
+	public static int[] chatPopup() { return chats().box(); }
+
+	/** Screenshot test: a window that belongs to the chat. */
+	public static Screen chatWindow(String what) {
+		Screen p = open(false, Tab.CHATS);
+		return switch (what) {
+			case "poll" -> new PollScreen(p, false); case "event" -> new PollScreen(p, true); case "settings" -> new ChatSettingsScreen(p);
+			case "sticker" -> new StickerScreen(p, dev.luca.deflink.team.Images.file("00000000-0000-4000-8000-000000000001"));
+			default -> new BoardScreen(p, "00000000000000f9");
+		};
+	}
+
+	public static Screen board(Screen parent, String id) { return new BoardScreen(parent, id); }
+
+	void focusOn(TextFieldWidget f) {
+		if (getFocused() instanceof TextFieldWidget old && old != f) old.setFocused(false);
+		setFocused(f);
+		if (f != null) f.setFocused(true);
 	}
 
 	/** Views: switch to a tab / a teammate. */
@@ -122,11 +157,6 @@ public class DeflinkScreen extends Screen {
 	private static Page page = Page.LOOK;
 	private static String selectedMate = null;
 	private static String privacyMate = null;
-	private static int chatScroll = 0;
-	private static String requestItem = "minecraft:totem_of_undying";
-	private static int requestCount = 2;
-	private static final String[] REQUEST_ITEMS = {"minecraft:totem_of_undying", "minecraft:ender_pearl", "minecraft:golden_apple",
-			"minecraft:end_crystal", "minecraft:tnt_minecart", "minecraft:experience_bottle", "minecraft:obsidian", "minecraft:arrow"};
 	private static final int[] SWATCHES = {0xC83232, 0xE6822A, 0xF0D23C, 0x46AA50, 0x3C96DC, 0x4650C8, 0x9646C8, 0xE66EAA, 0xF0F0F0, 0x3C3C3C};
 	private static final int TXT = 0xFFEBECF0, MUT = Theme.MUT, DIM = Theme.DIM;
 
@@ -142,7 +172,6 @@ public class DeflinkScreen extends Screen {
 	private static final int HEAD = 30;
 	private TextFieldWidget search;
 	private int searchSel = 0;
-	private TextFieldWidget input;
 	private final List<Area> areas = new ArrayList<>();
 	private final List<Runnable> drawLater = new ArrayList<>();
 
@@ -233,6 +262,7 @@ public class DeflinkScreen extends Screen {
 		fy = (height - fh) / 2;
 		rail = fw >= 560 ? 98 : 30;
 		if (tab == Tab.LOOKS) tab = Tab.SETTINGS;
+		if (tab == Tab.PLANS) { tab = Tab.CHATS; chats().openPlans(); } // (polls and events live in the chat)
 		// every page starts at the same place, right next to the list, and uses the whole sheet
 		pw = fw - rail - 2;
 		px = fx + rail + 2;
@@ -273,7 +303,7 @@ public class DeflinkScreen extends Screen {
 		switch (tab) {
 			case CHATS, TEAM, PROJECTS, PLANS, GAMES, ALBUM, NOTES, AWARDS, HOME -> {
 				if (!inTeam()) { tab = Tab.HOST; reopen(); return; }
-				if (tab == Tab.CHATS) initChats(top); else if (tab == Tab.TEAM) initTeam(top); else view(tab).place(this, px + 8, py + HEAD + 8, pw - 20, ph - HEAD - 16);
+				if (tab == Tab.TEAM) initTeam(top); else view(tab).place(this, px + 8, py + HEAD + 8, pw - 20, ph - HEAD - 16);
 			}
 			case PVP -> view(tab).place(this, px + 8, py + HEAD + 8, pw - 20, ph - HEAD - 16);
 			case CHESS -> initChess(top);
@@ -290,74 +320,11 @@ public class DeflinkScreen extends Screen {
 	/** Click areas made in init(); anything after these is redrawn (and re-added) every frame. */
 	private int baseAreas = 0;
 	private final List<int[]> railItems = new ArrayList<>();
-	private int chatContent = 0, chatView = 0;
 
 	// ------------------------------------------------------------------ chats
 
-	private void initChats(int top) {
-		TeamStore ts = ts();
-		ts.unread.remove(ts.openChat);
-		int lx = px + 8;
-		List<String> chans = new ArrayList<>();
-		chans.add("team");
-		for (TeamStore.Member m : ts.members.values()) if (!m.uuid.equals(ts.myUuid())) chans.add(m.uuid);
-		int y = top;
-		for (String ch : chans) {
-			int yy = y;
-			areas.add(new Area(lx, yy, 104, 22, () -> { ts.openChat = ch; chatScroll = 0; reopen(); }));
-			y += 24;
-		}
-		// team call controls at the bottom of the channel list
-		int cb = py + ph - 30;
-		if (!Voice.inCall) button(lx, cb, 104, "☎ Join call", () -> { Voice.joinCall(); reopen(); });
-		else {
-			button(lx, cb, 34, Voice.muted ? "§cMuted" : "Mute", () -> { Voice.toggleMute(); reopen(); });
-			button(lx + 35, cb, 34, Voice.deafened ? "§cDeaf" : "Deaf", () -> { Voice.toggleDeafen(); reopen(); });
-			button(lx + 70, cb, 34, "§cLeave", () -> { Voice.leaveCall(); reopen(); });
-			button(lx, cb - 21, 104, cfg().openMic ? "Open mic: on" : "Push to talk", () -> { cfg().openMic = !cfg().openMic; Config.save(); reopen(); });
-			button(lx, cb - 42, 104, "♪ Soundboard", () -> client.setScreen(new SoundboardScreen(this)));
-		}
-		int mx = px + 120, mw = pw - 128;
-		input = new DField(textRenderer, mx, py + ph - 26, mw - 186, 18, Text.literal("Message"));
-		input.setMaxLength(256);
-		input.setPlaceholder(Text.literal("Message " + (ts.openChat.equals("team") ? "#team" : ts.nameOf(ts.openChat))));
-		addDrawableChild(input);
-		setInitialFocus(input);
-		button(mx + mw - 182, py + ph - 27, 40, "Send", this::sendChat);
-		button(mx + mw - 140, py + ph - 27, 34, "3D", () -> {
-			dev.luca.deflink.chunk.ChunkShare.share(ts.openChat);
-			ts.notice("Shared a 3D view of your chunk");
-		});
-		button(mx + mw - 104, py + ph - 27, 40, "Shot", () -> { close(); Images.requestShot(ts.openChat); });
-		button(mx + mw - 62, py + ph - 27, 62, "Request", () -> { requestOpen = !requestOpen; reopen(); });
-		if (requestOpen) {
-			int ry = py + ph - 50;
-			ItemStack st = itemOf(requestItem);
-			button(mx, ry, 100, st.getName().getString(), () -> { requestItem = next(REQUEST_ITEMS, requestItem); reopen(); });
-			button(mx + 104, ry, 20, "-", () -> { requestCount = Math.max(1, requestCount - 1); reopen(); });
-			button(mx + 128, ry, 30, "x" + requestCount, () -> {});
-			button(mx + 162, ry, 20, "+", () -> { requestCount = Math.min(64, requestCount + 1); reopen(); });
-			button(mx + 186, ry, 70, "Ask team", () -> { Events.request(requestItem, requestCount); requestOpen = false; reopen(); });
-			button(mx + 260, ry, Math.max(40, mw - 262), "Browse...", () -> client.setScreen(new ItemPickerScreen(this, (item, n) -> {
-				requestItem = net.minecraft.registry.Registries.ITEM.getId(item).toString();
-				requestCount = n;
-				Events.request(requestItem, n);
-				requestOpen = false;
-			})));
-		}
-	}
 
-	private static boolean requestOpen = false;
 
-	private void sendChat() {
-		if (input == null) return;
-		String text = input.getText().trim();
-		if (text.isEmpty()) return;
-		if (!TeamClient.get().isOnline()) { ts().notice("Not connected to your team"); return; }
-		ts().sendChat(ts().openChat, "text", text, null);
-		input.setText("");
-		chatScroll = 0;
-	}
 
 	@Override
 	public boolean mouseDragged(Click click, double dx, double dy) {
@@ -450,11 +417,7 @@ public class DeflinkScreen extends Screen {
 				default -> {}
 			}
 		}
-		if (input != null && input.isFocused() && (key.key() == GLFW.GLFW_KEY_ENTER || key.key() == GLFW.GLFW_KEY_KP_ENTER)) {
-			sendChat();
-			return true;
-		}
-		if (DeflinkClient.openKey.matchesKey(key) && (input == null || !input.isFocused()) && !anyTextFocused()) {
+		if (DeflinkClient.openKey.matchesKey(key) && !anyTextFocused()) {
 			close();
 			return true;
 		}
@@ -477,265 +440,14 @@ public class DeflinkScreen extends Screen {
 		return getFocused() instanceof TextFieldWidget tf && tf.isFocused();
 	}
 
-	private void renderChats(DrawContext ctx, int mouseX, int mouseY) {
-		TeamStore ts = ts();
-		int lx = px + 8, top = py + 38;
-		well(ctx, lx - 2, top - 2, lx + 106, py + ph - 8);
-		int y = top;
-		List<String> chans = new ArrayList<>();
-		chans.add("team");
-		for (TeamStore.Member m : ts.members.values()) if (!m.uuid.equals(ts.myUuid())) chans.add(m.uuid);
-		for (String ch : chans) {
-			boolean sel = ch.equals(ts.openChat);
-			if (sel) { ctx.fill(lx, y, lx + 104, y + 22, dev.luca.deflink.ui.Theme.acc(0x40)); ctx.fill(lx, y, lx + 2, y + 22, ACC); }
-			if (ch.equals("team")) {
-				ctx.drawItem(new ItemStack(Items.TOTEM_OF_UNDYING), lx + 4, y + 3);
-				ctx.drawText(textRenderer, "# team", lx + 24, y + 3, TXT, false);
-			} else {
-				TeamStore.Member m = ts.members.get(ch);
-				TeamHud.head(ctx, ch, lx + 5, y + 4, 12);
-				ctx.fill(lx + 14, y + 13, lx + 19, y + 18, 0xFF0E0E10);
-				ctx.fill(lx + 15, y + 14, lx + 18, y + 17, m != null && m.online ? 0xFF55FF55 : 0xFF5A5A60);
-				ctx.drawText(textRenderer, textRenderer.trimToWidth(m == null ? ch : m.name, 70), lx + 24, y + 3, TXT, false);
-				if (Voice.speaking.containsKey(ch)) ctx.drawText(textRenderer, "talking", lx + 24, y + 12, 0xFF55FF55, false);
-			}
-			List<TeamStore.ChatMsg> l = ts.chats.get(ch);
-			if (l != null && !l.isEmpty() && !Voice.speaking.containsKey(ch)) {
-				TeamStore.ChatMsg last = l.get(l.size() - 1);
-				ctx.drawText(textRenderer, textRenderer.trimToWidth(last.text, 74), lx + 24, y + 12, DIM, false);
-			}
-			int un = ts.unread.getOrDefault(ch, 0);
-			if (un > 0) {
-				ctx.fill(lx + 92, y + 3, lx + 102, y + 12, ACC);
-				ctx.drawText(textRenderer, String.valueOf(Math.min(un, 9)), lx + 95, y + 4, 0xFF141416, false);
-			}
-			y += 24;
-		}
-		// who's in the call
-		{
-			int cy = py + ph - (Voice.inCall ? 54 : 33);
-			List<String[]> inCall = new ArrayList<>();
-			if (Voice.inCall) inCall.add(new String[]{ts.myUuid(), Voice.muted ? "1" : "0", Voice.deafened ? "1" : "0"});
-			for (var e : Voice.callers.entrySet()) inCall.add(new String[]{e.getKey(), String.valueOf(e.getValue()[0]), String.valueOf(e.getValue()[1])});
-			if (!inCall.isEmpty()) {
-				cy -= 4 + inCall.size() * 13;
-				ctx.fill(lx, cy - 1, lx + 104, cy, 0x30FFFFFF);
-				ctx.drawText(textRenderer, "In call", lx + 2, cy - 10, DIM, false);
-				for (String[] c : inCall) {
-					boolean talk = Voice.speaking.containsKey(c[0]) || (c[0].equals(ts.myUuid()) && Voice.isTalking());
-					if (talk) ctx.fill(lx + 2, cy + 1, lx + 14, cy + 13, 0xFF55FF55);
-					TeamHud.head(ctx, c[0], lx + 3, cy + 2, 10);
-					String nm = c[0].equals(ts.myUuid()) ? "You" : ts.nameOf(c[0]);
-					ctx.drawText(textRenderer, textRenderer.trimToWidth(nm, 62), lx + 18, cy + 3, talk ? 0xFF55FF55 : TXT, false);
-					String ic = c[2].equals("1") ? "D" : c[1].equals("1") ? "M" : "";
-					if (!ic.isEmpty()) ctx.drawText(textRenderer, ic, lx + 96, cy + 3, 0xFFFF5555, false);
-					cy += 13;
-				}
-			} else if (!Voice.inCall) {
-				ctx.drawText(textRenderer, "No one in call", lx + 2, cy - 11, DIM, false);
-			}
-		}
-		// messages
-		int mx = px + 120, mw = pw - 128, mTop = top - 2, mBottom = py + ph - (requestOpen ? 54 : 32);
-		well(ctx, mx - 2, mTop, mx + mw, mBottom);
-		List<TeamStore.ChatMsg> msgs = ts.chats.getOrDefault(ts.openChat, List.of());
-		ctx.enableScissor(mx, mTop + 1, mx + mw - 2, mBottom - 1);
-		int total = 0;
-		for (TeamStore.ChatMsg c : msgs) total += messageHeight(c, mw - 30) + 4;
-		chatContent = total + 8;
-		chatView = mBottom - mTop;
-		chatScroll = Math.max(0, Math.min(chatScroll, Math.max(0, chatContent - chatView)));
-		List<String> typers = ts.typingIn(ts.openChat);
-		int yb = mBottom - 4 + chatScroll - (typers.isEmpty() ? 0 : 11);
-		SimpleDateFormat fmt = HHMM;
-		long now = System.currentTimeMillis();
-		for (int i = msgs.size() - 1; i >= 0 && yb > mTop - 400; i--) {
-			TeamStore.ChatMsg c = msgs.get(i);
-			int h = messageHeight(c, mw - 30);
-			int y0 = yb - h;
-			// new messages slide up into place
-			int dy = 0;
-			if (c.arrived > 0 && now - c.arrived < 220) dy = (int) ((1 - (now - c.arrived) / 220f) * 8);
-			if (c.mentionsMe) {
-				ctx.fill(mx, y0 - 1 + dy, mx + mw - 3, y0 + h + 1 + dy, dev.luca.deflink.ui.Theme.acc(0x26));
-				ctx.fill(mx, y0 - 1 + dy, mx + 2, y0 + h + 1 + dy, ACC);
-			}
-			drawMessage(ctx, c, mx + 4, y0 + dy, mw - 30, fmt, mouseX, mouseY);
-			yb = y0 - 4;
-		}
-		ctx.disableScissor();
-		if (!typers.isEmpty()) {
-			String who = typers.size() == 1 ? typers.get(0) + " is typing" : typers.size() == 2 ? typers.get(0) + " and " + typers.get(1) + " are typing" : "Several people are typing";
-			int dots = (int) (now / 350 % 4);
-			ctx.drawText(textRenderer, who + ".".repeat(dots), mx + 6, mBottom - 12, DIM, false);
-		}
-		if (msgs.isEmpty()) ctx.drawCenteredTextWithShadow(textRenderer, TeamClient.get().isOnline() ? "No messages yet" : "Not connected. Open the Host tab.", mx + mw / 2, (mTop + mBottom) / 2, MUT);
-		String talkKeyName = DeflinkClient.talkKey.getBoundKeyLocalizedText().getString();
-		String hint = !Voice.inCall ? "Join the call to talk" : Voice.deafened ? "Deafened" : Voice.muted ? "Muted"
-				: cfg().openMic ? "Open mic" : "Hold " + talkKeyName + " to talk";
-		if (Voice.isTalking()) ctx.drawText(textRenderer, "● Talking", mx + 4, mTop + 4, 0xFF55FF55, true);
-		else if (!Voice.error.isEmpty()) ctx.drawText(textRenderer, Voice.error, mx + 4, mTop + 4, 0xFFFF5555, true);
-		else ctx.drawText(textRenderer, hint, mx + mw - 4 - textRenderer.getWidth(hint), mTop + 4, Voice.muted || Voice.deafened ? 0xFFFF7070 : DIM, false);
-	}
 
-	/** Wrapped text per message, kept between frames so long chats open and scroll instantly. */
-	private record Wrapped(int width, String text, List<OrderedText> lines) {}
-	private static final Map<TeamStore.ChatMsg, Wrapped> WRAP = new java.util.WeakHashMap<>();
 
-	private List<OrderedText> lines(TeamStore.ChatMsg c, int w) {
-		Wrapped cached = WRAP.get(c);
-		if (cached != null && cached.width == w && cached.text == c.text) return cached.lines;
-		List<OrderedText> l = textRenderer.wrapLines(Text.literal(c.text), w);
-		WRAP.put(c, new Wrapped(w, c.text, l));
-		return l;
-	}
 
-	private static final SimpleDateFormat HHMM = new SimpleDateFormat("HH:mm", Locale.ROOT);
-	private static final Map<String, Identifier> CHUNK_THUMBS = new java.util.HashMap<>();
 
-	/** A small picture of a shared chunk, made once per message. */
-	private Identifier chunkThumb(TeamStore.ChatMsg c) {
-		Identifier id = CHUNK_THUMBS.get(c.id);
-		if (id != null || CHUNK_THUMBS.containsKey(c.id)) return id;
-		var grid = dev.luca.deflink.chunk.ChunkShare.decode(c.raw);
-		if (grid == null) { CHUNK_THUMBS.put(c.id, null); return null; }
-		int w = 280, h = 160;
-		int[] px = new dev.luca.deflink.chunk.ChunkView(grid).render(w, h, 35, -32, 1f, 0xFF1A1C22);
-		net.minecraft.client.texture.NativeImage img = new net.minecraft.client.texture.NativeImage(w, h, false);
-		for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) img.setColorArgb(x, y, px[y * w + x]);
-		id = Identifier.of(dev.luca.deflink.DeflinkClient.MOD_ID, "chunkthumb/" + Integer.toHexString(c.id.hashCode()));
-		client.getTextureManager().registerTexture(id, new net.minecraft.client.texture.NativeImageBackedTexture(() -> "deflink chunk thumb", img));
-		CHUNK_THUMBS.put(c.id, id);
-		return id;
-	}
 
-	private int messageHeight(TeamStore.ChatMsg c, int w) {
-		int h = 10;
-		if (c.kind.equals("image")) {
-			Images.Loaded img = Images.get(dev.luca.deflink.net.Wire.str(c.raw, "img", ""));
-			return h + (img == null ? 10 : Math.min(90, img.h() * 140 / Math.max(1, img.w()))) + 2;
-		}
-		if (c.kind.equals("request")) return h + 26;
-		if (c.kind.equals("chunk")) return h + 82;
-		if (c.kind.equals("invite")) return h + 12;
-		String link = dev.luca.deflink.team.LinkPreview.find(c.text);
-		int card = link != null && !dev.luca.deflink.team.LinkPreview.failed(link) ? 50 : 0;
-		return h + lines(c, w).size() * 10 + card;
-	}
 
-	private void drawMessage(DrawContext ctx, TeamStore.ChatMsg c, int x, int y, int w, SimpleDateFormat fmt, int mouseX, int mouseY) {
-		TeamHud.head(ctx, c.from, x, y, 10);
-		int col = nameColor(c.from);
-		ctx.drawText(textRenderer, c.name, x + 14, y, col, true);
-		ctx.drawText(textRenderer, fmt.format(new Date(c.time)), x + 18 + textRenderer.getWidth(c.name), y, DIM, false);
-		int by = y + 10;
-		switch (c.kind) {
-			case "image" -> {
-				Images.Loaded img = Images.get(dev.luca.deflink.net.Wire.str(c.raw, "img", ""));
-				if (img == null) ctx.drawText(textRenderer, "[screenshot not received]", x + 14, by, DIM, false);
-				else {
-					int tw = 140, th = Math.min(90, img.h() * 140 / Math.max(1, img.w()));
-					ctx.fill(x + 13, by - 1, x + 15 + tw, by + th + 1, 0xFF000000);
-					ctx.drawTexture(RenderPipelines.GUI_TEXTURED, img.id(), x + 14, by, 0f, 0f, tw, th, tw, th);
-					String id = dev.luca.deflink.net.Wire.str(c.raw, "img", "");
-					areas.add(new Area(x + 14, by, tw, th, () -> Util.getOperatingSystem().open(Config.dataDir().resolve("images").resolve(id + ".png"))));
-				}
-			}
-			case "request" -> {
-				ctx.fill(x + 14, by, x + w, by + 24, dev.luca.deflink.ui.Theme.acc(0x30));
-				ctx.fill(x + 14, by, x + 16, by + 24, ACC);
-				ItemStack st = itemOf(dev.luca.deflink.net.Wire.str(c.raw, "item", ""));
-				ctx.drawItem(st, x + 19, by + 4);
-				ctx.drawText(textRenderer, c.name + " needs " + dev.luca.deflink.net.Wire.num(c.raw, "count", 1) + " " + st.getName().getString(), x + 38, by + 3, TXT, false);
-				TeamStore.Request r = findRequest(c.id);
-				String sub = r == null || r.onWay.isEmpty() ? "" : String.join(", ", r.onWay) + " on the way";
-				ctx.drawText(textRenderer, sub, x + 38, by + 13, 0xFF55FF55, false);
-				if (r != null && !c.from.equals(ts().myUuid()) && !r.dismissed) {
-					int bx = x + w - 46;
-					fakeButton(ctx, bx, by + 4, 42, 16, "I have", mouseX, mouseY);
-					areas.add(new Area(bx, by + 4, 42, 16, () -> { Events.onMyWay(r); reopen(); }));
-				}
-			}
-			case "wheel" -> ctx.drawText(textRenderer, "» " + c.text, x + 14, by, ACC, false);
-			case "invite" -> {
-				String srv = dev.luca.deflink.net.Wire.str(c.raw, "srv", "");
-				String lbl = "⇨ Join " + srv;
-				int lw = textRenderer.getWidth(lbl) + 8;
-				ctx.fill(x + 14, by - 1, x + 14 + lw, by + 10, 0xFF3A2A20);
-				ctx.fill(x + 14, by + 9, x + 14 + lw, by + 10, ACC);
-				ctx.drawText(textRenderer, lbl, x + 18, by, 0xFFFFE2CC, false);
-				String nm = c.name;
-				if (!c.from.equals(ts().myUuid())) areas.add(new Area(x + 14, by - 1, lw, 11, () -> Join.server(this, srv, nm)));
-			}
-			case "chunk" -> {
-				int tw = 140, th = 80;
-				Identifier thumb = chunkThumb(c);
-				ctx.fill(x + 13, by - 1, x + 15 + tw, by + th + 1, 0xFF000000);
-				if (thumb != null) ctx.drawTexture(RenderPipelines.GUI_TEXTURED, thumb, x + 14, by, 0f, 0f, tw, th, tw, th);
-				else ctx.drawText(textRenderer, "[3D view can't be read]", x + 18, by + 30, DIM, false);
-				ctx.fill(x + 14, by + th - 11, x + 14 + tw, by + th, 0xA0000000);
-				ctx.drawText(textRenderer, "3D · " + dev.luca.deflink.net.Wire.str(c.raw, "at", "") + " · click", x + 17, by + th - 10, TXT, false);
-				String nm = c.name;
-				areas.add(new Area(x + 14, by, tw, th, () -> {
-					var grid = dev.luca.deflink.chunk.ChunkShare.decode(c.raw);
-					if (grid != null) client.setScreen(new dev.luca.deflink.chunk.ChunkViewScreen(this, grid, nm + "'s chunk"));
-				}));
-			}
-			default -> {
-				for (OrderedText line : lines(c, w)) {
-					ctx.drawText(textRenderer, line, x + 14, by, TXT, false);
-					by += 10;
-				}
-				String link = dev.luca.deflink.team.LinkPreview.find(c.text);
-				if (link != null && !dev.luca.deflink.team.LinkPreview.failed(link)) linkCard(ctx, link, x + 14, by + 2, Math.min(230, w - 14), mouseX, mouseY);
-			}
-		}
-	}
 
-	/** A YouTube / Spotify card: picture, title, channel, and Open. */
-	private void linkCard(DrawContext ctx, String url, int x, int y, int w, int mouseX, int mouseY) {
-		var info = dev.luca.deflink.team.LinkPreview.get(url);
-		int h = 44;
-		boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
-		ctx.fill(x, y, x + w, y + h, hover ? 0xFF2C2C34 : 0xFF232329);
-		boolean yt = info == null ? url.contains("you") : info.youtube();
-		int brand = yt ? 0xFFFF3030 : 0xFF1ED760;
-		ctx.fill(x, y, x + 2, y + h, brand);
-		int tx = x + 6;
-		if (info == null) {
-			int dots = (int) (System.currentTimeMillis() / 300 % 4);
-			ctx.drawText(textRenderer, "Loading" + ".".repeat(dots), x + 8, y + 18, DIM, false);
-			return;
-		}
-		if (info.thumb() != null) {
-			int th = 36, tw = yt ? 64 : 36;
-			// crop to fit the box without stretching
-			float srcAspect = info.w() / (float) info.h(), boxAspect = tw / (float) th;
-			int sw = info.w(), sh = info.h(), sx = 0, sy = 0;
-			if (srcAspect > boxAspect) { sw = Math.round(info.h() * boxAspect); sx = (info.w() - sw) / 2; }
-			else { sh = Math.round(info.w() / boxAspect); sy = (info.h() - sh) / 2; }
-			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, info.thumb(), x + 6, y + 4, sx, sy, tw, th, sw, sh, info.w(), info.h());
-			if (yt) {
-				// play badge
-				int cx = x + 6 + tw / 2, cy = y + 4 + th / 2;
-				ctx.fill(cx - 8, cy - 6, cx + 8, cy + 6, 0xE0FF2020);
-				ctx.drawText(textRenderer, "▶", cx - 3, cy - 4, 0xFFFFFFFF, false);
-			}
-			tx = x + 6 + tw + 6;
-		}
-		int tw2 = x + w - tx - 4;
-		List<OrderedText> tl = textRenderer.wrapLines(Text.literal(info.title()), tw2);
-		for (int i = 0; i < Math.min(2, tl.size()); i++) ctx.drawText(textRenderer, tl.get(i), tx, y + 4 + i * 10, TXT, false);
-		ctx.drawText(textRenderer, textRenderer.trimToWidth((yt ? "YouTube · " : "Spotify · ") + info.author(), tw2), tx, y + 25, brand, false);
-		String open = hover ? "Click to open" : "";
-		ctx.drawText(textRenderer, open, tx, y + 35, DIM, false);
-		areas.add(new Area(x, y, w, h, () -> Util.getOperatingSystem().open(url)));
-	}
 
-	private TeamStore.Request findRequest(String id) {
-		for (TeamStore.Request r : ts().requests) if (r.id.equals(id)) return r;
-		return null;
-	}
 
 	static int nameColor(String uuid) {
 		int[] c = {0xFF55FFFF, 0xFFFF55FF, 0xFFFFAA00, 0xFFFFFF55, 0xFF55FF55, 0xFF5555FF, 0xFFFF5555};
@@ -1666,8 +1378,10 @@ public class DeflinkScreen extends Screen {
 			y += 21;
 		}
 		y += 6;
-		slider(x, y, 160, 0.2, 2.0, c.alertVolume, v -> "Volume: " + Math.round(v * 100) + "%", v -> c.alertVolume = (float) v);
-		button(x + 164, y, 200, "What you see above teammates...", () -> { tab = Tab.SETTINGS; page = Page.ABOVE; reopen(); });
+		int w3 = (w - 8) / 3;
+		slider(x, y, w3, 0.2, 2.0, c.alertVolume, v -> "Volume: " + Math.round(v * 100) + "%", v -> c.alertVolume = (float) v);
+		button(x + w3 + 4, y, w3, "Above teammates...", () -> { tab = Tab.SETTINGS; page = Page.ABOVE; reopen(); });
+		button(x + 2 * w3 + 8, y, w3, "Quiet: " + dev.luca.deflink.team.Quiet.summary(), () -> client.setScreen(new ChatSettingsScreen(this)));
 	}
 
 
@@ -2604,6 +2318,7 @@ public class DeflinkScreen extends Screen {
 	public void onFilesDropped(List<java.nio.file.Path> paths) {
 		if (paths.isEmpty()) return;
 		if (tab == Tab.WARDROBE) useCapeFile(paths.get(0));
+		if (tab == Tab.CHATS) chats().dropped(paths);
 		if (tab == Tab.PVP && view(tab) instanceof FightsView v) v.dropped(paths);
 	}
 
@@ -2721,6 +2436,7 @@ public class DeflinkScreen extends Screen {
 		if (q.isEmpty()) return out;
 		List<Hit> all = new ArrayList<>();
 		for (Tab tt : Tab.values()) if (tt != Tab.LOOKS) all.add(new Hit(tabName(tt), "Tab", tabIcon(tt), () -> tab = tt));
+		all.add(new Hit("Quiet hours", "Chats", Items.WHITE_BED, () -> client.execute(() -> client.setScreen(new ChatSettingsScreen(this)))));
 		String[] pageNames = {"Look & speed", "Team frames", "Above heads", "HUD layout", "Compass", "Marks, pings", "Chat wheel", "Shield", "Sounds", "Privacy", "Keybinds"};
 		for (Object[] pv : new Object[][]{{"Training room (PvP bot)", 4, Items.IRON_SWORD}, {"PvP progress", 5, Items.SPYGLASS}, {"Rare PvP highlights", 3, Items.NETHER_STAR}, {"Player notes", 2, Items.WRITABLE_BOOK}, {"Hit sounds and combo counter", 6, Items.NOTE_BLOCK}, {"Fight music", 6, Items.JUKEBOX}, {"Import a fight, 3D replay", 0, Items.ENDER_EYE}})
 			all.add(new Hit((String) pv[0], "PvP", (net.minecraft.item.Item) pv[2], () -> { tab = Tab.PVP; FightsView.open((Integer) pv[1]); }));
@@ -2812,7 +2528,6 @@ public class DeflinkScreen extends Screen {
 		if (areas.size() > baseAreas) areas.subList(baseAreas, areas.size()).clear();
 		float sp = switchProgress();
 		switch (tab) {
-			case CHATS -> renderChats(ctx, mouseX, mouseY);
 			case TEAM -> renderTeam(ctx);
 			case CHESS -> renderChess(ctx);
 			case HOST -> renderHost(ctx);
@@ -2834,6 +2549,7 @@ public class DeflinkScreen extends Screen {
 			}
 		}
 		super.render(ctx, mouseX, mouseY, delta);
+		if (view(tab) != null) view(tab).late(ctx);
 		if (tab == Tab.WARDROBE) for (int[] cs : colorSpots) {
 			ctx.fill(cs[0], cs[1], cs[0] + 10, cs[1] + 10, 0xFF000000);
 			ctx.fill(cs[0] + 1, cs[1] + 1, cs[0] + 9, cs[1] + 9, 0xFF000000 | cs[2]);
@@ -3037,13 +2753,6 @@ public class DeflinkScreen extends Screen {
 			if (settingsScroll != before) reopen();
 			return true;
 		}
-		if (tab == Tab.CHATS) {
-			int max = Math.max(0, chatContent - chatView);
-			chatScroll = Math.max(0, Math.min(max, chatScroll + (int) (v * 20)));
-			// scrolled to the very top: fetch older messages from the host
-			if (v > 0 && chatScroll >= max) ts().loadOlder(ts().openChat);
-			return true;
-		}
 		return super.mouseScrolled(mouseX, mouseY, h, v);
 	}
 
@@ -3054,8 +2763,8 @@ public class DeflinkScreen extends Screen {
 	public void tick() {
 		super.tick();
 		// let the others see "... is typing" while we write
-		if (tab == Tab.CHATS && input != null && input.isFocused()) {
-			String t = input.getText();
+		if (tab == Tab.CHATS) {
+			String t = chats().typed();
 			if (!t.isBlank() && !t.equals(lastTyped)) ts().sendTyping(ts().openChat);
 			lastTyped = t;
 		}
@@ -3151,7 +2860,7 @@ public class DeflinkScreen extends Screen {
 		addDrawableChild(new Slider(x, y, w, min, max, cur, label, set));
 	}
 
-	private static class Slider extends SliderWidget {
+	static class Slider extends SliderWidget {
 		private final double min, max;
 		private final DoubleFunction<String> label;
 		private final DoubleConsumer set;

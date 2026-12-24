@@ -16,7 +16,7 @@ echo "== fight recap"
 javac -cp "$GSON_JAR" -d "$OUT/fight" $SRC/pvp/{Fight,Highlights}.java FightCheck.java
 java -cp "$OUT/fight:$GSON_JAR" dev.luca.deflink.pvp.FightCheck
 echo "== team connection"
-javac -cp "$GSON_JAR" -d "$OUT/net" $(find stubs/host -name '*.java') $SRC/net/{HostServer,Outbox,Wire,Link,Mqtt,Pipe,Relay,TeamClient,TeamDocs,Version,Ident,Direct}.java $SRC/util/SafeFiles.java TinyBroker.java TeamTest.java DirectTest.java
+javac -cp "$GSON_JAR" -d "$OUT/net" $(find stubs/host -name '*.java') $SRC/net/{HostServer,ChatOps,Outbox,Wire,Link,Mqtt,Pipe,Relay,TeamClient,TeamDocs,Version,Ident,Direct}.java $SRC/util/SafeFiles.java TinyBroker.java TeamTest.java DirectTest.java
 java -cp "$OUT/net:$GSON_JAR" dev.luca.deflink.net.TeamTest
 java -cp "$OUT/net:$GSON_JAR" dev.luca.deflink.net.DirectTest
 # video: javac -d /tmp/v $SRC/video/*.java VideoTest.java; java -Xmx3g -cp /tmp/v dev.luca.deflink.video.VideoTest picture.png 1280 720 1000 60

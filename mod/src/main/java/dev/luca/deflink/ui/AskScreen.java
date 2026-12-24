@@ -31,7 +31,7 @@ public class AskScreen extends PanelScreen {
 
 	/** Opens the next waiting question, if any. Called every tick while no screen is open. */
 	public static void openNext(MinecraftClient mc) {
-		if (mc.player == null || mc.getOverlay() != null || dev.luca.deflink.team.Status.quiet()) return;
+		if (mc.player == null || mc.getOverlay() != null || dev.luca.deflink.team.Status.quiet() || dev.luca.deflink.team.Quiet.hours()) return;
 		var cur = mc.currentScreen;
 		// pops up over the game AND over menus (Deflink, inventories, pause); never while you're typing or dead
 		boolean over = cur == null || cur instanceof DeflinkScreen || cur instanceof WatchScreen

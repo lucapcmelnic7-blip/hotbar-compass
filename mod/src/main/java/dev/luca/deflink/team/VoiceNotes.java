@@ -9,10 +9,7 @@ import dev.luca.deflink.hud.TeamHud;
 import dev.luca.deflink.net.StandIn;
 import dev.luca.deflink.net.TeamClient;
 import dev.luca.deflink.net.Wire;
-import dev.luca.deflink.opus.OpusApplication;
 import dev.luca.deflink.opus.OpusDecoder;
-import dev.luca.deflink.opus.OpusEncoder;
-import dev.luca.deflink.opus.OpusSignal;
 import dev.luca.deflink.ui.Theme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
@@ -22,8 +19,6 @@ import net.minecraft.util.math.Vec3d;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.SourceDataLine;
-import javax.sound.sampled.TargetDataLine;
-import java.io.ByteArrayOutputStream;
 
 /**
  * Voice notes left at a spot in the world: hold the key, talk, let go. Teammates see a floating note there and press the
@@ -35,19 +30,19 @@ public final class VoiceNotes {
 
 	private static final int RATE = 48_000, FRAME = 960, MAX_SECONDS = 90;
 
-	private static volatile boolean recording;
-	private static volatile float level;
-	private static long pressedAt, recordAt;
+	/** The note being recorded, if any. */
+	private static Recorder rec;
+	private static long pressedAt;
 	private static boolean wasDown;
 	private static volatile String playing = "";
 	private static volatile long playAt;
 	private static volatile int playId;
 	private static Docs.Doc aimed;
 
-	public static boolean recording() { return recording; }
+	public static boolean recording() { return rec != null && rec.on(); }
 	public static String playing() { return playing; }
 	/** Seconds into the note that's playing. */
-	public static float playedSeconds() { return playing.isEmpty() ? 0 : (System.currentTimeMillis() - playAt) / 1000f; }
+	public static float playedSeconds() { return playing.isEmpty() || playAt == Long.MAX_VALUE ? 0 : (System.currentTimeMillis() - playAt) / 1000f; }
 
 	private static Vec3d pos(Docs.Doc d) { return new Vec3d(Wire.dbl(d.d(), "x", 0), Wire.dbl(d.d(), "y", 0), Wire.dbl(d.d(), "z", 0)); }
 
@@ -71,21 +66,20 @@ public final class VoiceNotes {
 		boolean down = mc.player != null && mc.currentScreen == null && DeflinkClient.held(DeflinkClient.noteKey);
 		long now = System.currentTimeMillis();
 		if (down && !wasDown) pressedAt = now;
-		if (down && !recording && now - pressedAt > 300 && pressedAt > 0) {
+		if (down && !recording() && now - pressedAt > 300 && pressedAt > 0) {
 			pressedAt = 0; // once per press
 			if (!TeamClient.get().isOnline()) TeamStore.get().notice("Voice notes need your team");
 			else record();
 		}
 		if (!down && wasDown) {
-			if (recording) recording = false; // the thread finishes and saves
+			if (recording()) rec.finish();
 			else if (now - pressedAt <= 300) {
 				if (aimed != null) { if (playing.equals(aimed.id())) stopPlaying(); else play(aimed); }
 				else TeamStore.get().notice("Hold " + DeflinkClient.noteKey.getBoundKeyLocalizedText().getString() + " to leave a voice note here");
 			}
 		}
 		wasDown = down;
-		if (recording && now - recordAt > MAX_SECONDS * 1000L) recording = false;
-		if (mc.player == null) recording = false;
+		if (mc.player == null && recording()) rec.finish();
 	}
 
 	private static void record() {
@@ -97,75 +91,42 @@ public final class VoiceNotes {
 		d.addProperty("z", Math.round(at.z * 10) / 10.0);
 		d.addProperty("dim", mc.world.getRegistryKey().getValue().toString());
 		d.addProperty("srv", StateSender.currentServer(mc));
-		recording = true;
-		recordAt = System.currentTimeMillis();
-		StandIn.background(() -> {
-			TargetDataLine line = null;
-			ByteArrayOutputStream out = new ByteArrayOutputStream();
-			int frames = 0;
-			try {
-				AudioFormat f = new AudioFormat(RATE, 16, 1, true, false);
-				line = AudioSystem.getTargetDataLine(f);
-				line.open(f, FRAME * 2 * 10);
-				line.start();
-				OpusEncoder enc = new OpusEncoder(RATE, 1, OpusApplication.OPUS_APPLICATION_VOIP);
-				enc.setBitrate(28_000);
-				enc.setComplexity(8);
-				enc.setSignalType(OpusSignal.OPUS_SIGNAL_VOICE);
-				byte[] buf = new byte[FRAME * 2], pkt = new byte[1275];
-				short[] pcm = new short[FRAME];
-				out.write('D');
-				out.write('N');
-				float gain = Config.get().micVolume;
-				while (recording) {
-					int got = 0;
-					while (got < buf.length && recording) { int n = line.read(buf, got, buf.length - got); if (n > 0) got += n; }
-					if (got < buf.length) break;
-					long sum = 0;
-					for (int i = 0; i < FRAME; i++) {
-						int s = Math.max(-32768, Math.min(32767, Math.round((short) (buf[i * 2] & 255 | buf[i * 2 + 1] << 8) * gain)));
-						pcm[i] = (short) s;
-						sum += (long) s * s;
-					}
-					level = (float) Math.min(1, Math.sqrt(sum / (double) FRAME) / 6000);
-					int len = enc.encode(pcm, 0, FRAME, pkt, 0, pkt.length);
-					out.write(len >> 8);
-					out.write(len);
-					out.write(pkt, 0, len);
-					frames++;
-				}
-			} catch (Exception e) {
-				DeflinkClient.LOGGER.warn("Voice note failed", e);
-				mc.execute(() -> TeamStore.get().notice("No microphone found"));
-				return;
-			} finally {
-				recording = false;
-				level = 0;
-				if (line != null) line.close();
-			}
-			float secs = frames / 50f;
-			byte[] data = out.toByteArray();
-			mc.execute(() -> {
-				if (secs < 0.6f) { TeamStore.get().notice("Too short, nothing saved"); return; }
-				String id = Docs.newId();
-				d.addProperty("s", Math.round(secs * 10) / 10.0);
-				Docs.putFile(id, data);
-				Docs.put("note", id, d);
-				TeamStore.get().notice("Voice note left here (" + Math.round(secs) + "s)");
-			});
+		rec = Recorder.start(MAX_SECONDS, (data, secs, wave) -> {
+			if (data == null) { TeamStore.get().notice("No microphone found"); return; }
+			if (secs < 0.6f) { TeamStore.get().notice("Too short, nothing saved"); return; }
+			String id = Docs.newId();
+			d.addProperty("s", Math.round(secs * 10) / 10.0);
+			Docs.putFile(id, data);
+			Docs.put("note", id, d);
+			TeamStore.get().notice("Voice note left here (" + Math.round(secs) + "s)");
 		});
+		if (rec == null) TeamStore.get().notice("You're recording something already");
 	}
 
 	public static void stopPlaying() { playId++; playing = ""; }
 
-	public static void play(Docs.Doc d) {
-		int my = ++playId;
-		playing = d.id();
-		playAt = System.currentTimeMillis();
-		Docs.file(d.id(), data -> {
+	public static void play(Docs.Doc d) { play(d.id(), () -> { if (!heard(d)) Docs.heard(d.id()); }); }
+
+	/** Play any recording the team has. started: when the sound really begins. */
+	public static void play(String file, Runnable started) {
+		playing = file;
+		playAt = Long.MAX_VALUE;
+		play(file, started, ++playId, 3);
+	}
+
+	private static void play(String file, Runnable started, int my, int tries) {
+		Docs.file(file, data -> {
 			if (my != playId) return;
-			if (data == null) { playing = ""; TeamStore.get().notice("This voice note isn't on the host's PC any more"); return; }
-			if (!heard(d)) Docs.heard(d.id());
+			if (data == null && tries > 0) {
+				// a brand new one may still be on its way to the host
+				StandIn.background(() -> {
+					try { Thread.sleep(900); } catch (InterruptedException e) { return; }
+					MinecraftClient.getInstance().execute(() -> { if (my == playId) play(file, started, my, tries - 1); });
+				});
+				return;
+			}
+			if (data == null) { playing = ""; TeamStore.get().notice("This recording isn't on the host's PC any more"); return; }
+			started.run();
 			playAt = System.currentTimeMillis();
 			StandIn.background(() -> {
 				SourceDataLine line = null;
@@ -246,14 +207,15 @@ public final class VoiceNotes {
 					ctx.drawText(tr, t, (int) x - tr.getWidth(t) / 2, (int) (y + r + 5), 0xFFE8E8EC, false);
 				}
 			}
-			if (aimed != null && !recording) {
+			if (aimed != null && !recording()) {
 				String k = DeflinkClient.noteKey.getBoundKeyLocalizedText().getString();
 				String t = aimed.id().equals(playing) ? "[" + k + "] Stop" : "[" + k + "] Listen";
 				ctx.drawCenteredTextWithShadow(tr, t, w / 2, h / 2 + 34, Theme.ACC);
 			}
 		}
-		if (recording) {
-			String t = "Recording a voice note  " + String.format(java.util.Locale.ROOT, "%.1fs", (now - recordAt) / 1000f) + "  ·  let go to leave it here";
+		if (recording()) {
+			float level = rec.level();
+			String t = "Recording a voice note  " + String.format(java.util.Locale.ROOT, "%.1fs", rec.seconds()) + "  ·  let go to leave it here";
 			int tw = tr.getWidth(t), x = w / 2 - tw / 2, y = h / 2 + 40;
 			ctx.fill(x - 16, y - 5, x + tw + 6, y + 13, 0xB0000000);
 			Circles.disc(ctx, x - 7, y + 4, 3 + level * 3, now / 400 % 2 == 0 ? 0xFFFF4040 : 0xFFB02020);

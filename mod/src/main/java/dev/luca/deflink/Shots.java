@@ -86,6 +86,9 @@ public final class Shots {
 				+ "{\"title\":\"Builder\",\"uuid\":\"" + me + "\",\"name\":\"You\",\"line\":\"placed 8204 blocks\",\"group\":\"work\"},"
 				+ "{\"title\":\"Chatterbox\",\"uuid\":\"" + C + "\",\"name\":\"Bo\",\"line\":\"sent 412 messages\",\"group\":\"funny\"}]}"));
 		d.add("project", pr); d.add("poll", po); d.add("note", no); d.add("photo", ph); d.add("award", aw);
+		JsonObject sk = new JsonObject();
+		sk.add("00000000000000f1", doc(A, "Mira", 1_000_000, "n", "owl"));
+		d.add("sticker", sk);
 		w.add("docs", d);
 		w.addProperty("clock", System.currentTimeMillis());
 		w.addProperty("id", "test");
@@ -107,14 +110,66 @@ public final class Shots {
 		mem.add(member(C, "Bo", "MEMBER", false));
 		w.add("members", mem);
 		JsonArray hist = new JsonArray();
-		hist.add(chat("1", A, "Mira", "base is at the mesa, bring torches", 600_000));
-		hist.add(chat("2", B, "Kestrel", "on my way, got 3 totems", 420_000));
-		hist.add(chat("3", me, "You", "nice. anyone need pearls?", 300_000));
-		hist.add(chat("4", A, "Mira", "me! 4 please", 120_000));
+		long H = 3_600_000;
+		hist.add(with(chat("0", B, "Kestrel", "Poll: Where do we build the new storage?", 26 * H), "{\"kind\":\"poll\",\"poll\":\"00000000000000b2\"}"));
+		hist.add(chat("1", A, "Mira", "base is at the mesa, bring torches", 3 * H));
+		hist.add(with(chat("2", B, "Kestrel", "on my way, got 3 totems", 3 * H - 60_000), "{\"re\":{\"id\":\"1\",\"from\":\"" + A + "\",\"name\":\"Mira\",\"kind\":\"text\",\"text\":\"base is at the mesa, bring torches\"},\"reacts\":{\"r6\":[\"" + A + "\",\"" + me + "\"],\"r2\":[\"" + C + "\"]}}"));
+		hist.add(with(chat("img", A, "Mira", "sent a screenshot", 2 * H), "{\"kind\":\"image\",\"img\":\"00000000-0000-4000-8000-000000000001\",\"pin\":{\"by\":\"" + B + "\"},\"reacts\":{\"s00000000000000f1\":[\"" + B + "\"]}}"));
+		hist.add(with(chat("3", me, "You", "nice. anyone need pearls? I have a full shulker box of them and no idea where to put it, so please take some", 2 * H - 90_000), "{\"edited\":true}"));
+		hist.add(with(chat("v", A, "Mira", "sent a voice message", 40 * 60_000), "{\"kind\":\"voice\",\"blob\":\"00000000000000f8\",\"s\":7.4,\"w\":\"013579864213568975310024689875321357642100135798\"}"));
+		hist.add(chat("4", A, "Mira", "me! 4 please :owl:", 39 * 60_000));
+		hist.add(with(chat("st", B, "Kestrel", "owl", 20 * 60_000), "{\"kind\":\"sticker\",\"st\":\"00000000000000f1\"}"));
+		hist.add(with(chat("d", B, "Kestrel", "", 19 * 60_000), "{\"del\":true}"));
+		hist.add(with(chat("bo", me, "You", "Mesa plan", 12 * 60_000), "{\"kind\":\"board\",\"board\":\"00000000000000f9\"}"));
+		hist.add(with(chat("e", A, "Mira", "Event: Raid the end city", 9 * 60_000), "{\"kind\":\"poll\",\"poll\":\"00000000000000b1\"}"));
+		hist.add(chat("6", me, "You", ":heart: :owl:", 5 * 60_000));
+		hist.add(chat("7", B, "Kestrel", "see you there", 60_000));
+		w.addProperty("ver", "2.6.0");
+		long now = System.currentTimeMillis();
+		w.add("seen", json("{\"team\":{\"" + A + "\":" + now + ",\"" + C + "\":" + (now - 12 * 60_000) + "},\"dm\":{},\"me\":{\"team\":" + (now - 6 * 60_000) + "},\"new\":{\"" + A + "\":2}}"));
+		JsonArray pins = new JsonArray();
+		for (var h : hist) if (h.getAsJsonObject().has("pin")) pins.add(h);
+		w.add("pins", pins);
+		chatFiles();
 		w.add("history", hist);
 		docs(w, me);
 		ts.handle(w);
+		StringBuilder st = new StringBuilder();
+		java.util.Random r = new java.util.Random(4);
+		for (int i = 0; i < 9; i++) {
+			int x = 300 + i * 220, y = 900 + r.nextInt(300);
+			st.append(i == 0 ? "" : ",").append("{\"i\":\"0000000").append(i).append("\",\"u\":\"").append(i % 2 == 0 ? A : me).append("\",\"c\":").append(new int[]{0xFF9A3C, 0x4FD0E0, 0xF2F2F2}[i % 3]).append(",\"w\":").append(4 + i % 3 * 5).append(",\"p\":[");
+			for (int k = 0; k < 30; k++) st.append(k == 0 ? "" : ",").append(x + (int) (Math.cos(k * 0.35) * (60 + k * 6))).append(',').append(y + (int) (Math.sin(k * 0.35) * (60 + k * 6)));
+			st.append("]}");
+		}
+		ts.handle(json("{\"t\":\"board\",\"op\":\"all\",\"id\":\"00000000000000f9\",\"by\":\"" + me + "\",\"name\":\"Mesa plan\",\"strokes\":[" + st + "]}"));
 		mates();
+	}
+
+	private static JsonObject with(JsonObject o, String more) { for (var e : json(more).entrySet()) o.add(e.getKey(), e.getValue()); return o; }
+
+	/** Two made-up pictures and a sticker for the chat. */
+	private static void chatFiles() {
+		try {
+			int n = 128;
+			var owl = new java.awt.image.BufferedImage(n, n, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+			for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
+				double d = Math.hypot(x - 64, (y - 68) * 0.95), e = Math.min(Math.hypot(x - 44, y - 54), Math.hypot(x - 84, y - 54));
+				boolean ear = y < 40 && y > 8 && (Math.abs(x - 30) < (y - 8) * 0.6 || Math.abs(x - 98) < (y - 8) * 0.6);
+				int c = e < 8 ? 0xFF16161C : e < 19 ? 0xFFFFE08A : Math.abs(x - 64) < 7 - Math.abs(y - 72) * 0.6 ? 0xFFFF9A3C : d < 54 ? y > 84 ? 0xFFD9B48A : 0xFF8A5F3C : ear ? 0xFF6B472B : 0;
+				owl.setRGB(x, y, c);
+			}
+			Path d = dev.luca.deflink.config.Config.dataDir();
+			Files.createDirectories(d.resolve("files"));
+			Files.createDirectories(d.resolve("images"));
+			javax.imageio.ImageIO.write(owl, "png", d.resolve("files").resolve("00000000000000f1").toFile());
+			var im = new java.awt.image.BufferedImage(640, 360, java.awt.image.BufferedImage.TYPE_INT_RGB);
+			for (int y = 0; y < 360; y++) for (int x = 0; x < 640; x++) {
+				double hill = 220 + 40 * Math.sin(x / 70.0) + 14 * Math.sin(x / 19.0), sun = Math.hypot(x - 470, y - 120);
+				im.setRGB(x, y, y > hill ? y > hill + 40 ? 0x7A3E22 : 0xB8623A : sun < 34 ? 0xFFF2C0 : (255 - y / 4) << 16 | (150 + y / 5) << 8 | 110 + y / 4);
+			}
+			javax.imageio.ImageIO.write(im, "png", d.resolve("images").resolve("00000000-0000-4000-8000-000000000001.png").toFile());
+		} catch (Exception e) { DeflinkClient.LOGGER.warn("sample chat pictures", e); }
 	}
 
 	/** Their live info. */
@@ -161,12 +216,27 @@ public final class Shots {
 		Chess.promoMove = picker ? 12 * 64 + 4 : -1;
 	}
 
+	private static void chatShots(List<Shot> s, String sz) {
+		for (String w : new String[]{"up", "menu", "plus", "stickers", "react", "pins", "plans", "answer"})
+			s.add(new Shot("chat_" + w + sz, () -> { MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.CHATS)); DeflinkScreen.previewChat("none"); DeflinkScreen.previewChat(w); }));
+		for (String w : new String[]{"poll", "event", "settings", "sticker", "board"})
+			s.add(new Shot("chat_" + w + sz, () -> { DeflinkScreen.previewChat("none"); MinecraftClient.getInstance().setScreen(DeflinkScreen.chatWindow(w)); }));
+		s.add(new Shot("scale_back" + sz, () -> MinecraftClient.getInstance().setScreen(null)));
+	}
+
 	private static List<Shot> plan() {
+		List<Shot> l = everything();
+		String only = System.getenv("DEFLINK_SHOTS"); // only the ones with this in their name
+		if (only != null) l.removeIf(x -> !x.name.startsWith("scale") && !x.name.matches(only));
+		return l;
+	}
+
+	private static List<Shot> everything() {
 		List<Shot> s = new ArrayList<>();
 		for (int scale : new int[]{4, 3, 2}) {
 			String sz = "_gui" + scale;
 			s.add(new Shot("scale" + sz, () -> { MinecraftClient mc = MinecraftClient.getInstance(); mc.options.getGuiScale().setValue(scale); mc.onResolutionChanged(); }));
-			for (DeflinkScreen.Tab tab : new DeflinkScreen.Tab[]{DeflinkScreen.Tab.HOME, DeflinkScreen.Tab.PROJECTS, DeflinkScreen.Tab.PLANS, DeflinkScreen.Tab.ALBUM, DeflinkScreen.Tab.NOTES, DeflinkScreen.Tab.AWARDS, DeflinkScreen.Tab.CHATS, DeflinkScreen.Tab.TEAM, DeflinkScreen.Tab.HOST, DeflinkScreen.Tab.ALERTS})
+			for (DeflinkScreen.Tab tab : new DeflinkScreen.Tab[]{DeflinkScreen.Tab.HOME, DeflinkScreen.Tab.PROJECTS, DeflinkScreen.Tab.ALBUM, DeflinkScreen.Tab.NOTES, DeflinkScreen.Tab.AWARDS, DeflinkScreen.Tab.CHATS, DeflinkScreen.Tab.TEAM, DeflinkScreen.Tab.HOST, DeflinkScreen.Tab.ALERTS})
 				s.add(new Shot("team_" + tab.name().toLowerCase() + sz, () -> MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, tab))));
 			s.add(new Shot("games_lobby" + sz, () -> { Games.reset(); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.GAMES)); }));
 			s.add(new Shot("games_waiting" + sz, () -> { Games.open("poker"); Games.addBot(); Games.addBot(); Games.addBot(); Games.addBot(); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.GAMES)); }));
@@ -196,6 +266,7 @@ public final class Shots {
 				s.add(new Shot("visuals_" + tab.name().toLowerCase() + sz, () -> MinecraftClient.getInstance().setScreen(DeflinkScreen.open(true, tab))));
 			s.add(new Shot("wardrobe_head" + sz, () -> { DeflinkScreen.previewWardrobe(dev.luca.deflink.cosmetics.Catalog.Slot.HEAD); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(true, DeflinkScreen.Tab.WARDROBE)); }));
 			s.add(new Shot("wardrobe_body" + sz, () -> { DeflinkScreen.previewWardrobe(dev.luca.deflink.cosmetics.Catalog.Slot.BODY); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(true, DeflinkScreen.Tab.WARDROBE)); }));
+			chatShots(s, sz);
 			s.add(new Shot("search" + sz, () -> { DeflinkScreen.previewSearch = "wing"; MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.CHATS)); }));
 			s.add(new Shot("team_list" + sz, () -> MinecraftClient.getInstance().setScreen(new dev.luca.deflink.ui.TeamListScreen(null))));
 			s.add(new Shot("colour_picker" + sz, () -> MinecraftClient.getInstance().setScreen(new dev.luca.deflink.ui.ColorPickerScreen(null, "Main colour", 0x44AAFF, c -> {}))));
@@ -232,8 +303,9 @@ public final class Shots {
 			mc.options.getGuiScale().setValue(4);
 			mc.onResolutionChanged();
 		}));
-		for (DeflinkScreen.Tab tab : new DeflinkScreen.Tab[]{DeflinkScreen.Tab.HOME, DeflinkScreen.Tab.PROJECTS, DeflinkScreen.Tab.PLANS, DeflinkScreen.Tab.ALBUM, DeflinkScreen.Tab.NOTES, DeflinkScreen.Tab.AWARDS, DeflinkScreen.Tab.GAMES, DeflinkScreen.Tab.CHATS, DeflinkScreen.Tab.TEAM, DeflinkScreen.Tab.HOST})
+		for (DeflinkScreen.Tab tab : new DeflinkScreen.Tab[]{DeflinkScreen.Tab.HOME, DeflinkScreen.Tab.PROJECTS, DeflinkScreen.Tab.ALBUM, DeflinkScreen.Tab.NOTES, DeflinkScreen.Tab.AWARDS, DeflinkScreen.Tab.GAMES, DeflinkScreen.Tab.CHATS, DeflinkScreen.Tab.TEAM, DeflinkScreen.Tab.HOST})
 			s.add(new Shot("team_" + tab.name().toLowerCase() + "_small", () -> MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, tab))));
+		chatShots(s, "_small");
 		s.add(new Shot("chess_lobby_small", () -> { Chess.game = null; Chess.invites.put(A, 5); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.CHESS)); }));
 		s.add(new Shot("chess_game_small", () -> { chessGame(false); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.CHESS)); }));
 		s.add(new Shot("chess_promote_small", () -> { chessGame(true); MinecraftClient.getInstance().setScreen(DeflinkScreen.open(false, DeflinkScreen.Tab.CHESS)); }));

@@ -45,6 +45,8 @@ abstract class View {
 	abstract void draw(DrawContext ctx);
 	boolean click(double mx, double my, int button) { return false; }
 	boolean key(KeyInput k) { return false; }
+	/** After the text fields: for what lies over the page. */
+	void late(DrawContext ctx) {}
 	/** Right after the page is opened. */
 	void opened() {}
 
